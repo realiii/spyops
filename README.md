@@ -67,6 +67,7 @@ MIT
 - added `generate_origin_destination_links` (Analysis - Proximity)
 - added `tabulate_intersection` (Analysis - Statistics)
 - added `summarize_within` (Analysis - Statistics)
+- force fields to nullable during `union` and `symmetric_difference`
 - fix type annotations to ensure compatibility with 3.12
 
 ### v0.2.3
