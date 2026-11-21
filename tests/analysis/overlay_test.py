@@ -1977,9 +1977,13 @@ class TestIdentity:
         ('toponymy_mp', 'toponymy_mp', 3, 40),
         ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
         ('toponymy_zm_mp', 'toponymy_zm_mp', 3, 40),
+        ('transmission_p', 'transmission_l', 2, 40),
         ('transmission_l', 'transmission_l', 31, 42),
         ('transmission_l', 'transmission_zm_l', 31, 43),
         ('transmission_zm_l', 'transmission_zm_l', 31, 44),
+        ('transmission_zm_l', 'structures_a', 25, 43),
+        ('toponymy_mp', 'structures_a', 2, 41),
+        ('structures_p', 'structures_a', 510, 40),
     ])
     def test_xy_tolerance_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
                                            operator_name, feature_count, field_count):
@@ -1999,6 +2003,7 @@ class TestIdentity:
                 attribute_option=AttributeOption.ALL)
         assert len(result) == feature_count
         assert len(result.fields) == field_count
+        assert target.shape_type == source.shape_type
     # End test_xy_tolerance_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
