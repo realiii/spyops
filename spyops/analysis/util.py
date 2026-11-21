@@ -21,6 +21,7 @@ from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.environment.enumeration import OutputMOption, OutputZOption, Setting
 from spyops.geometry.config import geometry_config
+from spyops.geometry.convert import get_geometry_converters
 from spyops.geometry.multi import build_multi
 from spyops.geometry.util import filter_features, to_shapely
 from spyops.geometry.validate import get_validated_geometries
@@ -29,10 +30,13 @@ from spyops.query.analysis.extract import (
     QueryClip, QuerySplitByAttributesFeatureClass, QuerySplitByAttributesTable)
 from spyops.query.analysis.statistics import (
     QueryTabulateIntersectionSummarizeWithin)
+from spyops.query.analysis.overlay import (
+    QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise,
+    QueryUnionClassic, QueryUnionPairwise)
 from spyops.shared.constant import UNDERSCORE
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
-    AlgorithmOption, AttributeOption, GeometryAttribute)
+    AlgorithmOption, AttributeOption, GeometryAttribute, OutputTypeOption)
 from spyops.shared.hint import (
     ELEMENT, FIELDS, GPKG, GRID_SIZE, OPT_FIELD, STATS_FIELDS, XY_TOL)
 from spyops.shared.records import bulk_features, bulk_records, extend_records
@@ -46,12 +50,12 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
     from spyops.geometry.config import GeometryConfig
     from spyops.query.analysis.overlay import (
-        QueryIntersectClassic, QueryIntersectPairwise,
-        QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise)
+        QueryIntersectClassic, QueryIntersectPairwise)
 
 
 QUERY_INT: TypeAlias = Union['QueryIntersectClassic', 'QueryIntersectPairwise']
-QUERY_SYM: TypeAlias = Union['QuerySymmetricalDifferenceClassic', 'QuerySymmetricalDifferencePairwise']
+QUERY_SYM: TypeAlias = Union[
+    QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise]
 
 
 def _clip(*, source: FeatureClass, operator: FeatureClass,
@@ -208,10 +212,21 @@ def _difference(*, source: FeatureClass, source_transformer: Callable | None,
 # End _difference function
 
 
-def _symmetrical_difference(query: QUERY_SYM) -> None:
+def _symmetrical_difference(*, source: FeatureClass, operator: FeatureClass,
+                            target: FeatureClass,
+                            algorithm_option: AlgorithmOption,
+                            attribute_option: AttributeOption,
+                            xy_tolerance: XY_TOL,
+                            only_source: bool = False) -> QUERY_SYM:
     """
     Internal Symmetrical Difference
     """
+    if algorithm_option == AlgorithmOption.CLASSIC:
+        cls = QuerySymmetricalDifferenceClassic
+    else:
+        cls = QuerySymmetricalDifferencePairwise
+    query = cls(source=source, target=target, operator=operator,
+                attribute_option=attribute_option, xy_tolerance=xy_tolerance)
     geoms = get_validated_geometries(
         query.operator, select_sql=query.select_operator,
         transformer=query.operator_transformer)
@@ -221,6 +236,8 @@ def _symmetrical_difference(query: QUERY_SYM) -> None:
         overlay_geoms=geoms, overlay_transformer=query.operator_transformer,
         target=query.target, config=query.geometry_config,
         grid_size=query.grid_size)
+    if only_source:
+        return query
     geoms = get_validated_geometries(
         query.source, select_sql=query.select_source,
         transformer=query.source_transformer)
@@ -230,7 +247,35 @@ def _symmetrical_difference(query: QUERY_SYM) -> None:
         insert_sql=query.operator_config.insert, overlay_geoms=geoms,
         overlay_transformer=query.source_transformer, target=query.target,
         config=query.geometry_config, grid_size=query.grid_size)
+    return query
 # End _symmetrical_difference function
+
+
+def _union_intersection(query: QUERY_SYM, *, attribute_option: AttributeOption,
+                        algorithm_option: AlgorithmOption,
+                        xy_tolerance: XY_TOL) -> FeatureClass:
+    """
+    Internal Union handling of the intersection of feature classes
+    """
+    if algorithm_option == AlgorithmOption.CLASSIC:
+        cls = QueryUnionClassic
+    else:
+        cls = QueryUnionPairwise
+    query = cls(source=query.source, source_fid=query.input_fid_source,
+                operator=query.operator, operator_fid=query.input_fid_operator,
+                target=query.target, attribute_option=attribute_option,
+                xy_tolerance=xy_tolerance)
+    if not query.has_intersection:
+        return query.target
+    src_convert, op_convert = get_geometry_converters(
+        query.source, operator=query.operator,
+        output_type_option=OutputTypeOption.SAME)
+    op_features, op_geoms = _get_converted_operator(
+        query=query, converter=op_convert,
+        transformer=query.operator_transformer)
+    return _intersect(query=query, op_features=op_features, op_geoms=op_geoms,
+                      src_convert=src_convert)
+# End _union_intersection function
 
 
 def _get_converted_operator(*, query: QUERY_INT, converter: Callable,
