@@ -38,7 +38,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 __all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
-           'count_overlapping_features']
+           'count_overlapping_features', 'identity']
 
 
 @validate_result()
@@ -224,6 +224,39 @@ def count_overlapping_features(source: FEATURE_CLASSES, target: 'FeatureClass',
         executor(sql=query.insert, data=records)
     return query.target, query.overlap_table
 # End count_overlapping_features function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_operator_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(ATTRIBUTE_OPTION, AttributeOption)
+@validate_str_enumeration(ALGORITHM_OPTION, AlgorithmOption)
+@validate_xy_tolerance()
+@validate_geometry_dimension(SOURCE, OPERATOR)
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def identity(source: 'FeatureClass', operator: 'FeatureClass',
+             target: 'FeatureClass', *,
+             attribute_option: AttributeOption = AttributeOption.ALL,
+             algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
+             xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Identity
+
+    Generates a new feature class representing all the input features and
+    for those that overlap the operator feature class will be adjusted based
+    on the intersection.  Attributes from the operator feature class will be
+    added to the output feature class.
+    """
+    query = _symmetrical_difference(
+        source=source, target=target, operator=operator,
+        algorithm_option=algorithm_option, attribute_option=attribute_option,
+        xy_tolerance=xy_tolerance, only_source=True)
+    return _union_intersection(
+        query=query, attribute_option=attribute_option,
+        algorithm_option=algorithm_option, xy_tolerance=xy_tolerance)
+# End identity function
 
 
 if __name__ == '__main__':  # pragma: no cover

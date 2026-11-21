@@ -8,7 +8,8 @@ from spyops.analysis.extract import (
     clip, extract_features, extract_rows,
     select, split, split_by_attributes, table_select)
 from spyops.analysis.overlay import (
-    count_overlapping_features, erase, intersect, symmetrical_difference, union)
+    count_overlapping_features, erase, identity, intersect,
+    symmetrical_difference, union)
 from spyops.analysis.proximity import (
     buffer, create_thiessen_polygons, generate_near_table,
     generate_origin_destination_links, multiple_buffer, near)
@@ -35,7 +36,6 @@ from spyops.shared.stats import (
 
 __all__ = [
     'clip',
-    'count_overlapping_features',
     'extract_features',
     'extract_rows',
     'select',
@@ -43,7 +43,9 @@ __all__ = [
     'split_by_attributes',
     'table_select',
 
+    'count_overlapping_features',
     'erase',
+    'identity',
     'intersect',
     'symmetrical_difference',
     'union',
