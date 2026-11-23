@@ -54,17 +54,17 @@ TEXT_AND_REALS: NAMES = (*TEXTS, *REALS)
 
 COMPATIBILITY_LUT: dict[str, list[str] | tuple[str, ...]] = {
     FieldType.blob: (FieldType.blob,),
-    FieldType.boolean: TEXT_AND_NUMBERS,
+    FieldType.boolean: (FieldType.boolean, *TEXT_AND_NUMBERS),
     FieldType.date: (*TEXTS, *DATES),
-    FieldType.datetime: (*TEXTS, *DATES),
-    FieldType.double: TEXT_AND_NUMBERS,
-    FieldType.float: TEXT_AND_NUMBERS,
+    FieldType.datetime: (FieldType.datetime, FieldType.timestamp, *TEXTS),
+    FieldType.double: TEXT_AND_REALS,
+    FieldType.float: TEXT_AND_REALS,
     FieldType.integer: TEXT_AND_NUMBERS,
     FieldType.mediumint: TEXT_AND_NUMBERS,
-    FieldType.real: TEXT_AND_NUMBERS,
+    FieldType.real: TEXT_AND_REALS,
     FieldType.smallint: TEXT_AND_NUMBERS,
     FieldType.text: TEXTS,
-    FieldType.timestamp: (*TEXTS, *DATES),
+    FieldType.timestamp: (FieldType.timestamp, FieldType.datetime, *TEXTS),
     FieldType.tinyint: TEXT_AND_NUMBERS,
 }
 
