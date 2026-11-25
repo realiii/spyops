@@ -366,7 +366,7 @@ def common_fields(a: ELEMENT, b: ELEMENT, *, option: FieldCompareOption = (
     else:
         a_lookup = _field_name_type(a_fields, use_compatible=True)
         b_lookup = _field_name_type(b_fields, use_compatible=True)
-    shared = set(a_lookup).intersection(b_lookup)
+    shared = [key for key in a_lookup if key in b_lookup]
     return [a_lookup[name, data_type] for name, data_type in shared]
 # End common_fields function
 
