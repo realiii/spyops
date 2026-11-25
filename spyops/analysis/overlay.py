@@ -6,6 +6,7 @@ Overlay
 
 from typing import TYPE_CHECKING, Optional
 
+from fudgeo import FeatureClass, MemoryGeoPackage
 from fudgeo.context import ExecuteMany
 
 from spyops.analysis.util import (
@@ -34,7 +35,7 @@ from spyops.validation import (
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass, Table
+    from fudgeo import Table
 
 
 __all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
@@ -49,9 +50,9 @@ __all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
 @validate_geometry_dimension(SOURCE, OPERATOR)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def erase(source: 'FeatureClass', operator: 'FeatureClass',
-          target: 'FeatureClass', *,
-          xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+def erase(source: FeatureClass, operator: FeatureClass,
+          target: FeatureClass, *,
+          xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Erase
 
@@ -88,12 +89,12 @@ def erase(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_output_type(OUTPUT_TYPE_OPTION, SOURCE)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def intersect(source: 'FeatureClass', operator: 'FeatureClass',
-              target: 'FeatureClass', *,
+def intersect(source: FeatureClass, operator: FeatureClass,
+              target: FeatureClass, *,
               attribute_option: AttributeOption = AttributeOption.ALL,
               output_type_option: OutputTypeOption = OutputTypeOption.SAME,
               algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-              xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+              xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Intersect
 
@@ -131,13 +132,13 @@ def intersect(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_geometry_dimension(SOURCE, OPERATOR, same=True)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def symmetrical_difference(source: 'FeatureClass', operator: 'FeatureClass',
-                           target: 'FeatureClass', *,
+def symmetrical_difference(source: FeatureClass, operator: FeatureClass,
+                           target: FeatureClass, *,
                            attribute_option: AttributeOption = (
                                    AttributeOption.ALL),
                            algorithm_option: AlgorithmOption = (
                                    AlgorithmOption.PAIRWISE),
-                           xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+                           xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Symmetrical Difference
 
@@ -162,11 +163,11 @@ def symmetrical_difference(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_xy_tolerance()
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def union(source: 'FeatureClass', operator: 'FeatureClass',
-          target: 'FeatureClass', *,
+def union(source: FeatureClass, operator: FeatureClass,
+          target: FeatureClass, *,
           attribute_option: AttributeOption = AttributeOption.ALL,
           algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-          xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+          xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Union
 
@@ -194,11 +195,11 @@ def union(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_xy_tolerance()
 @validate_overwrite_input(TARGET, SOURCE)
 @validate_overwrite_input(OVERLAP, SOURCE)
-def count_overlapping_features(source: FEATURE_CLASSES, target: 'FeatureClass',
+def count_overlapping_features(source: FEATURE_CLASSES, target: FeatureClass,
                                *, min_count: int = 1,
                                overlap: Optional['Table'] = None,
                                xy_tolerance: XY_TOL = None) \
-        -> tuple['FeatureClass', Optional['Table']]:
+        -> tuple[FeatureClass, Optional['Table']]:
     """
     Count Overlapping Features
 
@@ -236,11 +237,11 @@ def count_overlapping_features(source: FEATURE_CLASSES, target: 'FeatureClass',
 @validate_geometry_dimension(SOURCE, OPERATOR)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def identity(source: 'FeatureClass', operator: 'FeatureClass',
-             target: 'FeatureClass', *,
+def identity(source: FeatureClass, operator: FeatureClass,
+             target: FeatureClass, *,
              attribute_option: AttributeOption = AttributeOption.ALL,
              algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-             xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+             xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Identity
 
