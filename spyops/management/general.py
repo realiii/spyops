@@ -22,7 +22,7 @@ from spyops.shared.keywords import (
 from spyops.shared.element import copy_element
 from spyops.shared.hint import (
     ELEMENT, ELEMENTS, FIELDS, FIELD_NAMES, M_TOL, SORT_FIELDS, XY_TOL, Z_TOL)
-from spyops.shared.records import bulk_records, select_transform_insert
+from spyops.shared.records import bulk_records, etl_source
 from spyops.validation import (
     validate_elements, validate_field, validate_overwrite_source,
     validate_result, validate_sort_field, validate_source_element,
@@ -231,7 +231,7 @@ def sort(source: ELEMENT, target: ELEMENT, *, sort_fields: SORT_FIELDS,
         return bulk_records(query)
     else:
         query = QuerySortFeatureClass(**kwargs)
-        return select_transform_insert(query)
+        return etl_source(query)
 # End sort function
 
 

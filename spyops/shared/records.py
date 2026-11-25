@@ -5,7 +5,7 @@ Records / Features Helper Functions
 
 
 from math import nan
-from typing import Callable, Generator, Optional, TYPE_CHECKING, Type
+from typing import Callable, Generator, Optional, TYPE_CHECKING, Type, Union
 
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo.geometry.base import AbstractGeometry
     from shapely import Polygon
     from spyops.geometry.config import GeometryConfig
-    from spyops.query.base import BaseQuerySelect
+    from spyops.query.base import AbstractSpatialQuery, BaseQuerySelect
     from spyops.shared.base import QueryConfig
 
 
@@ -177,25 +177,45 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
 # End process_disjoint function
 
 
-def select_transform_insert(query: 'BaseQuerySelect') -> 'FeatureClass':
+def etl_source(query: 'BaseQuerySelect') -> 'FeatureClass':
     """
-    Select, Transform, and Insert Features
+    Extract, Transform and Load Features from Source to Target
+    """
+    return _etl(
+        query, element=query.source, sql_select=query.select,
+        transformer=query.source_transformer)
+# End etl_source function
+
+
+def etl_operator(query: 'AbstractSpatialQuery') -> 'FeatureClass':
+    """
+    Extract, Transform and Load Features from Operator to Target
+    """
+    return _etl(
+        query, element=query.operator, sql_select=query.select_operator,
+        transformer=query.operator_transformer)
+# End etl_operator function
+
+
+def _etl(query: Union['AbstractSpatialQuery', 'BaseQuerySelect'],
+         element: 'FeatureClass', sql_select: str,
+         transformer: Callable | None) -> 'FeatureClass':
+    """
+    Extract, Transform and Load Features
     """
     records = []
-    query_select = query.select
     query_insert = query.insert
     config = query.geometry_config
-    transformer = query.source_transformer
     with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
+          element.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query_select)
+        cursor = cin.execute(sql_select)
         while features := cursor.fetchmany(FETCH_SIZE):
             insert_many_features(
                 config, executor=executor, transformer=transformer,
                 insert_sql=query_insert, features=features, records=records)
     return query.target
-# End select_transform_insert function
+# End _etl function
 
 
 def select_transform(query: 'BaseQuerySelect') \

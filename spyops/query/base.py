@@ -45,7 +45,7 @@ from spyops.shared.field import (
 from spyops.shared.hint import (
     ELEMENT, EXTENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, NAMES, OPT_FIELD,
     SORT_FIELDS, XY_TOL)
-from spyops.shared.records import select_transform_insert
+from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, NOT_IN, SQL_ALL_ID, SQL_NO_ID
 from spyops.shared.util import make_unique_name
 
@@ -1159,7 +1159,7 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
                     source, target=FeatureClass(scratch, name=f'fc_{i}'),
                     xy_tolerance=xy_tol)
                 queries.append(query)
-                fc = select_transform_insert(query)
+                fc = etl_source(query)
                 if not len(fc):
                     continue
                 self._fetch_geoms(query, geometries=geoms)
