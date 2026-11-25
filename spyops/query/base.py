@@ -111,7 +111,7 @@ class AbstractElementQuery(metaclass=ABCMeta):
         """
         Field Names for Select and Insert + Derive Field Count
         """
-        fields = validate_fields(element, fields=element.fields)
+        fields = self._get_element_fields(element)
         select_names = insert_names = make_field_names(fields)
         field_count = len(fields)
         if isinstance(element, FeatureClass):
@@ -123,6 +123,13 @@ class AbstractElementQuery(metaclass=ABCMeta):
             field_count += 1
         return field_count, insert_names, select_names
     # End _field_names_and_count method
+
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return validate_fields(element, fields=element.fields)
+    # End _get_element_fields method
 
     @staticmethod
     def _concatenate(left: str, right: str) -> str:
