@@ -20,7 +20,8 @@ from spyops.query.analysis.overlay import (
     QueryCountOverlappingFeaturesLine, QueryCountOverlappingFeaturesPoint,
     QueryCountOverlappingFeaturesPolygon, QueryErase, QueryIntersectClassic,
     QueryIntersectPairwise, QuerySymmetricalDifferenceClassic,
-    QuerySymmetricalDifferencePairwise, QueryUnionClassic, QueryUnionPairwise)
+    QuerySymmetricalDifferencePairwise, QueryUnionClassic, QueryUnionPairwise,
+    QueryUpdate)
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import AttributeOption, OutputTypeOption
 from spyops.shared.field import (
@@ -988,6 +989,63 @@ class TestQueryCountOverlappingFeaturesPoint:
         assert approx(distance, abs=5e-12) == expected
     # End test_get_within_distance method
 # End TestQueryCountOverlappingFeaturesPoint class
+
+
+class TestQueryUpdate:
+    """
+    Test Query Update
+    """
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', ['ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW']),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', ['ID', 'NAME', 'NOT_NOW']),
+        ('intersect_holes_a', 'intersect_sans_attr_a', []),
+    ])
+    def test_get_element_fields(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test get element fields
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        fields = query._get_element_fields(source)
+        assert [f.name for f in fields] == expected
+    # End test_get_element_fields method
+
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', 'SELECT geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', 'SELECT geom "[Polygon]", ID, NAME, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_sans_attr_a', 'SELECT geom "[Polygon]"'),
+    ])
+    def test_select_operator(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test select operator
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        sql = query.select_operator
+        assert sql.strip().startswith(expected)
+    # End test_select_operator method
+
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', 'test(SHAPE, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW)'),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', 'test(SHAPE, ID, NAME, NOT_NOW)'),
+        ('intersect_holes_a', 'intersect_sans_attr_a', 'test(SHAPE)'),
+    ])
+    def test_insert(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test insert
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        sql = query.insert
+        assert expected in sql
+    # End test_insert method
+# End TestQueryUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover

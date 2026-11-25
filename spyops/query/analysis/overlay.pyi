@@ -9,7 +9,7 @@ from collections import defaultdict
 from functools import cache
 from typing import Any
 
-from fudgeo import FeatureClass, Field, MemoryGeoPackage, Table
+from fudgeo import FeatureClass, Field, Table
 from shapely import LineString, Point
 from shapely.geometry.base import BaseGeometry
 from shapely.strtree import STRtree
@@ -17,7 +17,7 @@ from shapely.strtree import STRtree
 from spyops.query.analysis.extract import QueryClip
 from spyops.query.base import (
     AbstractQueryFeatureClasses, AbstractQueryFeatureClassesPolygon,
-    AbstractSpatialAttribute)
+    AbstractSpatialAttribute, AbstractSpatialQuery)
 from spyops.query.mixin import CountOverlapMixin
 from spyops.shared.base import QueryConfig
 from spyops.shared.enumeration import AttributeOption, OutputTypeOption
@@ -166,3 +166,10 @@ class QueryCountOverlappingFeaturesPoint(AbstractQueryFeatureClassesGeneral):
     @staticmethod
     def _make_tree(planarized: list) -> STRtree: ...
     def _build_features(self, geoms: list[Point]) -> list[Point]: ...
+
+
+class QueryUpdate(AbstractSpatialQuery):
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS: ...
+    def _get_unique_fields(self) -> FIELDS: ...
+    @property
+    def insert(self) -> str: ...
