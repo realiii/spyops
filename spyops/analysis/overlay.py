@@ -6,17 +6,18 @@ Overlay
 
 from typing import TYPE_CHECKING, Optional
 
+from fudgeo import FeatureClass, MemoryGeoPackage
 from fudgeo.context import ExecuteMany
 
 from spyops.analysis.util import (
-    _difference, _get_converted_operator,
-    _intersect, _symmetrical_difference, _union_intersection)
+    _difference, _get_converted_operator, _intersect, _symmetrical_difference,
+    _union_intersection)
 from spyops.geometry.convert import get_geometry_converters
 from spyops.geometry.validate import get_validated_geometries
 from spyops.query.analysis.overlay import (
     QueryCountOverlappingFeaturesLine, QueryCountOverlappingFeaturesPoint,
     QueryCountOverlappingFeaturesPolygon, QueryErase, QueryIntersectClassic,
-    QueryIntersectPairwise)
+    QueryIntersectPairwise, QueryUpdate)
 from spyops.shared.keywords import (
     ALGORITHM_OPTION, ATTRIBUTE_OPTION, MIN_COUNT, OPERATOR, OUTPUT_TYPE_OPTION,
     OVERLAP, SOURCE, TARGET)
@@ -24,7 +25,7 @@ from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, OutputTypeOption)
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import FEATURE_CLASSES, XY_TOL
-from spyops.shared.records import extend_records
+from spyops.shared.records import etl_operator, etl_source, extend_records
 from spyops.validation import (
     validate_feature_classes, validate_range, validate_str_enumeration,
     validate_geometry_dimension, validate_operator_feature_class,
@@ -34,11 +35,11 @@ from spyops.validation import (
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass, Table
+    from fudgeo import Table
 
 
 __all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
-           'count_overlapping_features', 'identity']
+           'count_overlapping_features', 'identity', 'update']
 
 
 @validate_result()
@@ -49,9 +50,9 @@ __all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
 @validate_geometry_dimension(SOURCE, OPERATOR)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def erase(source: 'FeatureClass', operator: 'FeatureClass',
-          target: 'FeatureClass', *,
-          xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+def erase(source: FeatureClass, operator: FeatureClass,
+          target: FeatureClass, *,
+          xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Erase
 
@@ -88,12 +89,12 @@ def erase(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_output_type(OUTPUT_TYPE_OPTION, SOURCE)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def intersect(source: 'FeatureClass', operator: 'FeatureClass',
-              target: 'FeatureClass', *,
+def intersect(source: FeatureClass, operator: FeatureClass,
+              target: FeatureClass, *,
               attribute_option: AttributeOption = AttributeOption.ALL,
               output_type_option: OutputTypeOption = OutputTypeOption.SAME,
               algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-              xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+              xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Intersect
 
@@ -131,13 +132,13 @@ def intersect(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_geometry_dimension(SOURCE, OPERATOR, same=True)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def symmetrical_difference(source: 'FeatureClass', operator: 'FeatureClass',
-                           target: 'FeatureClass', *,
+def symmetrical_difference(source: FeatureClass, operator: FeatureClass,
+                           target: FeatureClass, *,
                            attribute_option: AttributeOption = (
                                    AttributeOption.ALL),
                            algorithm_option: AlgorithmOption = (
                                    AlgorithmOption.PAIRWISE),
-                           xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+                           xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Symmetrical Difference
 
@@ -162,11 +163,11 @@ def symmetrical_difference(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_xy_tolerance()
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def union(source: 'FeatureClass', operator: 'FeatureClass',
-          target: 'FeatureClass', *,
+def union(source: FeatureClass, operator: FeatureClass,
+          target: FeatureClass, *,
           attribute_option: AttributeOption = AttributeOption.ALL,
           algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-          xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+          xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Union
 
@@ -194,11 +195,11 @@ def union(source: 'FeatureClass', operator: 'FeatureClass',
 @validate_xy_tolerance()
 @validate_overwrite_input(TARGET, SOURCE)
 @validate_overwrite_input(OVERLAP, SOURCE)
-def count_overlapping_features(source: FEATURE_CLASSES, target: 'FeatureClass',
+def count_overlapping_features(source: FEATURE_CLASSES, target: FeatureClass,
                                *, min_count: int = 1,
                                overlap: Optional['Table'] = None,
                                xy_tolerance: XY_TOL = None) \
-        -> tuple['FeatureClass', Optional['Table']]:
+        -> tuple[FeatureClass, Optional['Table']]:
     """
     Count Overlapping Features
 
@@ -236,11 +237,11 @@ def count_overlapping_features(source: FEATURE_CLASSES, target: 'FeatureClass',
 @validate_geometry_dimension(SOURCE, OPERATOR)
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def identity(source: 'FeatureClass', operator: 'FeatureClass',
-             target: 'FeatureClass', *,
+def identity(source: FeatureClass, operator: FeatureClass,
+             target: FeatureClass, *,
              attribute_option: AttributeOption = AttributeOption.ALL,
              algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-             xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+             xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Identity
 
@@ -257,6 +258,63 @@ def identity(source: 'FeatureClass', operator: 'FeatureClass',
         query=query, attribute_option=attribute_option,
         algorithm_option=algorithm_option, xy_tolerance=xy_tolerance)
 # End identity function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
+@validate_operator_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
+@validate_target_feature_class()
+@validate_xy_tolerance()
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def update(source: FeatureClass, operator: FeatureClass,
+           target: FeatureClass, *, keep_borders: bool = True,
+           xy_tolerance: XY_TOL = None) -> FeatureClass:
+    """
+    Update
+
+    Finds the intersection of the source and operator feature classes.  For the
+    intersecting features the source geometries are modified and the operator
+    features are added to the target geometries.  The target feature class
+    attribute table will only have columns that are common between the source
+    and the operator feature classes.
+    """
+    from spyops.analysis.extract import clip
+
+    with MemoryGeoPackage.create() as scratch:
+        if not keep_borders:
+            clipped = clip(
+                operator, operator=source, xy_tolerance=xy_tolerance,
+                target=FeatureClass(scratch, name='op_clip'))
+        else:
+            clipped = operator
+        if has_op := bool(len(clipped)):
+            erased = erase(source, operator=operator, xy_tolerance=xy_tolerance,
+                           target=FeatureClass(scratch, name='src_erase'))
+        else:
+            erased = source
+        has_src = bool(len(erased))
+        if (not has_src and not has_op) or (has_src and has_op):
+            query = QueryUpdate(
+                source=erased, operator=clipped, target=target,
+                xy_tolerance=xy_tolerance)
+            if not has_src and not has_op:
+                target = query.target_empty
+            else:
+                etl_source(query)
+                target = etl_operator(query)
+        elif has_src and not has_op:
+            query = QueryUpdate(
+                source=erased, operator=operator, target=target,
+                xy_tolerance=xy_tolerance)
+            target = etl_source(query)
+        else:
+            query = QueryUpdate(
+                source=source, operator=clipped, target=target,
+                xy_tolerance=xy_tolerance)
+            target = etl_operator(query)
+    return target
+# End update function
 
 
 if __name__ == '__main__':  # pragma: no cover

@@ -45,7 +45,7 @@ from spyops.shared.field import (
 from spyops.shared.hint import (
     ELEMENT, EXTENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, NAMES, OPT_FIELD,
     SORT_FIELDS, XY_TOL)
-from spyops.shared.records import select_transform_insert
+from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, NOT_IN, SQL_ALL_ID, SQL_NO_ID
 from spyops.shared.util import make_unique_name
 
@@ -111,7 +111,7 @@ class AbstractElementQuery(metaclass=ABCMeta):
         """
         Field Names for Select and Insert + Derive Field Count
         """
-        fields = validate_fields(element, fields=element.fields)
+        fields = self._get_element_fields(element)
         select_names = insert_names = make_field_names(fields)
         field_count = len(fields)
         if isinstance(element, FeatureClass):
@@ -123,6 +123,13 @@ class AbstractElementQuery(metaclass=ABCMeta):
             field_count += 1
         return field_count, insert_names, select_names
     # End _field_names_and_count method
+
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return validate_fields(element, fields=element.fields)
+    # End _get_element_fields method
 
     @staticmethod
     def _concatenate(left: str, right: str) -> str:
@@ -1159,7 +1166,7 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
                     source, target=FeatureClass(scratch, name=f'fc_{i}'),
                     xy_tolerance=xy_tol)
                 queries.append(query)
-                fc = select_transform_insert(query)
+                fc = etl_source(query)
                 if not len(fc):
                     continue
                 self._fetch_geoms(query, geometries=geoms)

@@ -13,7 +13,7 @@ from pytest import mark, param, raises, approx
 
 from spyops.analysis import (
     count_overlapping_features, erase, identity, intersect,
-    symmetrical_difference, union)
+    symmetrical_difference, union, update)
 from spyops.environment import Extent
 from spyops.environment.core import zm_config
 from spyops.crs.constant import EPSG, WGS84
@@ -3141,6 +3141,33 @@ class TestCountOverlappingFeatures:
         assert len(table) == table_count
     # End test_point_multiple method
 # End TestCountOverlappingFeatures class
+
+
+class TestUpdate:
+    """
+    Test Update
+    """
+    @mark.parametrize('src_name, op_name, border, names, count', [
+        ('intersect_holes_a', 'intersect_holes_a', True, ['fid', 'SHAPE', 'ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW'], 5),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', True, ['fid', 'SHAPE', 'ID', 'NAME', 'NOT_NOW'], 23),
+        ('intersect_holes_a', 'intersect_sans_attr_a', True, ['fid', 'SHAPE', ], 5),
+        ('intersect_holes_a', 'intersect_holes_a', False, ['fid', 'SHAPE', 'ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW'], 5),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', False, ['fid', 'SHAPE', 'ID', 'NAME', 'NOT_NOW'], 30),
+        ('intersect_holes_a', 'intersect_sans_attr_a', False, ['fid', 'SHAPE', ], 5),
+    ])
+    def test_update(self, inputs, mem_gpkg, src_name, op_name, border, names, count):
+        """
+        Test update
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        fc = update(source, operator=operator, target=target,
+                    xy_tolerance=None, keep_borders=border)
+        assert len(fc) == count
+        assert fc.field_names == names
+    # End test_update method
+# End TestUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover

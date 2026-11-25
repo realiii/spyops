@@ -8,6 +8,7 @@ from fudgeo import Field
 from fudgeo.enumeration import FieldType
 from pytest import mark
 
+from spyops.shared.enumeration import FieldCompareOption
 from spyops.shared.field import (
     clone_field, common_fields, find_field_data_type, get_geometry_column_name,
     make_field_names, make_unique_fields, simplify_type, validate_fields,
@@ -82,14 +83,19 @@ def test_get_geometry_column_name(world_features, include, expected):
 # End test_get_geometry_column_name function
 
 
-def test_common_fields(world_features, inputs):
+@mark.parametrize('option, expected', [
+    (FieldCompareOption.STRICT, 1),
+    (FieldCompareOption.SIMPLE, 1),
+    (FieldCompareOption.COMPATIBLE, 1),
+])
+def test_common_fields(world_features, inputs, option, expected):
     """
     Test common_fields
     """
     updater = inputs['updater_a']
     admin = world_features['admin_a']
-    fields = common_fields(updater, admin)
-    assert len(fields) == 1
+    fields = common_fields(updater, admin, option=option)
+    assert len(fields) == expected
     field, = fields
     assert field.name == 'NAME'
 # End test_common_fields function
@@ -168,6 +174,7 @@ def test_find_field_data_type(str_source, expected):
 
 
 @mark.parametrize('data_type, expected', [
+    ('TEXT(100)', FieldType.text),
     ('int32', FieldType.integer),
     ('mediumint', FieldType.mediumint),
     ('char', FieldType.text),

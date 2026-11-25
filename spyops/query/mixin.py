@@ -52,7 +52,7 @@ from spyops.shared.hint import (
     ELEMENT, EXTENT, FIELDS, GRID_SIZE, STATS_FIELDS, UNIT)
 from spyops.shared.keywords import (
     GROUP_VALUE, INCLUDE_LINE, METERS_ATTR, VALUE_ATTR)
-from spyops.shared.records import select_transform_insert
+from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, TEMP_SCHEMA
 
 
@@ -827,7 +827,7 @@ class NearMixin:
         else:
             # noinspection unresolved-references
             query = self._make_query(operator, scratch, id_)
-            fc = select_transform_insert(query)
+            fc = etl_source(query)
             if not len(fc):
                 return exclusive, array([]), array([]), []
             op_geoms, op_fids, op_grps = self._get_geoms_and_ids(fc, fields)

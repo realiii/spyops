@@ -8,6 +8,7 @@ from fudgeo import FeatureClass, Field
 from fudgeo.constant import COMMA_SPACE
 from fudgeo.enumeration import FieldType, ShapeType
 
+from spyops.shared.enumeration import FieldCompareOption
 from spyops.shared.hint import ELEMENT, FIELDS, FIELD_NAMES, NAMES
 from spyops.shared.util import make_unique_name, safe_float, safe_int
 
@@ -54,17 +55,17 @@ TEXT_AND_REALS: NAMES = (*TEXTS, *REALS)
 
 COMPATIBILITY_LUT: dict[str, list[str] | tuple[str, ...]] = {
     FieldType.blob: (FieldType.blob,),
-    FieldType.boolean: TEXT_AND_NUMBERS,
+    FieldType.boolean: (FieldType.boolean, *TEXT_AND_NUMBERS),
     FieldType.date: (*TEXTS, *DATES),
-    FieldType.datetime: (*TEXTS, *DATES),
-    FieldType.double: TEXT_AND_NUMBERS,
-    FieldType.float: TEXT_AND_NUMBERS,
+    FieldType.datetime: (FieldType.datetime, FieldType.timestamp, *TEXTS),
+    FieldType.double: TEXT_AND_REALS,
+    FieldType.float: TEXT_AND_REALS,
     FieldType.integer: TEXT_AND_NUMBERS,
     FieldType.mediumint: TEXT_AND_NUMBERS,
-    FieldType.real: TEXT_AND_NUMBERS,
+    FieldType.real: TEXT_AND_REALS,
     FieldType.smallint: TEXT_AND_NUMBERS,
     FieldType.text: TEXTS,
-    FieldType.timestamp: (*TEXTS, *DATES),
+    FieldType.timestamp: (FieldType.timestamp, FieldType.datetime, *TEXTS),
     FieldType.tinyint: TEXT_AND_NUMBERS,
 }
 
@@ -343,29 +344,44 @@ def get_geometry_column_name(feature_class: FeatureClass,
 # End get_geometry_column_name function
 
 
-def common_fields(a: ELEMENT, b: ELEMENT) -> FIELDS:
+def common_fields(a: ELEMENT, b: ELEMENT, *, option: FieldCompareOption = (
+                          FieldCompareOption.SIMPLE)) -> FIELDS:
     """
-    Fields in common between elements, check done based on name and type
+    Fields in common between elements, check done based on name and type.
+    Options for STRICT (name and type must be exactly the same), SIMPLE (name
+    and simplified type must be the same), or COMPATIBLE (name is the same and
+    the simplified data type handled such that lossless conversion may occur).
     """
     a_fields = exclude_special(a, fields=a.fields)
     b_fields = exclude_special(b, fields=b.fields)
     # NOTE this means that we only have primary key and / or geometry fields
     if not a_fields or not b_fields:  # pragma: no cover
         return []
-    a_lookup = _field_name_type(a_fields)
-    b_lookup = _field_name_type(b_fields)
-    shared = set(a_lookup).intersection(b_lookup)
+    if option == FieldCompareOption.STRICT:
+        a_lookup = {(f.name.casefold(), f.data_type): f for f in a_fields}
+        b_lookup = {(f.name.casefold(), f.data_type): f for f in b_fields}
+    elif option == FieldCompareOption.SIMPLE:
+        a_lookup = _field_name_type(a_fields)
+        b_lookup = _field_name_type(b_fields)
+    else:
+        a_lookup = _field_name_type(a_fields, use_compatible=True)
+        b_lookup = _field_name_type(b_fields, use_compatible=True)
+    shared = [key for key in a_lookup if key in b_lookup]
     return [a_lookup[name, data_type] for name, data_type in shared]
 # End common_fields function
 
 
-def _field_name_type(fields: FIELDS) -> dict[tuple[str, str], Field]:
+def _field_name_type(fields: FIELDS, use_compatible: bool = False) \
+        -> dict[tuple[str, str], Field] | dict[tuple[str, tuple[str, ...]], Field]:
     """
     Translate Fields to a comparable lookup, rationalize data type
     """
     lookup = {}
     for field in fields:
-        lookup[field.name.casefold(), simplify_type(field)] = field
+        data_type = simplify_type(field)
+        if use_compatible:
+            data_type = tuple(COMPATIBILITY_LUT.get(data_type, (data_type,)))
+        lookup[field.name.casefold(), data_type] = field
     return lookup
 # End _field_name_type function
 

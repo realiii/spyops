@@ -23,15 +23,16 @@ from spyops.geometry.vertex import get_midpoints
 from spyops.query.analysis.extract import QueryClip
 from spyops.query.base import (
     AbstractQueryFeatureClasses, AbstractQueryFeatureClassesPolygon,
-    AbstractSpatialAttribute)
+    AbstractSpatialAttribute, AbstractSpatialQuery)
 from spyops.query.mixin import CountOverlapMixin
 from spyops.query.planar import planarize_factory
 from spyops.shared.base import QueryConfig
 from spyops.shared.constant import EMPTY
-from spyops.shared.enumeration import AttributeOption, OutputTypeOption
+from spyops.shared.enumeration import (
+    AttributeOption, FieldCompareOption, OutputTypeOption)
 from spyops.shared.field import (
-    get_geometry_column_name, make_field_names, make_fields_nullable,
-    make_unique_fields, validate_fields)
+    common_fields, get_geometry_column_name, make_field_names,
+    make_fields_nullable, make_unique_fields, validate_fields)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, XY_TOL)
 from spyops.shared.records import process_disjoint
@@ -563,6 +564,40 @@ class QueryCountOverlappingFeaturesPoint(AbstractQueryFeatureClassesGeneral):
         return STRtree(planarized)
     # End _make_tree method
 # End QueryCountOverlappingFeaturesPoint class
+
+
+class QueryUpdate(AbstractSpatialQuery):
+    """
+    Query Update
+    """
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return self._get_unique_fields()
+    # End _get_element_fields method
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        fields = common_fields(self.source, self.operator,
+                               option=FieldCompareOption.COMPATIBLE)
+        return make_fields_nullable(fields)
+    # End _get_unique_fields method
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert
+        """
+        elm = self.target
+        field_count, insert_field_names, _ = self._field_names_and_count(elm)
+        return self._make_insert(
+            elm.escaped_name, field_names=insert_field_names,
+            field_count=field_count)
+    # End insert property
+# End QueryUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover

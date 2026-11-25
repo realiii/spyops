@@ -27,7 +27,7 @@ from spyops.shared.hint import (
 from spyops.shared.keywords import (
     DISTANCE_TYPE, LENGTH, PLACEMENT, PLACEMENT_OPTION, SOURCE,
     SPATIAL_SORT_OPTION, WIDTH)
-from spyops.shared.records import select_transform_insert
+from spyops.shared.records import etl_source
 from spyops.validation import (
     validate_linear_unit, validate_overwrite_source, validate_placement,
     validate_result, validate_source_feature_class, validate_str_enumeration,
@@ -248,7 +248,7 @@ def generate_rectangles_along_lines(
                 query = QuerySortFeatureClass(
                     source=source, target=scratch_target, sort_fields=[],
                     spatial_sort_option=spatial_sort_option)
-                source = select_transform_insert(query)
+                source = etl_source(query)
                 kwargs[SOURCE] = source
                 query = cls(**kwargs)
                 target = generate_along_lines(query)

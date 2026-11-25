@@ -410,6 +410,16 @@ class StandardDeviationOptions(StrEnum):
 # End StandardDeviationOptions class
 
 
+class FieldCompareOption(StrEnum):
+    """
+    Field Compare Option
+    """
+    STRICT = auto()
+    SIMPLE = auto()
+    COMPATIBLE = auto()
+# End FieldCompareOption class
+
+
 DEFAULT_GEOM_CHECKS: GeometryCheck = (
     GeometryCheck.EXTENT | GeometryCheck.EMPTY | GeometryCheck.EMPTY_PART |
     GeometryCheck.EMPTY_RING | GeometryCheck.EMPTY_POINT |

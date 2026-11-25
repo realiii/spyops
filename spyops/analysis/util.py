@@ -424,6 +424,7 @@ def _combine_inputs(*, scratch: MemoryGeoPackage,
           Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.DISABLED),
           Swap(Setting.Z_VALUE, None)):
         # NOTE reverse source / operator to stay consistent with validation
+        # NOTE raw xy_tolerance used, avoid repeated conversion
         intersect(operator, operator=source, target=intermediate,
                   attribute_option=attribute_option,
                   algorithm_option=algorithm_option,

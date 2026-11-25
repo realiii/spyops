@@ -68,6 +68,7 @@ MIT
 - added `tabulate_intersection` (Analysis - Statistics)
 - added `summarize_within` (Analysis - Statistics)
 - added `identity` (Analysis - Overlay)
+- added `update` (Analysis - Overlay)
 - force fields to nullable during `union` and `symmetric_difference`
 - fix type annotations to ensure compatibility with 3.12
 

@@ -9,7 +9,7 @@ from spyops.analysis.extract import (
     select, split, split_by_attributes, table_select)
 from spyops.analysis.overlay import (
     count_overlapping_features, erase, identity, intersect,
-    symmetrical_difference, union)
+    symmetrical_difference, union, update)
 from spyops.analysis.proximity import (
     buffer, create_thiessen_polygons, generate_near_table,
     generate_origin_destination_links, multiple_buffer, near)
@@ -49,6 +49,7 @@ __all__ = [
     'intersect',
     'symmetrical_difference',
     'union',
+    'update',
 
     'buffer',
     'create_thiessen_polygons',
