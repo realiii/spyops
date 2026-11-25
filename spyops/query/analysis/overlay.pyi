@@ -6,6 +6,7 @@ Type stubs for query.analysis.overlay module
 
 from abc import abstractmethod
 from collections import defaultdict
+from functools import cache
 from typing import Any
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage, Table
@@ -32,6 +33,7 @@ class QueryErase(QueryClip):
 
 class ClassicMixin:
     def _get_unique_fields(self) -> FIELDS: ...
+    @cache
     def _field_names_and_count(self, element: ELEMENT) -> tuple[int, str, str]: ...
     def _get_fields(self, element: ELEMENT) -> FIELDS: ...
     @property
