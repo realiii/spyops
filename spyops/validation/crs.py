@@ -106,8 +106,7 @@ class ValidateCoordinateSystem(AbstractValidateType):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
             crs = self._get_object(kwargs)
             if not isinstance(crs, self._types):
                 raise TypeError(
@@ -138,8 +137,7 @@ class ValidateTransform(AbstractValidateType):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
             crs = self._get_object(kwargs)
             if not isinstance(crs, self._types):
                 raise TypeError(
