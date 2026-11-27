@@ -7,7 +7,7 @@ Validate Geometry
 from operator import eq, ge
 from typing import Callable, TYPE_CHECKING, Type, Optional, Union
 
-from fudgeo.constant import FETCH_SIZE
+from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
 from fudgeo.enumeration import ShapeType
 from numpy import asarray
 
@@ -17,9 +17,11 @@ from shapely import (
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
+from spyops.shared.constant import EMPTY
 from spyops.shared.exception import GeometryDimensionError
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
+from spyops.shared.hint import ELEMENT
 from spyops.shared.util import nada
 
 
@@ -81,11 +83,11 @@ def _check_geometry(geom: 'BaseGeometry', cls: Type['BaseGeometry'],
 # End _check_geometry function
 
 
-def get_geometry_dimension(feature_class: 'FeatureClass') -> int:
+def get_geometry_dimension(element: ELEMENT) -> int:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table and unknown shape type will return -1
     """
-    shape_type = feature_class.shape_type
+    shape_type = getattr(element, SHAPE_TYPE, EMPTY)
     if shape_type in GEOM_TYPE_POINTS:
         return 0
     elif shape_type in GEOM_TYPE_LINES:
