@@ -46,6 +46,20 @@ class GeometryDimensionError(OperationsError):
 # End GeometryDimensionError class
 
 
+class SchemaCheckError(OperationsError):
+    """
+    Schema Check Error
+    """
+# End SchemaCheckError class
+
+
+class SchemaCheckWarning(OperationsWarning):
+    """
+    Schema Check Warning
+    """
+# End SchemaCheckWarning class
+
+
 class CoordinateSystemNotSupportedError(OperationsError):
     """
     Coordinate System Not Supported Error
