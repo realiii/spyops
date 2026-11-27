@@ -127,11 +127,10 @@ def check_dimension(a: int, name_a: str, b: int, name_b: str,
         op = ge
     if op(b, a):
         return
-    dim_type = {0: ShapeType.point,
-                1: ShapeType.linestring,
-                2: ShapeType.polygon}
+    dim_type = {0: ShapeType.point, 1: ShapeType.linestring,
+                2: ShapeType.polygon, -1: 'TABLE'}
     raise GeometryDimensionError(
-        f'Geometry dimension mismatch, cannot overlay '
+        f'Geometry dimension mismatch, cannot process '
         f'{name_a} {dim_type[a]} with {name_b} {dim_type[b]}')
 # End check_dimension function
 
