@@ -22,6 +22,7 @@ from spyops.shared.exception import GeometryDimensionError
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import ELEMENT
+from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY
 from spyops.shared.util import nada
 
 
@@ -99,11 +100,13 @@ def get_geometry_dimension(element: ELEMENT) -> int:
 # End get_geometry_dimension function
 
 
-def get_geometry_zm(feature_class: 'FeatureClass') -> tuple[bool, bool]:
+def get_geometry_zm(element: ELEMENT) -> tuple[bool, bool]:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table will always be False, False
     """
-    return feature_class.has_z, feature_class.has_m
+    has_z = getattr(element, HAS_Z_KEY, False)
+    has_m = getattr(element, HAS_M_KEY, False)
+    return has_z, has_m
 # End get_geometry_zm function
 
 
