@@ -6,6 +6,7 @@ Validation for Fields
 
 from functools import wraps
 from typing import Any, Callable, ClassVar
+from warnings import warn
 
 from fudgeo import Field
 from fudgeo.enumeration import FieldType
@@ -14,12 +15,13 @@ from spyops.crs.unit import (
     DecimalDegrees, LinearUnit, unit_factory, unit_from_number)
 from spyops.geometry.validate import (
     check_dimension, check_zm, get_geometry_dimension, get_geometry_zm)
-from spyops.shared.constant import PADDED_PIPE
-from spyops.shared.enumeration import PlacementOption
+from spyops.shared.constant import PADDED_PIPE, SKIP_FILE_PREFIXES
+from spyops.shared.enumeration import FieldMatchOption, PlacementOption
+from spyops.shared.exception import SchemaCheckError, SchemaCheckWarning
 from spyops.shared.keywords import NAME_ATTR
 from spyops.shared.field import (
-    COMPATIBILITY_LUT, TEXT_AND_NUMBERS, TYPE_ALIAS_LUT, simplify_type,
-    validate_fields)
+    COMPATIBILITY_LUT, TEXT_AND_NUMBERS, TYPE_ALIAS_LUT, common_fields,
+    exclude_special, simplify_type, validate_fields)
 from spyops.shared.hint import ELEMENT, NAMES
 from spyops.shared.sort import AbstractSortField
 from spyops.shared.stats import AbstractStatisticField
@@ -528,6 +530,62 @@ class ValidateCompatibleFields(AbstractValidate):
                 f'compatible data type')
     # End _validate_compatibility method
 # End ValidateCompatibleFields class
+
+
+class ValidateSchema(AbstractValidate):
+    """
+    Validate Schema
+    """
+    def __init__(self, *names, match_name: str, compare_name: str) -> None:
+        """
+        Initialize the ValidateSchema class
+        """
+        super().__init__()
+        self._names: NAMES = names
+        self._match_name: str = match_name
+        self._compare_name: str = compare_name
+    # End init built-in
+
+    def __call__(self, func: Callable) -> Callable:
+        """
+        Make the class callable
+        """
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            """
+            Handler for the arguments and keyword arguments.
+            """
+            kwargs = self._get_arguments(
+                func=func, args=args, kwargs=kwargs)
+            self._validate_schema(kwargs)
+            return func(**kwargs)
+        # End wrapper function
+        return wrapper
+    # End call built-in
+
+    def _validate_schema(self, kwargs: dict[str, Any]) -> None:
+        """
+        Validate Schema
+        """
+        first, *others = self._names
+        match_option = kwargs[self._match_name]
+        compare_option = kwargs[self._compare_name]
+        a = kwargs[first]
+        count = len(exclude_special(a, fields=a.fields))
+        for other in others:
+            b = kwargs[other]
+            common_count = len(common_fields(a, b, option=compare_option))
+            msg = (f'Schemas of {a.name} and {b.name} do not match '
+                   f'when using field_compare_option={compare_option}')
+            if match_option == FieldMatchOption.TEST:
+                if common_count != count:
+                    raise SchemaCheckError(msg)
+            elif match_option == FieldMatchOption.TEST_AND_SKIP:
+                if common_count != count:
+                    warn(msg, category=SchemaCheckWarning,
+                         skip_file_prefixes=SKIP_FILE_PREFIXES)
+    # End _validate_schema method
+# End ValidateSchema class
 
 
 if __name__ == '__main__':  # pragma: no cover

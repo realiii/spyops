@@ -4,20 +4,23 @@ Validation tests for Fields
 """
 
 
+from warnings import catch_warnings, simplefilter
+
 from pytest import raises, mark
 from fudgeo import Field
 from fudgeo.enumeration import FieldType
 
 from spyops.crs.unit import DecimalDegrees, Kilometers, Meters
-from spyops.shared.enumeration import PlacementOption
+from spyops.shared.enumeration import (
+    FieldCompareOption, FieldMatchOption, PlacementOption)
+from spyops.shared.exception import SchemaCheckError, SchemaCheckWarning
 from spyops.shared.field import REALS, TEXT_AND_NUMBERS
 from spyops.shared.sort import Ascending, Descending
 from spyops.shared.stats import Average, First
 from spyops.validation import (
     validate_compatible_fields, validate_distance, validate_feature_class,
-    validate_field, validate_placement, validate_sort_field,
-    validate_statistic_field,
-    validate_str_enumeration, validate_table)
+    validate_field, validate_placement, validate_schema, validate_sort_field,
+    validate_statistic_field, validate_str_enumeration, validate_table)
 
 
 pytestmark = [mark.validation]
@@ -145,6 +148,41 @@ def test_validate_compatible_field_repeated(world_tables):
     with raises(ValueError):
         field_function(tbl, 'name', 'name')
 # End test_validate_compatible_field_repeated function
+
+
+@mark.parametrize('name1, name2, match_option, compare_option, throws, warns', [
+    ('admin', 'admin', FieldMatchOption.TEST, FieldCompareOption.STRICT, False, False),
+    ('admin', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, False),
+    ('admin', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, False),
+    ('admin', 'cities', FieldMatchOption.TEST, FieldCompareOption.STRICT, True, False),
+    ('admin', 'cities', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, False),
+    ('admin', 'cities', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, True),
+])
+def test_validate_schema(world_tables, name1, name2, match_option, compare_option, throws, warns):
+    """
+    Test validate schema
+    """
+    @validate_table('table1')
+    @validate_table('table2')
+    @validate_schema('table2', 'table1', match_name='mo', compare_name='co')
+    def schema_function(table1, table2, mo, co):
+        return True
+
+    source = world_tables[name1]
+    target = world_tables[name2]
+    if throws:
+        with raises(SchemaCheckError):
+            schema_function(source, target, match_option, compare_option)
+    elif warns:
+        with catch_warnings(record=True) as ws:
+            simplefilter('always')
+            schema_function(source, target, match_option, compare_option)
+            assert len(ws) == 1
+            w, = ws
+            assert issubclass(w.category, SchemaCheckWarning)
+    else:
+        assert schema_function(source, target, match_option, compare_option)
+# End test_validate_schema function
 
 
 @mark.parametrize('fld1, fld2, throws', [

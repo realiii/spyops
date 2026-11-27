@@ -20,8 +20,8 @@ from spyops.validation.enumish import (
     ValidateGeometryAttribute, ValidateOutputType)
 from spyops.validation.field import (
     ValidateCompatibleFields, ValidateDistance, ValidateField,
-    ValidateGeometryDimension, ValidatePlacement, ValidateSortField,
-    ValidateStatisticField)
+    ValidateGeometryDimension, ValidatePlacement, ValidateSchema,
+    ValidateSortField, ValidateStatisticField)
 from spyops.validation.file import ValidateFile
 from spyops.validation.range import ValidateRange
 from spyops.validation.result import ValidateResult
@@ -52,6 +52,7 @@ validate_overwrite_input = ValidateOverwriteInput
 validate_placement = ValidatePlacement
 validate_range = ValidateRange
 validate_result = ValidateResult
+validate_schema = ValidateSchema
 validate_side_option = ValidateSideOption
 validate_sort_field = ValidateSortField
 validate_statistic_field = ValidateStatisticField
