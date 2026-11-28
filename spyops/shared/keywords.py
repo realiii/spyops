@@ -113,6 +113,8 @@ SOURCE_FIELD: str = 'source_field'
 OPERATOR_FIELD: str = 'operator_field'
 GROUP_VALUE: str = 'group_value'
 INCLUDE_LINE: str = 'include_line'
+FIELD_MATCH_OPTION: str = 'field_match_option'
+FIELD_COMPARE_OPTION: str = 'field_compare_option'
 
 
 if __name__ == '__main__':  # pragma: no cover

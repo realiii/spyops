@@ -5,18 +5,19 @@ Tests for General Data Management
 
 
 from fudgeo import FeatureClass, Table
-from pyproj import CRS
-from pytest import mark
+from pytest import mark, raises
 
 from spyops.crs.constant import WGS84
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import (
-    copy, delete, delete_identical, find_identical,
-    rename, sort)
-from spyops.shared.enumeration import SpatialSortOption
+    append, copy, delete, delete_identical, find_identical, rename, sort)
+from spyops.shared.enumeration import (
+    FieldCompareOption, FieldMatchOption, SpatialSortOption)
+from spyops.shared.exception import SchemaCheckError
 from spyops.shared.field import ORIG_FID, REASON, REPEAT_FID
 from spyops.shared.sort import Ascending, Descending
+
 
 pytestmark = [mark.management, mark.general]
 
@@ -342,6 +343,86 @@ class TestSort:
             assert fc.has_m
     # End test_extent method
 # End TestSort class
+
+
+class TestAppend:
+    """
+    Test Append
+    """
+    @mark.parametrize('source_name, target_name, match_option, compare_option, throws, count', [
+        ('airports_mp_p', 'airports_p', FieldMatchOption.TEST, FieldCompareOption.STRICT, True, 3500),
+        ('airports_mp_p', 'airports_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, 3500),
+        ('airports_mp_p', 'airports_p', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, 7000),
+        ('airports_mp_p', 'airports_p', FieldMatchOption.TEST, FieldCompareOption.COMPATIBLE, True, 3500),
+        ('airports_mp_p', 'airports_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, False, 3500),
+        ('airports_mp_p', 'airports_p', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, False, 7000),
+        ('airports_p', 'airports_p', FieldMatchOption.TEST, FieldCompareOption.STRICT, False, 7000),
+        ('airports_p', 'airports_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, 7000),
+        ('airports_p', 'airports_p', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, 7000),
+    ])
+    def test_append_feature_class(self, world_features, mem_gpkg, source_name, target_name, match_option, compare_option, throws, count):
+        """
+        Test append using feature classes
+        """
+        source = world_features[source_name]
+        target = world_features[target_name].copy(name=target_name, geopackage=mem_gpkg)
+        if throws:
+            with raises(SchemaCheckError):
+                append(source, target, field_match_option=match_option,
+                       field_compare_option=compare_option)
+        else:
+            append(source, target, field_match_option=match_option,
+                   field_compare_option=compare_option)
+        assert len(target) == count
+    # End test_append_partial_match_feature_class method
+
+    @mark.parametrize('source_name, target_name, match_option, compare_option, throws, count', [
+        ('admin', 'disputed_boundaries', FieldMatchOption.TEST, FieldCompareOption.STRICT, True, 561),
+        ('admin', 'disputed_boundaries', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, 561),
+        ('admin', 'disputed_boundaries', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, 6385),
+        ('admin', 'disputed_boundaries', FieldMatchOption.TEST, FieldCompareOption.COMPATIBLE, True, 561),
+        ('admin', 'disputed_boundaries', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, False, 561),
+        ('admin', 'disputed_boundaries', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, False, 6385),
+        ('admin', 'admin', FieldMatchOption.TEST, FieldCompareOption.STRICT, False, 11648),
+        ('admin', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, False, 11648),
+        ('admin', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, False, 11648),
+    ])
+    def test_append_table(self, world_tables, mem_gpkg, source_name, target_name, match_option, compare_option, throws, count):
+        """
+        Test append using tables
+        """
+        source = world_tables[source_name]
+        target = world_tables[target_name].copy(name=target_name, geopackage=mem_gpkg)
+        if throws:
+            with raises(SchemaCheckError):
+                append(source, target, field_match_option=match_option,
+                       field_compare_option=compare_option)
+        else:
+            append(source, target, field_match_option=match_option,
+                   field_compare_option=compare_option)
+        assert len(target) == count
+    # End test_append_table method
+
+    @mark.parametrize('source_name, target_name, match_option, compare_option, count', [
+        ('hydro_4617_a', 'hydro_a', FieldMatchOption.TEST, FieldCompareOption.STRICT, 764),
+        ('hydro_4617_a', 'hydro_a', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, 764),
+        ('hydro_4617_a', 'hydro_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, 764),
+        ('hydro_6654_z_a', 'hydro_a', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, 764),
+        ('hydro_6654_z_a', 'hydro_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, 382),
+        ('hydro_lcc_a', 'hydro_4617_zm_a', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, 764),
+        ('hydro_lcc_a', 'hydro_4617_zm_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, 382),
+    ])
+    def test_zm_and_crs(self, ntdb_zm_small, mem_gpkg, source_name, target_name, match_option, compare_option, count):
+        """
+        Test ZM and CRS
+        """
+        source = ntdb_zm_small[source_name]
+        target = ntdb_zm_small[target_name].copy(name=target_name, geopackage=mem_gpkg)
+        append(source, target, field_match_option=match_option,
+               field_compare_option=compare_option)
+        assert len(target) == count
+    # End test_zm_and_crs method
+# End TestAppend class
 
 
 if __name__ == '__main__':  # pragma: no cover

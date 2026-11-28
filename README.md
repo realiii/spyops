@@ -69,6 +69,7 @@ MIT
 - added `summarize_within` (Analysis - Statistics)
 - added `identity` (Analysis - Overlay)
 - added `update` (Analysis - Overlay)
+- added `append` (Management - General)
 - force fields to nullable during `union` and `symmetric_difference`
 - fix type annotations to ensure compatibility with 3.12
 

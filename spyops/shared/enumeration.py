@@ -420,6 +420,16 @@ class FieldCompareOption(StrEnum):
 # End FieldCompareOption class
 
 
+class FieldMatchOption(StrEnum):
+    """
+    Field Match Option
+    """
+    TEST = auto()
+    NO_TEST = auto()
+    TEST_AND_SKIP = auto()
+# End FieldMatchOption class
+
+
 DEFAULT_GEOM_CHECKS: GeometryCheck = (
     GeometryCheck.EXTENT | GeometryCheck.EMPTY | GeometryCheck.EMPTY_PART |
     GeometryCheck.EMPTY_RING | GeometryCheck.EMPTY_POINT |

@@ -7,7 +7,7 @@ Validate Geometry
 from operator import eq, ge
 from typing import Callable, TYPE_CHECKING, Type, Optional, Union
 
-from fudgeo.constant import FETCH_SIZE
+from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
 from fudgeo.enumeration import ShapeType
 from numpy import asarray
 
@@ -17,9 +17,12 @@ from shapely import (
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
+from spyops.shared.constant import EMPTY
 from spyops.shared.exception import GeometryDimensionError
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
+from spyops.shared.hint import ELEMENT
+from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY
 from spyops.shared.util import nada
 
 
@@ -81,11 +84,11 @@ def _check_geometry(geom: 'BaseGeometry', cls: Type['BaseGeometry'],
 # End _check_geometry function
 
 
-def get_geometry_dimension(feature_class: 'FeatureClass') -> int:
+def get_geometry_dimension(element: ELEMENT) -> int:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table and unknown shape type will return -1
     """
-    shape_type = feature_class.shape_type
+    shape_type = getattr(element, SHAPE_TYPE, EMPTY)
     if shape_type in GEOM_TYPE_POINTS:
         return 0
     elif shape_type in GEOM_TYPE_LINES:
@@ -97,11 +100,13 @@ def get_geometry_dimension(feature_class: 'FeatureClass') -> int:
 # End get_geometry_dimension function
 
 
-def get_geometry_zm(feature_class: 'FeatureClass') -> tuple[bool, bool]:
+def get_geometry_zm(element: ELEMENT) -> tuple[bool, bool]:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table will always be False, False
     """
-    return feature_class.has_z, feature_class.has_m
+    has_z = getattr(element, HAS_Z_KEY, False)
+    has_m = getattr(element, HAS_M_KEY, False)
+    return has_z, has_m
 # End get_geometry_zm function
 
 
@@ -122,11 +127,10 @@ def check_dimension(a: int, name_a: str, b: int, name_b: str,
         op = ge
     if op(b, a):
         return
-    dim_type = {0: ShapeType.point,
-                1: ShapeType.linestring,
-                2: ShapeType.polygon}
+    dim_type = {0: ShapeType.point, 1: ShapeType.linestring,
+                2: ShapeType.polygon, -1: 'TABLE'}
     raise GeometryDimensionError(
-        f'Geometry dimension mismatch, cannot overlay '
+        f'Geometry dimension mismatch, cannot process '
         f'{name_a} {dim_type[a]} with {name_b} {dim_type[b]}')
 # End check_dimension function
 

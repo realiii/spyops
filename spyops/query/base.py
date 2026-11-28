@@ -191,7 +191,7 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
             return None
         crs = crs_from_srs(srs)
         fc_crs = crs_from_srs(feature_class.spatial_reference_system)
-        return self._get_transformer_or_guess(fc_crs, crs)
+        return self._get_transformer_or_guess(from_crs=fc_crs, to_crs=crs)
     # End _get_transformer method
 
     @staticmethod

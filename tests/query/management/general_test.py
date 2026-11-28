@@ -6,16 +6,17 @@ Test for General Query classes
 
 from fudgeo import FeatureClass, Field, Table
 from fudgeo.enumeration import FieldType
-from pyproj import CRS
 from pytest import mark
 
 from spyops.crs.constant import WGS84
 from spyops.environment import Extent, Setting
 from spyops.environment.context import Swap
 from spyops.query.management.general import (
-    QueryFindIdenticalFeatureClass,
+    QueryAppendFeatureClass, QueryAppendTable, QueryFindIdenticalFeatureClass,
     QueryFindIdenticalTable, QuerySortFeatureClass, QuerySortTable)
-from spyops.shared.enumeration import SpatialSortOption
+from spyops.shared.enumeration import (
+    FieldCompareOption, FieldMatchOption,
+    SpatialSortOption)
 from spyops.shared.field import POINT_X, REASON
 from spyops.shared.sort import Ascending, Descending
 
@@ -305,6 +306,198 @@ class TestQuerySortFeatureClass:
         assert 'INTO sorted_fc(SHAPE, ORIG_FID, NAME, SYSTEM' in sql
     # End test_insert method
 # End TestQuerySortFeatureClass class
+
+
+class TestQueryAppendTable:
+    """
+    Test Query Append Table
+    """
+    @mark.parametrize('source_name, target_name, match_option, compare_option, expected', [
+        ('cities', 'admin', FieldMatchOption.TEST, FieldCompareOption.STRICT, ''),
+        ('cities', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' *'),
+        ('cities', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ''),
+        ('cities', 'admin', FieldMatchOption.TEST, FieldCompareOption.COMPATIBLE, ''),
+        ('cities', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
+        ('cities', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ''),
+    ])
+    def test_select_empty(self, world_tables, source_name, target_name, match_option, compare_option, expected):
+        """
+        Test select empty
+        """
+        source = world_tables[source_name]
+        target = world_tables[target_name]
+        query = QueryAppendTable(
+            source, target, field_match_option=match_option,
+            field_compare_option=compare_option, where_clause='')
+        sql = query._select_empty(1)
+        if not expected:
+            assert not sql
+        else:
+            assert expected in sql
+    # End test_select_empty method
+
+    @mark.parametrize('source_name, target_name, match_option, compare_option, expected', [
+        ('cities', 'admin', FieldMatchOption.TEST, FieldCompareOption.STRICT, ' *'),
+        ('cities', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' *'),
+        ('cities', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ' *'),
+        ('admin', 'admin', FieldMatchOption.TEST, FieldCompareOption.STRICT, ' NAME, COUNTRY,'),
+        ('admin', 'admin', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' NAME, COUNTRY,'),
+        ('admin', 'admin', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ' NAME, COUNTRY,'),
+    ])
+    def test_select(self, world_tables, source_name, target_name, match_option, compare_option, expected):
+        """
+        Test select
+        """
+        source = world_tables[source_name]
+        target = world_tables[target_name]
+        query = QueryAppendTable(
+            source, target, field_match_option=match_option,
+            field_compare_option=compare_option, where_clause='')
+        sql = query.select
+        if not expected:
+            assert not sql
+        else:
+            assert expected in sql
+    # End test_select method
+# End TestQueryAppendTable class
+
+
+class TestQueryAppendFeatureClass:
+    """
+    Test Query Append Feature Class
+    """
+    @mark.parametrize('source_name, target_name, match_option, compare_option, expected', [
+        ('cities_p', 'admin_a', FieldMatchOption.TEST, FieldCompareOption.STRICT, ''),
+        ('cities_p', 'admin_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' *'),
+        ('cities_p', 'admin_a', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ''),
+        ('cities_p', 'admin_a', FieldMatchOption.TEST, FieldCompareOption.COMPATIBLE, ''),
+        ('cities_p', 'admin_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
+        ('cities_p', 'admin_a', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ''),
+    ])
+    def test_select_empty(self, world_features, source_name, target_name, match_option, compare_option, expected):
+        """
+        Test select empty
+        """
+        source = world_features[source_name]
+        target = world_features[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=match_option,
+            field_compare_option=compare_option, where_clause='')
+        sql = query._select_empty(2)
+        if not expected:
+            assert not sql
+        else:
+            assert expected in sql
+    # End test_select_empty method
+
+    @mark.parametrize('source_name, target_name, match_option, compare_option, expected', [
+        ('airports_p', 'airports_mp_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' *'),
+        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ' SHAPE "[Point]", ISO_CC'),
+        ('airports_p', 'airports_mp_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
+        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[Point]", ISO_CC'),
+        ('airports_p', 'admin_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
+        ('airports_p', 'admin_a', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[Point]", NAME, ISO_CC'),
+    ])
+    def test_select(self, world_features, source_name, target_name, match_option, compare_option, expected):
+        """
+        Test select
+        """
+        source = world_features[source_name]
+        target = world_features[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=match_option,
+            field_compare_option=compare_option, where_clause='')
+        sql = query.select
+        if not expected:
+            assert not sql
+        else:
+            assert expected in sql
+    # End test_select method
+
+    @mark.parametrize('source_name, target_name, expected', [
+        ('hydro_4617_a', 'hydro_6654_a', (False, False)),
+        ('hydro_4617_m_a', 'hydro_6654_a', (False, False)),
+        ('hydro_4617_z_a', 'hydro_6654_a', (False, False)),
+        ('hydro_4617_zm_a', 'hydro_6654_a', (False, False)),
+        ('hydro_4617_a', 'hydro_6654_z_a', (True, False)),
+        ('hydro_4617_m_a', 'hydro_6654_m_a', (False, True)),
+        ('hydro_4617_z_a', 'hydro_6654_zm_a', (True, True)),
+    ])
+    def test_has_zm(self, ntdb_zm_small, source_name, target_name, expected):
+        """
+        Test Has ZM
+        """
+        source = ntdb_zm_small[source_name]
+        target = ntdb_zm_small[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=FieldMatchOption.NO_TEST,
+            field_compare_option=FieldCompareOption.COMPATIBLE, where_clause='')
+        assert query._has_zm == expected
+    # End test_has_zm method
+
+    @mark.parametrize('source_name, target_name, expected', [
+        ('hydro_4617_a', 'hydro_6654_a', (False, False, False)),
+        ('hydro_4617_m_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_z_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_zm_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_a', 'hydro_6654_z_a', (True, True, False)),
+        ('hydro_4617_m_a', 'hydro_6654_m_a', (False, False, True)),
+        ('hydro_4617_z_a', 'hydro_6654_zm_a', (True, True, True)),
+    ])
+    def test_zm_config(self, ntdb_zm_small, source_name, target_name, expected):
+        """
+        Test ZM Config
+        """
+        source = ntdb_zm_small[source_name]
+        target = ntdb_zm_small[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=FieldMatchOption.NO_TEST,
+            field_compare_option=FieldCompareOption.COMPATIBLE, where_clause='')
+        assert query.zm_config == expected
+    # End test_zm_config method
+
+    @mark.parametrize('source_name, target_name', [
+        ('hydro_4617_a', 'hydro_6654_a'),
+        ('hydro_4617_m_a', 'hydro_6654_a'),
+        ('hydro_4617_z_a', 'hydro_6654_a'),
+        ('hydro_4617_zm_a', 'hydro_6654_a'),
+        ('hydro_4617_a', 'hydro_6654_z_a'),
+        ('hydro_4617_m_a', 'hydro_6654_m_a'),
+        ('hydro_4617_z_a', 'hydro_6654_zm_a'),
+    ])
+    def test_source_transformer(self, ntdb_zm_small, source_name, target_name):
+        """
+        Test source transformer
+        """
+        source = ntdb_zm_small[source_name]
+        target = ntdb_zm_small[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=FieldMatchOption.NO_TEST,
+            field_compare_option=FieldCompareOption.COMPATIBLE, where_clause='')
+        assert query.source_transformer is not None
+    # End test_source_transformer method
+
+    @mark.parametrize('source_name, target_name, expected', [
+        ('hydro_4617_a', 'hydro_6654_a', (False, False, False)),
+        ('hydro_4617_m_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_z_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_zm_a', 'hydro_6654_a', (True, False, False)),
+        ('hydro_4617_a', 'hydro_6654_z_a', (True, True, False)),
+        ('hydro_4617_m_a', 'hydro_6654_m_a', (False, False, True)),
+        ('hydro_4617_z_a', 'hydro_6654_zm_a', (True, True, True)),
+    ])
+    def test_spatial_reference_system(self, ntdb_zm_small, source_name, target_name, expected):
+        """
+        Test spatial reference system
+        """
+        source = ntdb_zm_small[source_name]
+        target = ntdb_zm_small[target_name]
+        query = QueryAppendFeatureClass(
+            source, target, field_match_option=FieldMatchOption.NO_TEST,
+            field_compare_option=FieldCompareOption.COMPATIBLE, where_clause='')
+        assert query.spatial_reference_system == target.spatial_reference_system
+    # End test_spatial_reference_system method
+# End TestQueryAppendFeatureClass class
 
 
 if __name__ == '__main__':  # pragma: no cover
