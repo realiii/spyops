@@ -50,7 +50,7 @@ MIT
 
 
 ## Release History
-### v0.3.0 (wip)
+### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)
 - added `generate_transects_along_lines` (Management - Sampling)
 - added `generate_rectangles_along_lines` (Management - Sampling)
