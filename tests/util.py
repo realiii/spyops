@@ -14,6 +14,14 @@ from pyproj.datadir import append_data_dir, get_data_dir, set_data_dir
 GRID_DIR: Path = Path(__file__).parent.parent / 'grids'
 
 
+def is_312_windows() -> bool:
+    """
+    Is Python 3.12 on Windows
+    """
+    return sys.version_info[:2] == (3, 12) and is_windows()
+# End is_312_windows function
+
+
 def is_windows() -> bool:
     """
     Is Windows
