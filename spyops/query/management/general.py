@@ -5,29 +5,31 @@ Query Classes for management.general module
 
 
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING
 
 from fudgeo.constant import COMMA_SPACE
 
+from spyops.crs.transform import make_transformer_function
 from spyops.environment import ANALYSIS_SETTINGS
-from spyops.environment.core import HasZM
+from spyops.environment.core import HasZM, ZMConfig
 from spyops.query.base import (
     AbstractElementGroupQuery, AbstractFeatureClassGroupQuery,
-    BaseQuerySelectOrderBy)
+    BaseQuerySelect, BaseQuerySelectOrderBy)
 from spyops.query.mixin import IntermediateTableContextMixin
-from spyops.shared.constant import DOT, DRID, EMPTY
-from spyops.shared.enumeration import SpatialSortOption
+from spyops.shared.constant import DOT, DRID, EMPTY, SPLAT
+from spyops.shared.enumeration import (
+    FieldCompareOption, FieldMatchOption, SpatialSortOption)
 from spyops.shared.field import (
     MAX_X, MAX_Y, MIN_X, MIN_Y, ORIG_FID, REPEAT_FID, add_orig_fid,
-    get_geometry_column_name, make_field_names)
+    common_fields, get_geometry_column_name, make_field_names)
 from spyops.shared.hint import (
-    FIELDS, GRID_SIZE, M_TOL, SORT_FIELDS, XY_TOL, Z_TOL)
+    ELEMENT, FIELDS, GRID_SIZE, M_TOL, SORT_FIELDS, XY_TOL, Z_TOL)
 from spyops.shared.sort import AbstractSortField, Ascending, Descending
-from spyops.shared.sql import IN
+from spyops.shared.sql import IN, SQL_NO_ID
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass, Table
+    from fudgeo import FeatureClass, SpatialReferenceSystem, Table
 
 
 class IdenticalMixin:
@@ -422,6 +424,212 @@ class QuerySortFeatureClass(QuerySortTable):
         return self._create_feature_class(shape_type, has_zm=self._has_zm)
     # End target_empty property
 # End QuerySortFeatureClass class
+
+
+class BaseQueryAppend(BaseQuerySelect):
+    """
+    Base Query Append
+    """
+    def __init__(self, source: ELEMENT, target: ELEMENT,
+                 field_match_option: FieldMatchOption,
+                 field_compare_option: FieldCompareOption,
+                 where_clause: str) -> None:
+        """
+        Initialize the BaseQueryAppend class
+        """
+        # noinspection bad-argument-type
+        super().__init__(source, target=target, where_clause=where_clause)
+        self._match_option: FieldMatchOption = field_match_option
+        self._compare_option: FieldCompareOption = field_compare_option
+    # End init built-in
+
+    def _select_empty(self, offset: int) -> str:
+        """
+        Select Empty Record Set as a means of skipping the append operation.
+        Offset is the number of special fields to exclude from counting.
+        """
+        if self._match_option != FieldMatchOption.TEST_AND_SKIP:
+            return EMPTY
+        source_count = len(self.source.fields) - offset
+        target_count = len(self.target.fields) - offset
+        if source_count != target_count:
+            return self._select_splat()
+        common_count = len(self._get_unique_fields())
+        if common_count == target_count:
+            return EMPTY
+        return self._select_splat()
+    # End _select_empty method
+
+    def _select_splat(self) -> str:
+        """
+        Select Splat
+        """
+        return self._make_select(
+            self.source, field_names=SPLAT, where_clause=SQL_NO_ID)
+    # End _select_splat method
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        return common_fields(
+            self.target, self.source, option=self._compare_option)
+    # End _get_unique_fields method
+
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return self._get_unique_fields()
+    # End _get_element_fields method
+
+    # noinspection method-overriding
+    @property
+    def target_full(self) -> ELEMENT:
+        """
+        Target Full
+        """
+        return self._target
+    # End target_full property
+
+    # noinspection method-overriding
+    @property
+    def target_empty(self) -> ELEMENT:
+        """
+        Target Empty
+        """
+        return self._target
+    # End target_empty property
+# End BaseQueryAppend class
+
+
+class QueryAppendTable(BaseQueryAppend):
+    """
+    Query Append Table
+    """
+    def __init__(self, source: 'Table', target: 'Table',
+                 field_match_option: FieldMatchOption,
+                 field_compare_option: FieldCompareOption,
+                 where_clause: str) -> None:
+        """
+        Initialize the QueryAppendTable class
+        """
+        # noinspection bad-argument-type
+        super().__init__(
+            source, target=target, field_match_option=field_match_option,
+            field_compare_option=field_compare_option,
+            where_clause=where_clause)
+    # End init built-in
+
+    @property
+    def select(self) -> str:
+        """
+        Select
+        """
+        if sql := self._select_empty(offset=1):
+            return sql
+        elm = self.source
+        *_, select_field_names = self._field_names_and_count(elm)
+        if not select_field_names:
+            return self._select_splat()
+        where_clause = self._get_where_clause()
+        return self._make_select(
+            elm, field_names=select_field_names, where_clause=where_clause)
+    # End select property
+
+    # noinspection method-overriding
+    @property
+    def target(self) -> 'Table':
+        """
+        Target
+        """
+        # noinspection bad-return
+        return self.target_full
+    # End target property
+# End QueryAppendTable class
+
+
+class QueryAppendFeatureClass(BaseQueryAppend):
+    """
+    Query Append Feature Class
+    """
+    def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
+                 field_match_option: FieldMatchOption,
+                 field_compare_option: FieldCompareOption,
+                 where_clause: str) -> None:
+        """
+        Initialize the QueryAppendTable class
+        """
+        # noinspection bad-argument-type
+        super().__init__(
+            source, target=target, field_match_option=field_match_option,
+            field_compare_option=field_compare_option,
+            where_clause=where_clause)
+    # End init built-in
+
+    @cached_property
+    def source_transformer(self) -> Callable | None:
+        """
+        Source Transformer
+        """
+        elm = self.source
+        transformer = self._get_transformer(elm)
+        return make_transformer_function(
+            elm.shape_type, has_z=elm.has_z, has_m=elm.has_m,
+            transformer=transformer)
+    # End source_transformer property
+
+    @cached_property
+    def spatial_reference_system(self) -> 'SpatialReferenceSystem':
+        """
+        Spatial Reference System, derives for the target feature class
+        """
+        return self.target.spatial_reference_system
+    # End spatial_reference_system property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        return HasZM(has_z=self.target.has_z, has_m=self.target.has_m)
+    # End _has_zm property
+
+    @property
+    def zm_config(self) -> ZMConfig:
+        """
+        ZM Config
+        """
+        has_z_source = self.source.has_z
+        has_m_source = self.source.has_m
+        z_enabled = has_z_target = self.target.has_z
+        m_enabled = has_m_target = self.target.has_m
+        diff_z = has_z_source != has_z_target
+        diff_m = has_m_source != has_m_target
+        return ZMConfig(
+            is_different=diff_z or diff_m, z_enabled=z_enabled,
+            m_enabled=m_enabled)
+    # End zm_config property
+
+    @property
+    def select(self) -> str:
+        """
+        Select
+        """
+        if sql := self._select_empty(offset=2):
+            return sql
+        return super().select
+    # End select property
+
+    @property
+    def target(self) -> 'FeatureClass':
+        """
+        Target
+        """
+        # noinspection bad-return
+        return self.target_full
+    # End target property
+# End QueryAppendFeatureClass class
 
 
 if __name__ == '__main__':  # pragma: no cover
