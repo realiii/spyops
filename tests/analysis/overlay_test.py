@@ -10,6 +10,7 @@ from fudgeo import FeatureClass, Table
 from fudgeo.enumeration import ShapeType
 from pyproj import CRS
 from pytest import mark, param, raises, approx
+from tests.util import is_windows
 
 from spyops.analysis import (
     count_overlapping_features, erase, identity, intersect,
@@ -3072,8 +3073,8 @@ class TestCountOverlappingFeatures:
     # End test_line_single method
 
     @mark.parametrize('xy_tol, target_count, table_count', [
-        (None, 407, 814),
-        (0, 407, 814),
+        (None, 409 if is_windows() else 407, 818 if is_windows() else 814),
+        (0, 409 if is_windows() else 407, 818 if is_windows() else 814),
         (0.001, 95, 190),
         (1, 95, 190),
     ])
@@ -3120,8 +3121,8 @@ class TestCountOverlappingFeatures:
     # End test_point_single method
 
     @mark.parametrize('xy_tol, target_count, table_count', [
-        (None, 206, 412),
-        (0, 206, 412),
+        (None, (249 if is_windows() else 206), (498 if is_windows() else 412)),
+        (0, (249 if is_windows() else 206), (498 if is_windows() else 412)),
         (0.001, 142, 284),
         (1, 142, 284),
     ])

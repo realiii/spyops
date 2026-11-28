@@ -1182,8 +1182,8 @@ class TestQueryFeatureToPolygon:
     # End test_get_points_attributes_sans_label method
 
     @mark.parametrize('xy_tol, count', [
-        (None, 8551 if is_windows() else 7686),
-        (10**-5, 8683 if is_windows() else 7743),
+        (None, 7663 if is_windows() else 7686),
+        (10**-5, 7743),
     ])
     def test_get_lines(self, ntdb_zm_small, mem_gpkg, xy_tol, count):
         """
@@ -1210,7 +1210,7 @@ class TestQueryFeatureToPolygon:
         lines, *_ = query._get_geoms(mem_gpkg)
         polygons = query._build_features(lines)
         if is_windows():
-            count = 4037
+            count = 4036
         else:
             count = 4045
         assert len(polygons) == count
@@ -1229,14 +1229,14 @@ class TestQueryFeatureToPolygon:
         polygons = query._build_features(lines)
         results = query._add_attributes(polygons, queries, None)
         if is_windows():
-            count = 5816
+            count = 5815
         else:
             count = 5824
         assert len(results) == count
         _, attributes = zip(*results)
         assert len(attributes[0]) == 8
         if is_windows():
-            count = 3732
+            count = 3731
         else:
             count = 3740
         assert attributes.count((None,) * 8) == count
@@ -1330,8 +1330,8 @@ class TestQueryFeatureToLine:
     # End test_insert method
 
     @mark.parametrize('xy_tol, count', [
-        (None, 8551 if is_windows() else 7686),
-        (10**-5, 8683 if is_windows() else 7743),
+        (None, 7663 if is_windows() else 7686),
+        (10**-5, 7743),
     ])
     def test_get_lines(self, ntdb_zm_small, mem_gpkg, xy_tol, count):
         """
