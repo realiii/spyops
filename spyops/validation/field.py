@@ -570,17 +570,17 @@ class ValidateSchema(AbstractValidate):
         match_option = kwargs[self._match_name]
         compare_option = kwargs[self._compare_name]
         a = kwargs[first]
-        count = len(exclude_special(a, fields=a.fields))
+        a_count = len(exclude_special(a, fields=a.fields))
         for other in others:
             b = kwargs[other]
+            b_count = len(exclude_special(b, fields=b.fields))
             common_count = len(common_fields(a, b, option=compare_option))
             msg = (f'Schemas of {a.name} and {b.name} do not match '
                    f'when using field_compare_option={compare_option}')
-            if match_option == FieldMatchOption.TEST:
-                if common_count != count:
+            if (a_count != b_count) or (common_count != a_count):
+                if match_option == FieldMatchOption.TEST:
                     raise SchemaCheckError(msg)
-            elif match_option == FieldMatchOption.TEST_AND_SKIP:
-                if common_count != count:
+                elif match_option == FieldMatchOption.TEST_AND_SKIP:
                     warn(msg, category=SchemaCheckWarning,
                          skip_file_prefixes=SKIP_FILE_PREFIXES)
     # End _validate_schema method
