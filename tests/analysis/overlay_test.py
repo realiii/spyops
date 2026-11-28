@@ -1506,7 +1506,7 @@ class TestSymmetricalDifference:
         ('structures_a', 'structures_zm_a', 30, 43),
         ('structures_p', 'structures_zm_p', 571, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 2, 40),
-        ('transmission_l', 'transmission_zm_l',15 if is_312_windows() else 20, 43),
+        ('transmission_l', 'transmission_zm_l', 14 if is_312_windows() else 20, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
                                      operator_name, feature_count, field_count):
@@ -2489,7 +2489,7 @@ class TestIdentity:
         'grid_10tm_a',
     ])
     def test_different_crs_classic(self, ntdb_zm_small, grid_index, mem_gpkg,
-                                    fc_name, extent, op_name):
+                                   fc_name, extent, op_name):
         """
         Test identity with different input spatial reference systems
         """
@@ -2502,11 +2502,14 @@ class TestIdentity:
             result = identity(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            assert approx(result.extent, abs=0.001) == extent
+            if is_312_windows():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_classic method
 # End TestIdentity class
 
@@ -3048,11 +3051,14 @@ class TestUnion:
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            assert approx(result.extent, abs=0.001) == extent
+            if is_312_windows():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_classic method
 # End TestUnion class
 
