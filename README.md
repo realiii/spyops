@@ -15,7 +15,7 @@ For a short introduction to the way in which GeoPackages are handled in `spyops`
 
 ## Python Compatibility
 
-The `spyops` library is compatible with Python 3.12 to 3.14.  Developed and 
+The `spyops` library is compatible with Python 3.12 to 3.15.  Developed and 
 tested on **macOS** and **Windows**, should be fine on **Linux** too.
 
 
