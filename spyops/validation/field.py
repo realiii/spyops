@@ -555,8 +555,7 @@ class ValidateSchema(AbstractValidate):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
             self._validate_schema(kwargs)
             return func(**kwargs)
         # End wrapper function
