@@ -5,7 +5,6 @@ Tests for General Data Management
 
 
 from fudgeo import FeatureClass, Table
-from pyproj import CRS
 from pytest import mark
 
 from spyops.crs.constant import WGS84
