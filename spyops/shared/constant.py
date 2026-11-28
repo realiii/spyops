@@ -11,6 +11,7 @@ SKIP_FILE_PREFIXES: tuple[str, ...] = str(Path(__file__).parent.parent),
 
 
 QUESTION: str = '?'
+SPLAT: str = '*'
 PIPE: str = '|'
 SPACE: str = ' '
 EMPTY: str = ''
