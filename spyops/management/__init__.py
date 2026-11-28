@@ -20,7 +20,7 @@ from spyops.management.fields import (
     calculate_field, delete_field, field_statistics_to_table, reclassify_field,
     standardize_field, transform_field)
 from spyops.management.general import (
-    copy, delete, delete_identical, find_identical, rename, sort)
+    append, copy, delete, delete_identical, find_identical, rename, sort)
 from spyops.management.generalization import dissolve
 from spyops.management.indexes import (
     add_attribute_index, add_spatial_index, remove_attribute_index,
@@ -34,11 +34,11 @@ from spyops.management.table import (
 from spyops.management.workspace import (
     create_folder, create_geopackage, create_sqlite_database)
 from spyops.shared.enumeration import (
-    AttributeSource, DistanceTypeOption, FieldProperty, GeometryAttribute,
-    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
-    PlacementOption, PointTypeOption, SpatialSortOption,
-    StandardDeviationOptions, StandardizationMethod, StatisticOutputOption,
-    TransformationMethod, WeightOption)
+    AttributeSource, DistanceTypeOption, FieldCompareOption, FieldMatchOption,
+    FieldProperty, GeometryAttribute, GeometryCheck, GroupOption,
+    LineTypeOption, MinimumGeometryOption, PlacementOption, PointTypeOption,
+    SpatialSortOption, StandardDeviationOptions, StandardizationMethod,
+    StatisticOutputOption, TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
     DefinedIntervalReclass, EqualIntervalReclass, ManualReclass,
     NaturalBreaksReclass, QuantileReclass, StandardDeviationReclass,
@@ -92,6 +92,7 @@ __all__ = [
     'standardize_field',
     'transform_field',
 
+    'append',
     'copy',
     'delete',
     'delete_identical',
@@ -126,6 +127,8 @@ __all__ = [
     'AreaUnit',
     'AttributeSource',
     'DistanceTypeOption',
+    'FieldCompareOption',
+    'FieldMatchOption',
     'FieldProperty',
     'GeometryAttribute',
     'GeometryCheck',
