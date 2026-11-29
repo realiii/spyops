@@ -5,37 +5,47 @@ Abstract Classes in support of Query objects
 
 
 from abc import ABCMeta, abstractmethod
+from collections import defaultdict
 from functools import cache, cached_property
 from typing import Callable, Generator, Optional, TYPE_CHECKING
 from warnings import warn
 
-from fudgeo import FeatureClass
-from fudgeo.constant import COMMA_SPACE
-from numpy import isfinite
+from fudgeo import FeatureClass, MemoryGeoPackage
+from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
+from fudgeo.enumeration import ShapeType
 from pyproj import CRS
+from shapely import GeometryCollection
+from shapely.constructive import boundary
+from shapely.coordinates import transform
 from shapely.creation import box
-from shapely.ops import transform
 
 from spyops.crs.transform import (
     get_transform_best_guess, make_transformer_function)
 from spyops.crs.util import (
     crs_from_srs, get_crs_from_source, srs_from_crs)
-from spyops.environment import ANALYSIS_SETTINGS
+from spyops.environment import ANALYSIS_SETTINGS, Setting
+from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, zm_config
 from spyops.environment.util import get_geographic_transformation, get_grid_size
 from spyops.geometry.config import geometry_config
-from spyops.geometry.extent import extent_from_feature_class
-from spyops.query.mixin import GroupQueryMixin, IntermediateTableContextMixin
+from spyops.geometry.extent import extent_from_feature_class, is_degenerate
+from spyops.geometry.planar import planarize
+from spyops.geometry.util import filter_features, get_geoms_iter, to_shapely
+from spyops.geometry.wa.poly import polygonize
+from spyops.query.mixin import (
+    GroupQueryMixin, IntermediateTableContextMixin, OperatorMixin)
 from spyops.shared.constant import (
     DOT, EMPTY, QUESTION, SKIP_FILE_PREFIXES, UNDERSCORE)
 from spyops.shared.element import copy_feature_class, create_feature_class
 from spyops.shared.enumeration import AttributeOption
 from spyops.shared.exception import BadExtentWarning
 from spyops.shared.field import (
-    clone_field, get_geometry_column_name, make_field_names, make_unique_fields,
-    validate_fields)
+    ORIG_FID, clone_field, get_geometry_column_name, make_field_names,
+    make_unique_fields, validate_fields)
 from spyops.shared.hint import (
-    ELEMENT, EXTENT, FIELDS, GRID_SIZE, NAMES, SORT_FIELDS, XY_TOL)
+    ELEMENT, EXTENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, NAMES, OPT_FIELD,
+    SORT_FIELDS, XY_TOL)
+from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, NOT_IN, SQL_ALL_ID, SQL_NO_ID
 from spyops.shared.util import make_unique_name
 
@@ -43,8 +53,9 @@ from spyops.shared.util import make_unique_name
 if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import Field, SpatialReferenceSystem
     from pyproj.transformer import Transformer
-    from shapely import Polygon
-    from shapely.geometry.base import BaseMultipartGeometry
+    from shapely import LineString, Polygon
+    from shapely.strtree import STRtree
+    from shapely.geometry.base import BaseGeometry, BaseMultipartGeometry
     from spyops.environment.base import Extent
     from spyops.environment.core import ZMConfig
     from spyops.geometry.config import GeometryConfig
@@ -100,7 +111,7 @@ class AbstractElementQuery(metaclass=ABCMeta):
         """
         Field Names for Select and Insert + Derive Field Count
         """
-        fields = validate_fields(element, fields=element.fields)
+        fields = self._get_element_fields(element)
         select_names = insert_names = make_field_names(fields)
         field_count = len(fields)
         if isinstance(element, FeatureClass):
@@ -112,6 +123,13 @@ class AbstractElementQuery(metaclass=ABCMeta):
             field_count += 1
         return field_count, insert_names, select_names
     # End _field_names_and_count method
+
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return validate_fields(element, fields=element.fields)
+    # End _get_element_fields method
 
     @staticmethod
     def _concatenate(left: str, right: str) -> str:
@@ -173,7 +191,7 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
             return None
         crs = crs_from_srs(srs)
         fc_crs = crs_from_srs(feature_class.spatial_reference_system)
-        return self._get_transformer_or_guess(fc_crs, crs)
+        return self._get_transformer_or_guess(from_crs=fc_crs, to_crs=crs)
     # End _get_transformer method
 
     @staticmethod
@@ -195,8 +213,10 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
         """
         polygon = extent.polygon
         if transformer := self._get_transformer_or_guess(extent.crs, crs):
-            polygon = transform(transformer.transform, polygon)
-            if not isfinite(polygon.bounds).all():
+            # noinspection bad-argument-type
+            polygon = transform(
+                polygon, transformer.transform, interleaved=False)
+            if is_degenerate(polygon.bounds):
                 warn('Bad extent polygon after transformation, '
                      'extent will be ignored', category=BadExtentWarning,
                      skip_file_prefixes=SKIP_FILE_PREFIXES)
@@ -209,10 +229,12 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
         Make a where clause stub that can be used to select features which
         intersect an extent. The query is based on a spatial index (if present).
         """
+        if not isinstance(element, FeatureClass):
+            return EMPTY
         primary = element.primary_key_field
         if not element.has_spatial_index or not primary:  # pragma: no cover
             return EMPTY
-        if not isfinite(extent).all():
+        if is_degenerate(extent):
             return EMPTY
         min_x, min_y, max_x, max_y = extent
         return f"""{primary.escaped_name} {{}} (
@@ -336,7 +358,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         """
         Create Feature Class
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         return create_feature_class(
             geopackage=self._target.geopackage, name=self._target.name,
             shape_type=shape_type, fields=self._get_unique_fields(),
@@ -369,7 +391,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         if not (extent := ANALYSIS_SETTINGS.extent):
             return self.source_extent
         polygon = self._get_extent_polygon(extent, crs=self.source_crs)
-        # noinspection PyTypeChecker
+        # noinspection bad-assignment
         polygon: 'Polygon' = polygon.intersection(box(*self.source_extent))
         return polygon.bounds
     # End _shared_extent method
@@ -461,7 +483,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         if not (extent := ANALYSIS_SETTINGS.extent):
             return True
         polygon = self._get_extent_polygon(extent, crs=self.source_crs)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         return bool(polygon.intersects(box(*self.source_extent)))
     # End has_intersection property
 
@@ -508,7 +530,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         Select from Source including FID
         """
         fields = validate_fields(self.source, fields=self.source.fields)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         return self._build_select([self.source.primary_key_field, *fields])
     # End select_with_fid property
 
@@ -517,7 +539,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         """
         Select from Source using only the FID for attributes
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         return self._build_select([self.source.primary_key_field])
     # End select_only_fid property
 
@@ -571,11 +593,13 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
     """
     Abstract Source Update Query
     """
-    def __init__(self, source: FeatureClass, where_clause: str = EMPTY) -> None:
+    def __init__(self, source: FeatureClass, where_clause: str = EMPTY,
+                 xy_tolerance: XY_TOL = None) -> None:
         """
         Initialize the AbstractSourceQuery class
         """
-        super().__init__(source, target=source, where_clause=where_clause)
+        super().__init__(source, target=source, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
     # End init built-in
 
     @property
@@ -604,22 +628,37 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
         pass
     # End _intermediate_fields property
 
-    @staticmethod
-    def _make_update_from(element_name: str, key_name: str, field_names: NAMES,
-                          from_name: str, from_key_name: str,
-                          from_field_names: NAMES) -> str:
+    def _make_update_from(self, element_name: str, key_name: str,
+                          field_names: NAMES, from_name: str,
+                          from_key_name: str, from_field_names: NAMES) -> str:
         """
         Make SQL statement for Update
         """
-        sets = [f'{fn} = {from_name}{DOT}{ffn}'
+        prefix_name = self._prefix_name(from_name)
+        sets = [f'{fn} = {prefix_name}{DOT}{ffn}'
                 for fn, ffn in zip(field_names, from_field_names)]
+        from_name, from_key_name = self._build_from(from_name, from_key_name)
         return f"""
             UPDATE {element_name} 
             SET {COMMA_SPACE.join(sets)} 
             FROM {from_name}
-            WHERE {element_name}{DOT}{key_name} = {from_name}{DOT}{from_key_name}
+            WHERE {element_name}{DOT}{key_name} = {from_key_name}
         """
     # End _make_update_from method
+
+    def _prefix_name(self, from_name: str) -> str:
+        """
+        Prefix Name
+        """
+        return from_name
+    # End _prefix_name method
+
+    def _build_from(self, from_name: str, from_key_name: str) -> tuple[str, str]:
+        """
+        Build FROM expression
+        """
+        return from_name, f'{from_name}{DOT}{from_key_name}'
+    # End _build_from method
 
     @abstractmethod
     def _get_field_names(self) -> NAMES:
@@ -644,7 +683,7 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
         """
         geom_type = get_geometry_column_name(
             self.source, include_geom_type=True)
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         key_name = self.source.primary_key_field.escaped_name
         select_names = self._concatenate(geom_type, key_name)
         where_clause = self._get_where_clause()
@@ -664,19 +703,18 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
         field_names = self._get_field_names()
         key_name, *from_field_names = [
             f.escaped_name for f in self._intermediate_fields]
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         target_key_name = self.target.primary_key_field.escaped_name
         return self._make_update_from(
-            element_name=self.target.escaped_name,
-            key_name=target_key_name,
-            field_names=field_names,
-            from_name=self._intermediate_table, from_key_name=key_name,
-            from_field_names=from_field_names)
+            element_name=self.target.escaped_name, key_name=target_key_name,
+            field_names=field_names, from_name=self._intermediate_table,
+            from_key_name=key_name, from_field_names=from_field_names)
     # End update property
 # End AbstractSourceUpdateQuery class
 
 
-class AbstractSpatialQuery(AbstractSourceQuery, metaclass=ABCMeta):
+class AbstractSpatialQuery(OperatorMixin, AbstractSourceQuery,
+                           metaclass=ABCMeta):
     """
     Abstract Spatial Query Support
     """
@@ -686,134 +724,11 @@ class AbstractSpatialQuery(AbstractSourceQuery, metaclass=ABCMeta):
         """
         Initialize the AbstractSpatialQuery class
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         super().__init__(source, target=target, xy_tolerance=xy_tolerance,
                          where_clause=where_clause)
         self._operator: FeatureClass = operator
     # End init built-in
-
-    @property
-    def _has_zm(self) -> HasZM:
-        """
-        Has ZM
-        """
-        has_z = self.source.has_z or self.operator.has_z
-        has_m = self.source.has_m or self.operator.has_m
-        return HasZM(has_z=has_z, has_m=has_m)
-    # End _has_zm property
-
-    def _shared_extent(self, element: FeatureClass) -> EXTENT:
-        """
-        Shared Extent between source and operator
-        """
-        # noinspection PyTypeChecker
-        source_box: 'Polygon' = box(*self.source_extent)
-        # noinspection PyTypeChecker
-        operator_box: 'Polygon' = box(*self.operator_extent)
-        if element is self.source:
-            transformer = self._get_transformer_or_guess(
-                from_crs=self.operator_crs, to_crs=self.source_crs)
-            if transformer:
-                operator_box = transform(transformer.transform, operator_box)
-        else:
-            transformer = self._get_transformer_or_guess(
-                from_crs=self.source_crs, to_crs=self.operator_crs)
-            if transformer:
-                source_box = transform(transformer.transform, source_box)
-        return operator_box.intersection(source_box).bounds
-    # End _shared_extent method
-
-    def _get_extent_where(self, element: FeatureClass) -> str:
-        """
-        Get where clause that accounts for the analysis extent
-        """
-        if not (extent := ANALYSIS_SETTINGS.extent):
-            return EMPTY
-        if element is self.source:
-            crs = self.source_crs
-        else:
-            crs = self.operator_crs
-        polygon = self._get_extent_polygon(extent, crs=crs)
-        return self._spatial_index_where(
-            element, extent=polygon.bounds).format(IN)
-    # End _get_extent_where method
-
-    @cached_property
-    def has_intersection(self) -> bool:
-        """
-        Has Intersection between source and operator
-        """
-        transformer = self._get_transformer_or_guess(
-            from_crs=self.operator_crs, to_crs=self.source_crs)
-        # noinspection PyTypeChecker
-        operator_box: 'Polygon' = box(*self.operator_extent)
-        if transformer:
-            operator_box = transform(transformer.transform, operator_box)
-        # noinspection PyTypeChecker
-        return operator_box.intersects(box(*self.source_extent))
-    # End has_intersection property
-
-    @cached_property
-    def zm_config(self) -> 'ZMConfig':
-        """
-        ZM Configuration
-        """
-        return zm_config(self.source, self.operator)
-    # End zm_config property
-
-    @property
-    def select_operator(self) -> str:
-        """
-        Selection Query for Operator
-        """
-        elm = self.operator
-        *_, field_names = self._field_names_and_count(elm)
-        return self._make_intersection_query(elm, field_names=field_names)
-    # End select_operator property
-
-    @property
-    def select_disjoint(self) -> str:
-        """
-        Selection query for disjoint
-        """
-        return self._make_disjoint_select(self.source)
-    # End select_disjoint property
-
-    @property
-    def operator(self) -> FeatureClass:
-        """
-        Operator
-        """
-        return self._operator
-    # End operator property
-
-    @cached_property
-    def operator_crs(self) -> CRS:
-        """
-        Operator CRS
-        """
-        return get_crs_from_source(self.operator)
-    # End operator_crs property
-
-    @cached_property
-    def operator_extent(self) -> EXTENT:
-        """
-        Operator Extent
-        """
-        return extent_from_feature_class(self.operator)
-    # End operator_extent property
-
-    @cached_property
-    def operator_transformer(self) -> Callable | None:
-        """
-        Operator Transformer
-        """
-        elm = self.operator
-        transformer = self._get_transformer(elm)
-        return make_transformer_function(
-            elm.shape_type, has_z=elm.has_z, has_m=elm.has_m,
-            transformer=transformer)
-    # End operator_transformer property
 # End AbstractSpatialQuery class
 
 
@@ -853,9 +768,16 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
             fields = []
         if self._attr_option in (AttributeOption.ALL, AttributeOption.ONLY_FID):
             fields = [element.primary_key_field, *fields]
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return fields
     # End _get_fields method
+
+    def _make_fields_nullable(self, fields: FIELDS) -> FIELDS:
+        """
+        Make Fields Nullable
+        """
+        return fields
+    # End _make_fields_nullable method
 
     def _get_unique_fields(self) -> FIELDS:
         """
@@ -866,14 +788,15 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
             op_fields = self._get_fields(self.operator)[1:]
             src_fields = [self.output_fid_source, *src_fields]
             op_fields = make_unique_fields(src_fields, op_fields)
-            return [*src_fields, self.output_fid_operator, *op_fields]
+            fields = [*src_fields, self.output_fid_operator, *op_fields]
         elif self._attr_option == AttributeOption.ONLY_FID:
-            return self.output_fid_source, self.output_fid_operator
+            fields = [self.output_fid_source, self.output_fid_operator]
         else:
             src_fields = self._get_fields(self.source)
             op_fields = self._get_fields(self.operator)
             op_fields = make_unique_fields(src_fields, op_fields)
-            return [*src_fields, *op_fields]
+            fields = [*src_fields, *op_fields]
+        return self._make_fields_nullable(fields)
     # End _get_unique_fields method
 
     @staticmethod
@@ -916,7 +839,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
         """
         Input FID for Source
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return self.source.primary_key_field
     # End input_fid_source property
 
@@ -925,7 +848,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
         """
         Input FID for Operator
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return self.operator.primary_key_field
     # End input_fid_operator property
 
@@ -970,7 +893,7 @@ class BaseQuerySelect(AbstractSourceQuery):
         """
         Initialize the BaseQuerySelect class
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
         self._where_clause: str = where_clause
     # End init built-in
@@ -1126,6 +1049,246 @@ class AbstractQueryDissolve(AbstractQueryGroup):
         pass
     # End dissolved_geometries method
 # End AbstractQueryDissolve class
+
+
+class QueryFeatureIntermediate(BaseQuerySelect):
+    """
+    Query for each input for use into an intermediate feature class
+    """
+    def __init__(self, source: FeatureClass, target: FeatureClass | None,
+                 xy_tolerance: XY_TOL = None, group: OPT_FIELD = None) -> None:
+        """
+        Initialize the QueryFeatureIntermediate class
+        """
+        # noinspection bad-argument-type
+        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        self._group: OPT_FIELD = group
+    # End init built-in
+
+    @cache
+    def _field_names_and_count(self, element: FeatureClass) -> tuple[int, str, str]:
+        """
+        Limit fields to just geometry
+        """
+        insert_names = self._concatenate(
+            get_geometry_column_name(element), ORIG_FID.name)
+        select_names = self._concatenate(
+            get_geometry_column_name(element, include_geom_type=True),
+            element.primary_key_field.name)
+        return 2, insert_names, select_names
+    # End _field_names_and_count method
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Limit fields to just geometry, sans attributes
+        """
+        fields = ORIG_FID, self._group
+        return [f for f in fields if f is not None]
+    # End _get_unique_fields method
+# End QueryFeatureIntermediate class
+
+
+class AbstractQueryFeatureClasses(AbstractSourceQuery):
+    """
+    Abstract Query Feature Classes
+    """
+    def __init__(self, source: FEATURE_CLASSES, target: FeatureClass,
+                 xy_tolerance: XY_TOL) -> None:
+        """
+        Initialize the AbstractQueryFeatureClasses class
+        """
+        src, *_ = source
+        super().__init__(src, target=target, xy_tolerance=xy_tolerance)
+        self._source: FEATURE_CLASSES = source
+    # End init built-in
+
+    @cached_property
+    def spatial_reference_system(self) -> Optional['SpatialReferenceSystem']:
+        """
+        Spatial Reference System, the output coordinate system of the query
+        which is determined by the output coordinate system of the analysis
+        environment and if not set, the spatial reference system of the first
+        feature class in the source.
+        """
+        crs = ANALYSIS_SETTINGS.output_coordinate_system
+        if isinstance(crs, CRS):
+            return srs_from_crs(crs)
+        source, *_ = self._source
+        return source.spatial_reference_system
+    # End spatial_reference_system property
+
+    @cached_property
+    def zm_config(self) -> 'ZMConfig':
+        """
+        ZM Configuration
+        """
+        return zm_config(*self._source)
+    # End zm_config property
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert SQL
+        """
+        elm = self.target
+        fields = self._get_unique_fields()
+        insert_field_names = make_field_names(fields)
+        insert_field_names = self._concatenate(
+            get_geometry_column_name(elm), insert_field_names)
+        return self._make_insert(
+            elm.escaped_name, field_names=insert_field_names,
+            field_count=len(fields) + 1)
+    # End insert property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        has_z = any(source.has_z for source in self._source)
+        has_m = any(source.has_m for source in self._source)
+        return HasZM(has_z=has_z, has_m=has_m)
+    # End _has_zm property
+
+    def _get_geoms(self, scratch: 'MemoryGeoPackage') \
+            -> tuple[list, list[QueryFeatureIntermediate], GRID_SIZE]:
+        """
+        Get lines / points from the input feature classes, the lines / points
+        will be in the Output Coordinate System and planarized.
+        """
+        geoms = []
+        queries = []
+        xy_tol = self._xy_tolerance
+        srs = self.spatial_reference_system
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, srs):
+            for i, source in enumerate(self._source):
+                query = QueryFeatureIntermediate(
+                    source, target=FeatureClass(scratch, name=f'fc_{i}'),
+                    xy_tolerance=xy_tol)
+                queries.append(query)
+                fc = etl_source(query)
+                if not len(fc):
+                    continue
+                self._fetch_geoms(query, geometries=geoms)
+        if not geoms:
+            return geoms, queries, None
+        sizes = [q.grid_size for q in queries]
+        grid_size = max([s for s in sizes if s is not None], default=None)
+        geoms = get_geoms_iter(planarize(geoms, grid_size=grid_size))
+        # noinspection bad-return
+        return geoms, queries, grid_size
+    # End _get_geoms method
+
+    @staticmethod
+    def _fetch_geoms(query: QueryFeatureIntermediate,
+                     geometries: list['BaseGeometry']) -> None:
+        """
+        Fetch Geometries from memory feature classes
+        """
+        fc = query.target
+        cursor = fc.select(include_primary=True)
+        is_polygon = ShapeType.polygon in fc.shape_type
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            _, geoms = to_shapely(features, transformer=None)
+            if is_polygon:
+                geoms = boundary(geoms)
+            if fc.is_multi_part or is_polygon:
+                for geom in geoms:
+                    geometries.extend(get_geoms_iter(geom))
+            else:
+                geometries.extend(geoms)
+    # End _fetch_geoms method
+
+    def _get_null_record(self) -> tuple:
+        """
+        Get Null Record
+        """
+        return tuple([None] * len(self._get_unique_fields()))
+    # End _get_null_record method
+# End AbstractQueryFeatureClasses class
+
+
+class AbstractQueryFeatureClassesPolygon(AbstractQueryFeatureClasses):
+    """
+    Abstract Query Feature Classes Polygon
+    """
+    def _get_target_shape_type(self) -> str:
+        """
+        Get Target Shape Type
+        """
+        return ShapeType.polygon
+    # End _get_target_shape_type method
+
+    def build_features(self) -> list[tuple['Polygon', tuple]]:
+        """
+        Planarized Features with Attributes
+        """
+        with MemoryGeoPackage.create() as scratch:
+            lines, queries, grid_size = self._get_geoms(scratch)
+            if not len(lines):
+                return []
+            if not (planarized := self._build_features(lines)):
+                return []
+            results = self._add_attributes(planarized, queries, grid_size)
+        return results
+    # End build_features method
+
+    @abstractmethod
+    def _add_attributes(self, geometries: list['Polygon'],
+                        queries: list[QueryFeatureIntermediate],
+                        grid_size: GRID_SIZE) \
+            -> list[tuple['Polygon', tuple]]:
+        """
+        Add Attributes, keeping all matches between label points and planarized
+        """
+        pass
+    # End _add_attributes method
+
+    @staticmethod
+    def _index_overlay(tree: 'STRtree', geoms: list, grid_size: GRID_SIZE) \
+            -> defaultdict[int, list[int]]:
+        """
+        Build cross-reference between planarized and other geometries
+        """
+        intersects = tree.query(geoms, predicate='intersects')
+        grouper = defaultdict(list)
+        for geom_idx, poly_idx in intersects.T.tolist():
+            grouper[poly_idx].append(geom_idx)
+        return grouper
+    # End _index_overlay method
+
+    @staticmethod
+    def _build_features(lines: list['LineString']) -> list['Polygon']:
+        """
+        Build Features - Polygon
+        """
+        collections = polygonize(lines)
+        if isinstance(collections, GeometryCollection):
+            collections = [collections]
+        planarized = []
+        for collection in collections:
+            planarized.extend(get_geoms_iter(collection))
+        return planarized
+    # End _build_features method
+
+    @abstractmethod
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        pass
+    # End _get_unique_fields method
+
+    @abstractmethod
+    def _get_geoms_attributes(self) -> tuple[list, list[tuple]]:
+        """
+        Get Geometries and Attributes
+        """
+        pass
+    # End _get_geoms_attributes method
+# End AbstractQueryFeatureClassesPolygon class
 
 
 if __name__ == '__main__':  # pragma: no cover

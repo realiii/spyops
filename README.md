@@ -15,7 +15,7 @@ For a short introduction to the way in which GeoPackages are handled in `spyops`
 
 ## Python Compatibility
 
-The `spyops` library is compatible with Python 3.12 to 3.14.  Developed and 
+The `spyops` library is compatible with Python 3.12 to 3.15.  Developed and 
 tested on **macOS** and **Windows**, should be fine on **Linux** too.
 
 
@@ -25,6 +25,7 @@ MIT
 
 
 ## Capabilities
+- [3D - Features](https://github.com/realiii/spyops/wiki/3D#features)
 - [Analysis - Extract](https://github.com/realiii/spyops/wiki/Analysis#extract)
 - [Analysis - Overlay](https://github.com/realiii/spyops/wiki/Analysis#overlay)
 - [Analysis - Proximity](https://github.com/realiii/spyops/wiki/Analysis#proximity)
@@ -42,12 +43,36 @@ MIT
 - [Management - Generalization](https://github.com/realiii/spyops/wiki/Data-Management#generalization)
 - [Management - Indexes](https://github.com/realiii/spyops/wiki/Data-Management#indexes)
 - [Management - Projections and Transformations](https://github.com/realiii/spyops/wiki/Data-Management#projections-and-transformations)
+- [Management - Sampling](https://github.com/realiii/spyops/wiki/Data-Management#sampling)
 - [Management - Table](https://github.com/realiii/spyops/wiki/Data-Management#table)
 - [Management - Workspace](https://github.com/realiii/spyops/wiki/Data-Management#workspace)
 - [Settings](https://github.com/realiii/spyops/wiki/Settings)
 
 
 ## Release History
+### v0.3.0
+- added `generate_points_along_lines` (Management - Sampling)
+- added `generate_transects_along_lines` (Management - Sampling)
+- added `generate_rectangles_along_lines` (Management - Sampling)
+- added `generate_points_along_3d_lines` (3D - Features)
+- added `calculate_missing_z_values` (3D - Features)
+- added `densify` (Editing)
+- added `flip` (Editing)
+- added `erase_point` (Editing)
+- added `count_overlapping_features` (Analysis - Overlay)
+- added `unsplit_line` (Management - Features)
+- added `split_line_at_point` (Management - Features)
+- added `near` (Analysis - Proximity)
+- added `generate_near_table` (Analysis - Proximity)
+- added `generate_origin_destination_links` (Analysis - Proximity)
+- added `tabulate_intersection` (Analysis - Statistics)
+- added `summarize_within` (Analysis - Statistics)
+- added `identity` (Analysis - Overlay)
+- added `update` (Analysis - Overlay)
+- added `append` (Management - General)
+- force fields to nullable during `union` and `symmetric_difference`
+- fix type annotations to ensure compatibility with 3.12
+
 ### v0.2.3
 - add support for `date` and `datetime` in `features_to_geojson`
 

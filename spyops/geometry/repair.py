@@ -19,9 +19,10 @@ from spyops.geometry.constant import (
     REASON_HOLE_OUTSIDE_SHELL, REASON_INVALID_COORDINATE,
     REASON_SELF_INTERSECTION, REASON_TOO_FEW_POINTS, REASON_VALID_GEOMETRY)
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import get_geoms_iter, make_none_mask, to_shapely
-from spyops.geometry.wa import make_valid_structure
+from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.hint import UPDATES_FUDGEO, UPDATES_SHAPELY
+from spyops.shared.util import make_none_mask
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -106,7 +107,7 @@ def _repair_multi_points(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
     else:
         for fid, geom in zip(ids, geoms):
             geom = make_valid_structure(geom)
-            if geom is None or geom.is_empty:
+            if geom is None or geom.is_empty:  # pragma: no cover
                 empties.append(fid)
             else:
                 updates.append((fid, geom))
@@ -174,7 +175,7 @@ def _repair_polygons(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
                 geom = get_geoms_iter(make_valid_structure(geom))[0]
             elif reason.startswith(REASON_TOO_FEW_POINTS):
                 geom = _correct_polygon(geom)
-            if geom is None or geom.is_empty:
+            if geom is None or geom.is_empty:  # pragma: no cover
                 empties.append(fid)
             else:
                 updates.append((fid, fixer(geom)))
@@ -191,7 +192,7 @@ def _repair_multi_linestrings(geoms: 'ndarray', ids: 'ndarray', *,
         geoms, ids=ids, deletes=deletes, updates=updates,
         empties=empties, fixer=None)
     for fid, geom in zip(ids, geoms):
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         if not (parts := _fix_linestring_parts(get_geoms_iter(geom))):
             empties.append(fid)
         else:
@@ -210,7 +211,7 @@ def _repair_multi_polygons(geoms: 'ndarray', ids: 'ndarray', *,
         geoms, ids=ids, deletes=deletes, updates=updates,
         empties=empties, fixer=fixer)
     for fid, geom in zip(ids, geoms):
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         if not (parts := _fix_polygon_parts(get_geoms_iter(geom))):
             empties.append(fid)
         else:
@@ -251,7 +252,7 @@ def _fix_linestring_parts(geoms: list[LineString]) -> list[LineString]:
         if reason.startswith(reason_strings):
             geom = make_valid_structure(geom)
         elif reason.startswith(REASON_TOO_FEW_POINTS):
-            if get_num_points(geom) < 2:
+            if get_num_points(geom) < 2:  # pragma: no cover
                 continue
         if geom.is_empty:
             continue
@@ -341,7 +342,7 @@ def _correct_polygon(geom: Polygon) -> Polygon | None:
     if get_num_points(exterior) < required:
         return None
     holes = geom.interiors
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     holes = [hole for hole, count in zip(holes, get_num_points(holes))
              if count >= required]
     return Polygon(exterior, holes=holes)

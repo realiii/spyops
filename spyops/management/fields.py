@@ -34,10 +34,9 @@ from spyops.shared.enumeration import (
 from spyops.shared.hint import (
     ELEMENT, ELEMENTS, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD_STR)
 from spyops.validation import (
-    validate_compatible_fields, validate_element, validate_elements,
-    validate_feature_class, validate_overwrite_source, validate_result,
-    validate_source_element, validate_str_enumeration, validate_field,
-    validate_target_table)
+    validate_compatible_fields, validate_elements, validate_overwrite_source,
+    validate_result, validate_source_element, validate_source_feature_class,
+    validate_str_enumeration, validate_field, validate_target_table)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -52,7 +51,7 @@ __all__ = ['delete_field', 'add_field', 'calculate_field', 'alter_field',
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 @validate_field(FIELDS_ARG, element_name=SOURCE)
 def delete_field(source: ELEMENT, fields: FIELDS | FIELD_NAMES) -> ELEMENT:
     """
@@ -66,7 +65,7 @@ def delete_field(source: ELEMENT, fields: FIELDS | FIELD_NAMES) -> ELEMENT:
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 @validate_field(FIELDS_ARG, exists=False)
 @validate_elements(ELEMENTS_ARG, has_content=False)
 def add_field(source: ELEMENT, *, fields: FIELDS = (),
@@ -82,7 +81,7 @@ def add_field(source: ELEMENT, *, fields: FIELDS = (),
     fields: list[Field]
     fields = list(fields)
     for element in elements:
-        # noinspection PyProtectedMember
+        # noinspection protected-member
         fields.extend(element._validate_fields(element.fields))
     if not fields:
         return source
@@ -123,7 +122,7 @@ def calculate_field(source: ELEMENT, field: Field | str, expression: str, *,
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 @validate_field(FIELD, single=True, element_name=SOURCE)
 @validate_str_enumeration(FIELD_PROPERTY, FieldProperty)
 def alter_field(source: ELEMENT, field: Field | str, *,
@@ -155,12 +154,12 @@ def alter_field(source: ELEMENT, field: Field | str, *,
 
 
 @validate_result()
-@validate_feature_class(SOURCE, has_content=False)
+@validate_source_feature_class(has_content=False)
 def add_gps_metadata_fields(source: 'FeatureClass') -> 'FeatureClass':
     """
     Add GPS Metadata Fields
 
-    Add GNSS GPS Metadata fields to a Feautre Class, if a field name already
+    Add GNSS GPS Metadata fields to a Feature Class, if a field name already
     exists in the Feature Class, it is not overwritten.  If not already
     enabled, the Schema Extension is enabled in the GeoPackage.
     """
@@ -179,7 +178,7 @@ def add_gps_metadata_fields(source: 'FeatureClass') -> 'FeatureClass':
             satellite_range = RangeConstraint(
                 name='num_sats_domain', min_value=0, max_value=99,
                 description='Number of Satellites')
-            # noinspection PyTypeChecker
+            # noinspection bad-assignment
             schema: Schema = source.geopackage.schema
             schema.add_constraints([source_type, fix_type, satellite_range])
             schema.add_column_definition(
@@ -196,7 +195,7 @@ def add_gps_metadata_fields(source: 'FeatureClass') -> 'FeatureClass':
         return source
     if source.add_fields(GNSS_POLY_LINE_FIELDS):
         if source.geopackage.enable_schema_extension():
-            # noinspection PyTypeChecker
+            # noinspection bad-assignment
             schema: Schema = source.geopackage.schema
             schema.add_constraints([fix_type])
             schema.add_column_definition(
@@ -223,7 +222,7 @@ def calculate_end_time(source: ELEMENT, *,
     The End Values derived from the next value in the Start Field row / feature
     as defined by the underlying table order or based on supplied sort fields.
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     query = QueryCalculateEndTime(
         source, start_field=start_field, end_field=end_field,
         sort_fields=sort_fields)
@@ -268,7 +267,7 @@ def field_statistics_to_table(source: ELEMENT, target: 'Table', *,
         raise ValueError(
             f'No fields found matching the {output_type_option} data types.')
     with cls(source, target=target, fields=fields, group_fields=group_fields,
-             where_clause=where_clause,) as query:
+             where_clause=where_clause) as query:
         with (query.source.geopackage.connection as cin,
               query.target.geopackage.connection as cout,
               ExecuteMany(cout, query.target) as executor):
@@ -303,7 +302,7 @@ def standardize_field(source: ELEMENT, field: Field | str,
     kwargs = dict(source=source, field=field, output_field=output_field,
                   where_clause=where_clause)
     if method == StandardizationMethod.MIN_MAX:
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         kwargs.update(dict(min_value=min(min_value, max_value),
                            max_value=max(min_value, max_value)))
     with cls(**kwargs) as query:

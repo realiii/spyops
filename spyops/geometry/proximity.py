@@ -67,6 +67,7 @@ def planar_buffer(geoms: 'ndarray', distances: 'ndarray', *,
     factor, single_sided = _get_side_settings(side_option)
     kwargs = dict(quad_segs=resolution, single_sided=single_sided,
                   cap_style=str(end_option).casefold())
+    # noinspection bad-argument-type
     polygons = buffer(geoms, distance=distances * factor, **kwargs)
     polygons = _outside_only(
         geoms, polygons=polygons, distances=distances,
@@ -97,16 +98,18 @@ def geodesic_buffer(geoms: 'ndarray', distances: 'ndarray', *,
                   cap_style=str(end_option).casefold())
     polygons = full_like(geoms, fill_value=None, dtype=object)
     for prj, indexes in grouped.items():
-        if prj is None:
+        if prj is None:  # pragma: no cover
             continue
         gs = geoms[indexes]
         dists = distances[indexes] * factor
         transformers = _equidistant_transformers(
             crs, equidistant_crs=prj, shape_type=shape_type)
-        if None in transformers:
+        if None in transformers:  # pragma: no cover
+            # noinspection bad-argument-type
             polygons[indexes] = buffer(gs, distance=dists, **kwargs)
             continue
         to_eqd, from_eqd = transformers
+        # noinspection bad-argument-type
         polygons[indexes] = from_eqd(_to_multi(buffer(
             to_eqd(gs), distance=dists, **kwargs)))
     polygons = _outside_only(
@@ -147,7 +150,9 @@ def _dissolve_polygons(polygons: 'ndarray', xy_tolerance: XY_TOL) -> 'ndarray':
     """
     Dissolve Polygons and Enforce MultiPolygon
     """
-    # noinspection PyTypeChecker
+    # NOTE this does not use planarize function because we rely on the union
+    #  being applied elementwise and not across all geometries in the array
+    # noinspection bad-argument-type
     return _to_multi(union_all(normalize(polygons).reshape(-1, 1),
                                grid_size=xy_tolerance, axis=1))
 # End _dissolve_polygons function
@@ -173,7 +178,7 @@ def _equidistant_transformers(crs: 'CRS', equidistant_crs: 'CRS',
                               shape_type: str) \
         -> tuple[Callable, Callable] | tuple[None, None]:
     """
-    Equidistant Transformers
+    Equidistant Transformers for Buffers
     """
     to_equidistant_transformer = get_transform_best_guess(
         crs, target_crs=equidistant_crs, suppress=True)
@@ -184,12 +189,12 @@ def _equidistant_transformers(crs: 'CRS', equidistant_crs: 'CRS',
         transformer=to_equidistant_transformer)
     from_equidistant_transformer = get_transform_best_guess(
         equidistant_crs, target_crs=crs, suppress=True)
-    if not from_equidistant_transformer:
+    if not from_equidistant_transformer:  # pragma: no cover
         return None, None
     from_equidistant = make_transformer_function(
         shape_type=ShapeType.multi_polygon, has_z=False, has_m=False,
         transformer=from_equidistant_transformer)
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return to_equidistant, from_equidistant
 # End _equidistant_transformers function
 

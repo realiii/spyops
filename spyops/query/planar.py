@@ -15,21 +15,23 @@ from fudgeo.context import ExecuteMany
 from fudgeo.enumeration import ShapeType
 from numpy import array, concatenate
 from shapely import GeometryCollection
-from shapely.constructive import point_on_surface
+from shapely.constructive import boundary, point_on_surface
 from shapely.strtree import STRtree
-from shapely.set_operations import union_all
 
 from spyops.environment.core import zm_config
 from spyops.environment.util import tolerance_scale_factor
 from spyops.geometry.config import geometry_config
-from spyops.geometry.util import get_geoms_iter, get_midpoints, to_shapely
-from spyops.geometry.wa import polygonize
+from spyops.geometry.planar import planarize
+from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.vertex import get_midpoints
+from spyops.geometry.wa.poly import polygonize
 from spyops.query.base import AbstractSpatialAttribute
 from spyops.shared.constant import EMPTY
 from spyops.shared.element import create_feature_class
 from spyops.shared.enumeration import AttributeOption
 from spyops.shared.field import (
-    get_geometry_column_name, make_field_names, validate_fields)
+    GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS, get_geometry_column_name,
+    make_field_names, validate_fields)
 from spyops.shared.hint import ELEMENT, FIELDS, XY_TOL
 from spyops.shared.util import element_names, make_unique_name
 from spyops.shared.records import extend_records
@@ -47,18 +49,19 @@ def planarize_factory(source: 'FeatureClass', operator: 'FeatureClass',
     """
     Planarize Feature Class Factory
     """
-    polygons = ShapeType.polygon, ShapeType.multi_polygon
-    if source.shape_type in polygons:
+    if source.shape_type in GEOM_TYPE_POLYGONS:
         src_cls = PlanarizePolygonSource
     else:
         src_cls = PlanarizeGeneralSource
-    if operator.shape_type in polygons:
+    if operator.shape_type in GEOM_TYPE_POLYGONS:
         op_cls = PlanarizePolygonOperator
     else:
         op_cls = PlanarizeGeneralOperator
+    # noinspection calling-non-callable,argument-list
     source, source_fid = src_cls(
         source, operator=operator, use_full_extent=use_full_extent,
         xy_tolerance=xy_tolerance)()
+    # noinspection calling-non-callable,argument-list
     operator, operator_fid = op_cls(
         source, operator=operator, use_full_extent=use_full_extent,
         xy_tolerance=xy_tolerance)()
@@ -72,23 +75,23 @@ def clean_factory(source: 'FeatureClass', operator: 'FeatureClass',
     """
     Coverage-like Clean and Build Planarization Factory
     """
-    polygons = ShapeType.polygon, ShapeType.multi_polygon
-    lines = ShapeType.linestring, ShapeType.multi_linestring
-    if source.shape_type in polygons:
+    if source.shape_type in GEOM_TYPE_POLYGONS:
         src_cls = PlanarizePolygonSource
-    elif source.shape_type in lines:
+    elif source.shape_type in GEOM_TYPE_LINES:
         src_cls = PlanarizeLineStringSource
     else:
         src_cls = PlanarizePointSource
-    if operator.shape_type in polygons:
+    if operator.shape_type in GEOM_TYPE_POLYGONS:
         op_cls = PlanarizePolygonOperator
-    elif operator.shape_type in lines:
+    elif operator.shape_type in GEOM_TYPE_LINES:
         op_cls = PlanarizeLineStringOperator
     else:
         op_cls = PlanarizePointOperator
+    # noinspection calling-non-callable,argument-list
     source, source_fid = src_cls(
         source, operator=operator, use_full_extent=use_full_extent,
         xy_tolerance=xy_tolerance)()
+    # noinspection calling-non-callable,argument-list
     operator, operator_fid = op_cls(
         source, operator=operator, use_full_extent=use_full_extent,
         xy_tolerance=xy_tolerance)()
@@ -273,7 +276,7 @@ class AbstractPlanarize(AbstractSpatialAttribute, metaclass=ABCMeta):
         select_names = make_field_names(fields)
         geom_type = get_geometry_column_name(element, include_geom_type=True)
         alias = self.temporary_fid_field.escaped_name
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         primary = f'{element.primary_key_field.escaped_name} AS {alias}'
         geom_primary = f'{geom_type}{COMMA_SPACE}{primary}'
         return 0, EMPTY, self._concatenate(geom_primary, select_names)
@@ -334,9 +337,7 @@ class AbstractPlanarizePolygon(AbstractPlanarize, metaclass=ABCMeta):
         """
         Make Planarized Geometry
         """
-        lines = union_all([geom.boundary for geom in geoms])
-        lines = get_geoms_iter(lines)
-        collections = polygonize(lines)
+        collections = polygonize(get_geoms_iter(planarize(boundary(geoms))))
         if isinstance(collections, GeometryCollection):
             collections = [collections]
         planarized = []
@@ -355,11 +356,11 @@ class PlanarizeSourceMixin:
         """
         Make Class Callable
         """
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         element = self.source
         self._distance_element = element
         fid = element.primary_key_field
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         return self._planarize(element, sql=self.select), fid
     # End call built-in
 
@@ -368,7 +369,7 @@ class PlanarizeSourceMixin:
         """
         Temporary FID Field
         """
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         return self.output_fid_source
     # End temporary_fid_field property
 # End PlanarizeSourceMixin class
@@ -382,11 +383,11 @@ class PlanarizeOperatorMixin:
         """
         Make Class Callable
         """
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         element = self.operator
         self._distance_element = element
         fid = element.primary_key_field
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         return self._planarize(element, sql=self.select_operator), fid
     # End call built-in
 
@@ -395,7 +396,7 @@ class PlanarizeOperatorMixin:
         """
         Temporary FID Field
         """
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         return self.output_fid_operator
     # End temporary_fid_field property
 # End PlanarizeOperatorMixin class
@@ -443,8 +444,8 @@ class AbstractPlanarizeLineString(AbstractPlanarize, metaclass=ABCMeta):
         """
         Make Planarized Geometry
         """
-        # noinspection PyTypeChecker
-        return list(get_geoms_iter(union_all(geoms)))
+        # noinspection bad-return
+        return list(get_geoms_iter(planarize(geoms)))
     # End _make_planarized_geometry method
 # End AbstractPlanarizeLineString class
 
@@ -504,7 +505,7 @@ class PlanarizeGeneralSource(AbstractPlanarizeGeneral):
         """
         Make Class Callable
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-assignment
         fid: 'Field' = self.source.primary_key_field
         return self._planarize(self.source, sql=self.select), fid
     # End call built-in
@@ -535,7 +536,7 @@ class PlanarizeGeneralOperator(AbstractPlanarizeGeneral):
         """
         Make Class Callable
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-assignment
         fid: 'Field' = self.operator.primary_key_field
         return self._planarize(self.operator, sql=self.select_operator), fid
     # End call built-in

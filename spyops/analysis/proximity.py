@@ -8,34 +8,42 @@ from typing import TYPE_CHECKING
 
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
-from fudgeo.enumeration import ShapeType
 
-from spyops.crs.enumeration import DistanceUnit
+from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.geometry.proximity import build_voronoi
 from spyops.geometry.util import filter_features, to_shapely
 from spyops.query.analysis.proximity import (
     QueryBufferDissolveAll, QueryBufferDissolveList, QueryBufferDissolveNone,
-    QueryCreateThiessenPolygons, QueryMultipleBuffer)
+    QueryCreateThiessenPolygons, QueryGenerateNearTable,
+    QueryGenerateOriginDestinationLinks, QueryMultipleBuffer, QueryNear)
 from spyops.shared.enumeration import (
-    BufferTypeOption, DissolveOption, EndOption, SideOption)
-from spyops.shared.hint import DISTANCE, FIELDS, FIELD_NAMES, XY_TOL
+    BufferTypeOption, DissolveOption, EndOption, SearchRadiusOption, SideOption)
+from spyops.shared.field import GEOM_TYPE_POINTS, TEXT_AND_NUMBERS
+from spyops.shared.hint import (
+    DISTANCE, FEATURE_CLASSES, FIELDS, FIELD_NAMES, OPT_FIELD, OPT_FIELD_STR,
+    RADIUS, UNIT, XY_TOL)
 from spyops.shared.keywords import (
-    BUFFER_TYPE, DISSOLVE_OPTION, DISTANCES, DISTANCE_ARG, DISTANCE_UNIT,
-    END_OPTION, GROUP_FIELDS, RESOLUTION, SIDE_OPTION, SOURCE)
+    BUFFER_TYPE, CLOSEST_COUNT, DISSOLVE_OPTION, DISTANCES, DISTANCE_ARG,
+    DISTANCE_UNIT, END_OPTION, GROUP_FIELDS, LENGTH_UNIT, OPERATOR,
+    OPERATOR_FIELD, SEARCH_RADIUS, RESOLUTION, SEARCH_OPTION, SIDE_OPTION,
+    SOURCE, SOURCE_FIELD, TARGET)
 from spyops.shared.records import extend_records
 from spyops.validation import (
-    validate_dissolve_option, validate_distance, validate_feature_class,
-    validate_field, validate_overwrite_source, validate_range, validate_result,
-    validate_side_option, validate_source_feature_class,
-    validate_str_enumeration, validate_target_feature_class, validate_values,
+    validate_dissolve_option, validate_distance, validate_feature_classes,
+    validate_field, validate_linear_unit, validate_operator_feature_class,
+    validate_overwrite_input, validate_overwrite_source, validate_range,
+    validate_result, validate_side_option, validate_source_feature_class,
+    validate_str_enumeration, validate_supported_crs,
+    validate_target_feature_class, validate_target_table, validate_values,
     validate_xy_tolerance)
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass
+    from fudgeo import FeatureClass, Table
 
 
-__all__ = ['buffer', 'multiple_buffer', 'create_thiessen_polygons']
+__all__ = ['buffer', 'multiple_buffer', 'create_thiessen_polygons',
+           'near', 'generate_near_table', 'generate_origin_destination_links']
 
 
 @validate_result()
@@ -165,8 +173,7 @@ def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=(
-        ShapeType.point, ShapeType.multi_point))
+@validate_source_feature_class(geometry_types=GEOM_TYPE_POINTS)
 @validate_target_feature_class()
 @validate_xy_tolerance()
 @validate_overwrite_source()
@@ -210,6 +217,138 @@ def create_thiessen_polygons(source: 'FeatureClass', target: 'FeatureClass',
         records.clear()
     return query.target
 # End create_thiessen_polygons function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_feature_classes(OPERATOR)
+@validate_linear_unit(SEARCH_RADIUS, feature_class_name=SOURCE,
+                      is_optional=True)
+@validate_str_enumeration(SEARCH_OPTION, SearchRadiusOption)
+@validate_str_enumeration(LENGTH_UNIT, LengthUnit)
+@validate_supported_crs(SOURCE, OPERATOR)
+def near(source: 'FeatureClass', operator: FEATURE_CLASSES, *,
+         search_radius: RADIUS | None = None,
+         search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
+         length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
+    """
+    Near
+
+    Adds proximity attributes to a feature class that capture the nearest
+    feature from another feature class along with coordinates of the nearest
+    point on that feature, the distance to the feature, and the angle to
+    the nearest feature.
+    """
+    search_radius: UNIT | None
+    with QueryNear(source, operator=operator, search_radius=search_radius,
+                   search_option=search_option,
+                   length_unit=length_unit) as query:
+        query_insert = query.insert
+        with query.source.geopackage.connection as cin:
+            for records in query.find_nearest():
+                cin.executemany(query_insert, records)
+            cin.execute(query.update)
+    return query.target
+# End near function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_feature_classes(OPERATOR)
+@validate_target_table()
+@validate_range(CLOSEST_COUNT, default=1, min_value=1,
+                is_optional=True, type_=int)
+@validate_linear_unit(SEARCH_RADIUS, feature_class_name=SOURCE,
+                      is_optional=True)
+@validate_str_enumeration(SEARCH_OPTION, SearchRadiusOption)
+@validate_str_enumeration(LENGTH_UNIT, LengthUnit)
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def generate_near_table(source: 'FeatureClass', operator: FEATURE_CLASSES,
+                        target: 'Table', *, closest_count: int | None = 1,
+                        search_radius: RADIUS | None = None,
+                        search_option: SearchRadiusOption = (
+                                SearchRadiusOption.PLANAR),
+                        length_unit: LengthUnit = LengthUnit.METERS) -> 'Table':
+    """
+    Generate Near Table
+
+    Creates a table of proximity attributes measuring from the source feature
+    class to the operator feature classes.  Table includes source feature
+    identifier and operator feature identifiers, feature class name, coordinates
+    of the nearest point on the feature, the distance to the feature, and
+    the angle to the feature.
+
+    Default is to return only the nearest operator feature for each source
+    feature (e.g. closest_count=1).  Set closest_count=None to return all
+    operator features within the search radius or use another number to
+    return a subset of operator features within the search radius (e.g.
+    closest_count=5 will return the 5 nearest operator features).
+    """
+    search_radius: UNIT | None
+    query = QueryGenerateNearTable(
+        source, operator=operator, target=target,
+        closest_count=closest_count, search_radius=search_radius,
+        search_option=search_option, length_unit=length_unit)
+    with query.target.geopackage.connection as cout:
+        for records in query.find_nearest():
+            cout.executemany(query.insert, records)
+    return query.target
+# End generate_near_table function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_operator_feature_class()
+@validate_target_feature_class()
+@validate_field(SOURCE_FIELD, element_name=SOURCE, single=True,
+                is_optional=True, data_types=TEXT_AND_NUMBERS)
+@validate_field(OPERATOR_FIELD, element_name=SOURCE, single=True,
+                is_optional=True, data_types=TEXT_AND_NUMBERS)
+@validate_range(CLOSEST_COUNT, default=1, min_value=1,
+                is_optional=True, type_=int)
+@validate_linear_unit(SEARCH_RADIUS, feature_class_name=SOURCE,
+                      is_optional=True)
+@validate_str_enumeration(SEARCH_OPTION, SearchRadiusOption)
+@validate_str_enumeration(LENGTH_UNIT, LengthUnit)
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def generate_origin_destination_links(
+        source: 'FeatureClass', operator: 'FeatureClass',
+        target: 'FeatureClass', *, source_field: OPT_FIELD_STR = None,
+        operator_field: OPT_FIELD_STR = None, closest_count: int | None = 1,
+        search_radius: RADIUS | None = None,
+        search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
+        length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
+    """
+    Generate Origin-Destination Links
+
+    Creates a line feature class connecting source and operator features
+    based on proximity.  The line feature class contains proximity attributes
+    measuring from the source feature class to the operator feature class and
+    includes source feature identifier and operator feature identifier,
+    feature class name, coordinates of the nearest point on the feature,
+    the distance to the feature, and the angle to the feature.
+
+    Default is to return only the nearest operator feature for each source
+    feature (e.g. closest_count=1).  Set closest_count=None to return all
+    operator features within the search radius or use another number to
+    return a subset of operator features within the search radius (e.g.
+    closest_count=5 will return the 5 nearest operator features).
+    """
+    search_radius: UNIT | None
+    source_field: OPT_FIELD
+    operator_field: OPT_FIELD
+    query = QueryGenerateOriginDestinationLinks(
+        source, operator=operator, target=target,
+        source_field=source_field, operator_field=operator_field,
+        closest_count=closest_count, search_radius=search_radius,
+        search_option=search_option, length_unit=length_unit)
+    with query.target.geopackage.connection as cout:
+        for records in query.find_nearest():
+            cout.executemany(query.insert, records)
+    return query.target
+# End generate_origin_destination_links function
 
 
 if __name__ == '__main__':  # pragma: no cover

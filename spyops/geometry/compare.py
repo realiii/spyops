@@ -4,21 +4,33 @@ Compare Features
 """
 
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Union
 
 from numpy import allclose, array
 from shapely.constructive import normalize
-from shapely.coordinates import get_coordinates
 from shapely.predicates import equals_exact
 
-from spyops.geometry.util import filter_features, find_slice_indexes, to_shapely
-from spyops.geometry.wa import make_valid_structure
-from spyops.shared.hint import M_TOL, XY_TOL, Z_TOL
+from spyops.geometry.util import (
+    filter_features, get_coords_and_slices, to_shapely)
+from spyops.geometry.wa.sp import set_precision
+from spyops.geometry.wa.valid import make_valid_structure
+from spyops.shared.hint import GRID_SIZE, M_TOL, XY_TOL, Z_TOL
 
 
 if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
     from shapely.geometry.base import BaseGeometry
+
+
+def remove_repeats(geoms: Union['ndarray', list['BaseGeometry']], *,
+                   grid_size: GRID_SIZE = None) -> list['BaseGeometry']:
+    """
+    Remove Repeats
+    """
+    if grid_size:
+        geoms = set_precision(geoms, grid_size)
+    return list(set(normalize(geoms)))
+# End remove_repeats function
 
 
 def compare_feature_geometry(features: list[tuple], *,
@@ -83,9 +95,8 @@ def _compare_zm(grouped_geom: dict[int, list['BaseGeometry']],
     m_tol = m_tolerance or 0.
     for id_, ids in grouped_ids.items():
         geoms = grouped_geom[id_]
-        coordinates, indexes = get_coordinates(
-            geoms, include_z=True, include_m=True, return_index=True)
-        indexes = find_slice_indexes(indexes)
+        coordinates, indexes = get_coords_and_slices(
+            geoms, include_z=True, include_m=True)
         first, second, *_ = indexes
         coords = coordinates[first:second]
         zs = coords[:, 2]
@@ -94,7 +105,7 @@ def _compare_zm(grouped_geom: dict[int, list['BaseGeometry']],
             coords = coordinates[begin:end]
             z_match = allclose(zs, coords[:, 2], rtol=z_tol, equal_nan=True)
             m_match = allclose(ms, coords[:, 3], rtol=m_tol, equal_nan=True)
-            if not (z_match and m_match):
+            if not (z_match and m_match):  # pragma: no cover
                 continue
             records.append((id_, oid))
     return records

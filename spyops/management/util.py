@@ -6,17 +6,45 @@ Internal Functions for Management Module
 
 from typing import TYPE_CHECKING
 
+from fudgeo.constant import FETCH_SIZE
+from fudgeo.context import ExecuteMany
 from fudgeo.geometry import LineString
 from numpy import array, linspace, outer
-from pyproj import Transformer
+from pyproj.transformer import Transformer
 
 from spyops.crs.util import make_geodetic_transformer
+from spyops.geometry.util import filter_features
 from spyops.shared.enumeration import LineTypeOption
+from spyops.shared.records import extend_records
 
 
 if TYPE_CHECKING:  # pragma: no cover
+    from fudgeo import FeatureClass
     from numpy import ndarray
     from pyproj import CRS
+
+
+def generate_along_lines(query) -> 'FeatureClass':
+    """
+    Generate Along Lines
+    """
+    records = []
+    insert_sql = query.insert
+    config = query.geometry_config
+    with (query.source.geopackage.connection as cin,
+          query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            results = query.generate_features(features)
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    query.show_warning()
+    return query.target
+# End generate_along_lines function
 
 
 def _build_lines_factory(coords: list[tuple[float, float, float, float]], *,
@@ -43,7 +71,7 @@ def _build_planar_lines(coordinates: 'ndarray', *, srs_id: int,
     """
     Build Planar Lines
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     return [LineString(_interpolate_coordinates(point_count, values),
                        srs_id=srs_id) for values in coordinates]
 # End _build_planar_lines function
@@ -63,7 +91,7 @@ def _build_geodesic_lines(coordinates: 'ndarray', *, srs_id: int, crs: 'CRS',
         coords = array(geod.npts(
             *values, npts=npts, initial_idx=0, terminus_idx=0), dtype=float)
         coords = _prepare_intermediates(coords, crs=crs)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         lines.append(LineString(coords, srs_id=srs_id))
     return lines
 # End _build_geodesic_lines function

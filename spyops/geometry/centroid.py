@@ -14,7 +14,7 @@ from shapely.coordinates import get_coordinates
 from shapely.measurement import area, length
 
 from spyops.geometry.util import (
-    ring_area_and_centroid, find_slice_indexes, get_geoms)
+    get_coords_and_slices, ring_area_and_centroid, get_geoms)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -35,9 +35,7 @@ def centroid_multi_points(geoms: 'ndarray', *, has_z: bool, has_m: bool,
     """
     Centroids for MultiPoints
     """
-    coords, indexes = get_coordinates(
-        geoms, include_z=has_z, include_m=has_m, return_index=True)
-    ids = find_slice_indexes(indexes)
+    coords, ids = get_coords_and_slices(geoms, include_z=has_z, include_m=has_m)
     return [nanmean(coords[b:e], axis=0) for b, e in zip(ids[:-1], ids[1:])]
 # End centroid_multi_points function
 
@@ -83,9 +81,9 @@ def centroid_multi_polygons(geoms: 'ndarray', has_z: bool, has_m: bool,
     centroids = []
     for geom in geoms:
         parts = get_geoms(geom)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         weights = area(parts)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         centers = array(_area_weighted_centroids(
             parts, has_z=has_z, has_m=has_m, use_xy_length=use_xy_length),
             dtype=float).T
@@ -100,9 +98,7 @@ def _get_geometric_centers(geoms: 'ndarray', has_z: bool, has_m: bool,
     Get Geometric Centers
     """
     centers = []
-    coords, indexes = get_coordinates(
-        geoms, include_z=has_z, include_m=has_m, return_index=True)
-    ids = find_slice_indexes(indexes)
+    coords, ids = get_coords_and_slices(geoms, include_z=has_z, include_m=has_m)
     for begin, end in zip(ids[:-1], ids[1:]):
         coordinates = coords[begin:end]
         middles = move_mean(coordinates, window=2, min_count=1, axis=0)[1:]
@@ -120,31 +116,6 @@ def _get_geometric_centers(geoms: 'ndarray', has_z: bool, has_m: bool,
 # End _get_geometric_centers function
 
 
-def _ring_centers(rings: 'ndarray', areas: 'ndarray',
-                  has_z: bool, has_m: bool) -> list:
-    """
-    Ring Centers
-    """
-    centers = []
-    dim = 2 + sum((has_z, has_m))
-    coords, indexes = get_coordinates(
-        rings, include_z=has_z, include_m=has_m, return_index=True)
-    ids = find_slice_indexes(indexes)
-    for begin, end, signed_area in zip(ids[:-1], ids[1:], areas):
-        if not signed_area:
-            continue
-        cs = coords[begin:end]
-        xs = cs[:, 0]
-        ys = cs[:, 1]
-        factor = (xs[:-1] * ys[1:] - xs[1:] * ys[:-1])
-        center = array([nansum((cs[:, i][:-1] + cs[:, i][1:]) * factor)
-                        for i in range(dim)], dtype=float)
-        center /= (6. * signed_area)
-        centers.append(center)
-    return centers
-# End _raw_ring_centers function
-
-
 def _area_weighted_centroids(geoms: 'ndarray', has_z: bool, has_m: bool,
                              use_xy_length: bool) -> list:
     """
@@ -153,7 +124,7 @@ def _area_weighted_centroids(geoms: 'ndarray', has_z: bool, has_m: bool,
     centroids = []
     for geom in geoms:
         rings = get_rings(geom)
-        if not len(rings):
+        if not len(rings):  # pragma: no cover
             continue
         areas, centers = zip(*[ring_area_and_centroid(
             ring, has_z=has_z, has_m=has_m, use_xy_length=use_xy_length)
@@ -181,14 +152,6 @@ def _weighted_centroids(geoms: 'ndarray', has_z: bool, has_m: bool,
         centroids.append(nansum((weights * centers), axis=1) / nansum(weights))
     return centroids
 # End _weighted_centroids function
-
-
-def _unit_weight(geoms: list) -> 'ndarray':
-    """
-    Unit Weight
-    """
-    return ones_like(geoms, dtype=float)
-# End _unit_weight function
 
 
 GEOMETRY_CENTROID: dict[str, Callable] = {

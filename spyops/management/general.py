@@ -12,36 +12,38 @@ from spyops.environment import OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.geometry.compare import compare_feature_geometry
 from spyops.query.management.general import (
-    QueryDeleteIdenticalFeatureClass, QueryDeleteIdenticalTable,
-    QueryFindIdenticalFeatureClass, QueryFindIdenticalTable,
-    QuerySortFeatureClass, QuerySortTable)
-from spyops.shared.enumeration import SpatialSortOption
+    QueryAppendFeatureClass, QueryAppendTable, QueryDeleteIdenticalFeatureClass,
+    QueryDeleteIdenticalTable, QueryFindIdenticalFeatureClass,
+    QueryFindIdenticalTable, QuerySortFeatureClass, QuerySortTable)
+from spyops.shared.enumeration import (
+    FieldCompareOption, FieldMatchOption, SpatialSortOption)
 from spyops.shared.keywords import (
-    FIELDS_ARG, M_TOLERANCE, SORT_FIELDS_ARG, SOURCE, SPATIAL_SORT_OPTION,
-    Z_TOLERANCE)
+    FIELDS_ARG, FIELD_COMPARE_OPTION, FIELD_MATCH_OPTION, M_TOLERANCE,
+    SORT_FIELDS_ARG, SOURCE, SPATIAL_SORT_OPTION, TARGET, Z_TOLERANCE)
 from spyops.shared.element import copy_element
 from spyops.shared.hint import (
     ELEMENT, ELEMENTS, FIELDS, FIELD_NAMES, M_TOL, SORT_FIELDS, XY_TOL, Z_TOL)
-from spyops.shared.records import bulk_records, select_transform_insert
+from spyops.shared.records import bulk_records, etl_source
 from spyops.validation import (
     validate_element, validate_elements, validate_field,
-    validate_overwrite_source, validate_result, validate_sort_field,
-    validate_source_element, validate_str_enumeration, validate_target_element,
+    validate_geometry_dimension, validate_overwrite_source, validate_result,
+    validate_schema, validate_sort_field, validate_source_element,
+    validate_str_enumeration, validate_supported_crs, validate_target_element,
     validate_tolerance, validate_xy_tolerance)
 
 
 __all__ = ['copy', 'delete', 'rename', 'find_identical', 'delete_identical',
-           'sort']
+           'sort', 'append']
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 @validate_target_element()
 @validate_overwrite_source()
 def copy(source: ELEMENT, target: ELEMENT, *,
          where_clause: str = '') -> ELEMENT:
     """
-    Copy Table or Feature Class
+    Copy
 
     Copies a source table to a target table or source feature class
     to a target feature class.  This function only honors the
@@ -60,11 +62,13 @@ def copy(source: ELEMENT, target: ELEMENT, *,
 @validate_elements(SOURCE, has_content=False)
 def delete(source: ELEMENT | ELEMENTS) -> bool:
     """
+    Delete
+
     Delete Table(s) and/or Feature Class(es)
     """
     if not source:
         return False
-    # noinspection PyTypeChecker
+    # noinspection not-iterable
     for element in source:
         element.drop()
     return True
@@ -72,13 +76,15 @@ def delete(source: ELEMENT | ELEMENTS) -> bool:
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 def rename(source: ELEMENT, name: str) -> ELEMENT:
     """
+    Rename
+
     Rename Table or Feature Class
     """
     source.rename(name)
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return source.geopackage[name]
 # End rename function
 
@@ -114,7 +120,7 @@ def find_identical(source: ELEMENT, target: Table,
         cls = QueryFindIdenticalTable
     else:
         cls = QueryFindIdenticalFeatureClass
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     query = cls(source, target=target, fields=fields,
                 include_geometry=include_geometry,
                 xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
@@ -227,8 +233,38 @@ def sort(source: ELEMENT, target: ELEMENT, *, sort_fields: SORT_FIELDS,
         return bulk_records(query)
     else:
         query = QuerySortFeatureClass(**kwargs)
-        return select_transform_insert(query)
+        return etl_source(query)
 # End sort function
+
+
+@validate_result()
+@validate_source_element()
+@validate_element(TARGET, exists=True, is_output=True, has_content=False)
+@validate_str_enumeration(FIELD_MATCH_OPTION, FieldMatchOption)
+@validate_str_enumeration(FIELD_COMPARE_OPTION, FieldCompareOption)
+@validate_geometry_dimension(TARGET, SOURCE, same=True)
+@validate_schema(TARGET, SOURCE, match_name=FIELD_MATCH_OPTION, compare_name=FIELD_COMPARE_OPTION)
+@validate_supported_crs(SOURCE, TARGET)
+def append(source: ELEMENT, target: ELEMENT, *,
+           field_match_option: FieldMatchOption = FieldMatchOption.TEST,
+           field_compare_option: FieldCompareOption = FieldCompareOption.STRICT,
+           where_clause: str = '') -> ELEMENT:
+    """
+    Append
+
+    Inserts features or records from one feature class or table into another.
+    Feature classes must have the same geometry type.
+    """
+    kwargs = dict(source=source, target=target, where_clause=where_clause,
+                  field_match_option=field_match_option,
+                  field_compare_option=field_compare_option)
+    if isinstance(source, Table):
+        query = QueryAppendTable(**kwargs)
+        return bulk_records(query)
+    else:
+        query = QueryAppendFeatureClass(**kwargs)
+        return etl_source(query)
+# End append function
 
 
 if __name__ == '__main__':  # pragma: no cover

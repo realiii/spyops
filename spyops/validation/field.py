@@ -6,6 +6,7 @@ Validation for Fields
 
 from functools import wraps
 from typing import Any, Callable, ClassVar
+from warnings import warn
 
 from fudgeo import Field
 from fudgeo.enumeration import FieldType
@@ -14,14 +15,17 @@ from spyops.crs.unit import (
     DecimalDegrees, LinearUnit, unit_factory, unit_from_number)
 from spyops.geometry.validate import (
     check_dimension, check_zm, get_geometry_dimension, get_geometry_zm)
-from spyops.shared.constant import PADDED_PIPE
+from spyops.shared.constant import PADDED_PIPE, SKIP_FILE_PREFIXES
+from spyops.shared.enumeration import FieldMatchOption, PlacementOption
+from spyops.shared.exception import SchemaCheckError, SchemaCheckWarning
 from spyops.shared.keywords import NAME_ATTR
 from spyops.shared.field import (
-    COMPATIBILITY_LUT, TEXT_AND_NUMBERS, TYPE_ALIAS_LUT, simplify_type,
-    validate_fields)
+    COMPATIBILITY_LUT, TEXT_AND_NUMBERS, TYPE_ALIAS_LUT, common_fields,
+    exclude_special, simplify_type, validate_fields)
 from spyops.shared.hint import ELEMENT, NAMES
 from spyops.shared.sort import AbstractSortField
 from spyops.shared.stats import AbstractStatisticField
+from spyops.shared.util import safe_float
 from spyops.validation.base import AbstractValidate, AbstractValidateType
 
 
@@ -117,7 +121,7 @@ class ValidateField(AbstractValidateType):
         obj = self._make_iterable(obj)
         if len(fields) != len(obj):
             found = {f.name.casefold() for f in fields}
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             names = [getattr(i, NAME_ATTR, i) for i in obj
                      if getattr(i, NAME_ATTR, i).casefold() not in found]
             raise ValueError(f'{names} not found in {element.name}')
@@ -215,7 +219,7 @@ class ValidateDistance(ValidateField):
         :param name: Name of the argument to validate
         :param element_name: Argument Name of the element to validate against
         """
-        # noinspection PyArgumentEqualDefault
+        # noinspection argument-equal-default
         super().__init__(
             name=name, data_types=TEXT_AND_NUMBERS, element_name=element_name,
             exists=True, single=True, exclude_geometry=True,
@@ -253,6 +257,77 @@ class ValidateDistance(ValidateField):
 # End ValidateDistance class
 
 
+class ValidatePlacement(ValidateDistance):
+    """
+    Validate Placement
+    """
+    def __init__(self, name: str, *, element_name: str, enum_name: str) -> None:
+        """
+        Initialize the ValidatePlacement class
+
+        :param name: Name of the argument to validate
+        :param element_name: Argument Name of the element to validate against
+        :param enum_name: Argument Name of the enum to validate against
+        """
+        super().__init__(name=name, element_name=element_name)
+        self._enum_name: str = enum_name
+    # End init built-in
+
+    def __call__(self, func: Callable) -> Callable:
+        """
+        Make the class callable
+        """
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            """
+            Handler for the arguments and keyword arguments.
+            """
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
+            obj = self._get_object(kwargs)
+            self._validate_type(obj)
+            element = self._get_element(kwargs)
+            enum_value = kwargs[self._enum_name]
+            if enum_value == PlacementOption.PERCENTAGE:
+                percent = safe_float(obj)
+                self._validate_percentage(percent, obj)
+                obj = percent
+            elif enum_value == PlacementOption.DISTANCE:
+                if isinstance(obj, (float, int)):
+                    obj = unit_from_number(
+                        obj, feature_class=element, name=self._name)
+                elif isinstance(obj, str):
+                    obj = unit_factory(obj)
+            else:
+                if not isinstance(obj, (Field, str)):
+                    raise TypeError(
+                        f'{self._name} must be a valid field or string field '
+                        f'name, got {type(obj)}')
+                obj = self._find_field(obj, element=element)
+                self._validate_data_type(obj)
+                self._validate_exists(obj, element=element)
+            if not obj:
+                raise TypeError(
+                    f'Unable to interpret {self._get_object(kwargs)} '
+                    f'for {self._name}')
+            self._set_object(obj, kwargs=kwargs)
+            return func(**kwargs)
+        # End wrapper function
+        return wrapper
+    # End call built-in
+
+    def _validate_percentage(self, percentage: Any, obj: Any) -> None:
+        """
+        Validate Percentage
+        """
+        stub = f'{self._name} must be a valid percentage'
+        if not isinstance(percentage, (float, int)):
+            raise TypeError(f'{stub}, got {type(obj)}')
+        if percentage < 0 or percentage > 100:
+            raise ValueError(f'{stub} between 0 and 100, got {percentage}')
+    # End _validate_percentage method
+# End ValidatePlacement class
+
+
 class ValidateStatisticField(ValidateField):
     """
     Validate Statistic Field
@@ -268,7 +343,7 @@ class ValidateStatisticField(ValidateField):
         :param element_name: Argument Name of the element to validate against
         :param is_optional: Field argument is not required
         """
-        # noinspection PyArgumentEqualDefault
+        # noinspection argument-equal-default
         super().__init__(name=name, element_name=element_name, exists=True,
                          single=False, exclude_geometry=True,
                          exclude_primary=False, is_optional=is_optional)
@@ -309,13 +384,13 @@ class ValidateStatisticField(ValidateField):
             field = o.field
             if not isinstance(field, (Field, str)):
                 continue
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             fields[getattr(field, NAME_ATTR, field).casefold()] = field
         fields = super()._find_field(list(fields.values()), element=element)
         fields = {field.name.casefold(): field for field in fields}
         for o in obj:
             field = o.field
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             o.field = fields.get(getattr(field, NAME_ATTR, field).casefold())
         return [o for o in obj if o.field]
     # End _find_field method
@@ -455,6 +530,61 @@ class ValidateCompatibleFields(AbstractValidate):
                 f'compatible data type')
     # End _validate_compatibility method
 # End ValidateCompatibleFields class
+
+
+class ValidateSchema(AbstractValidate):
+    """
+    Validate Schema
+    """
+    def __init__(self, *names, match_name: str, compare_name: str) -> None:
+        """
+        Initialize the ValidateSchema class
+        """
+        super().__init__()
+        self._names: NAMES = names
+        self._match_name: str = match_name
+        self._compare_name: str = compare_name
+    # End init built-in
+
+    def __call__(self, func: Callable) -> Callable:
+        """
+        Make the class callable
+        """
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            """
+            Handler for the arguments and keyword arguments.
+            """
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
+            self._validate_schema(kwargs)
+            return func(**kwargs)
+        # End wrapper function
+        return wrapper
+    # End call built-in
+
+    def _validate_schema(self, kwargs: dict[str, Any]) -> None:
+        """
+        Validate Schema
+        """
+        first, *others = self._names
+        match_option = kwargs[self._match_name]
+        compare_option = kwargs[self._compare_name]
+        a = kwargs[first]
+        a_count = len(exclude_special(a, fields=a.fields))
+        for other in others:
+            b = kwargs[other]
+            b_count = len(exclude_special(b, fields=b.fields))
+            common_count = len(common_fields(a, b, option=compare_option))
+            msg = (f'Schemas of {a.name} and {b.name} do not match '
+                   f'when using field_compare_option={compare_option}')
+            if (a_count != b_count) or (common_count != a_count):
+                if match_option == FieldMatchOption.TEST:
+                    raise SchemaCheckError(msg)
+                elif match_option == FieldMatchOption.TEST_AND_SKIP:
+                    warn(msg, category=SchemaCheckWarning,
+                         skip_file_prefixes=SKIP_FILE_PREFIXES)
+    # End _validate_schema method
+# End ValidateSchema class
 
 
 if __name__ == '__main__':  # pragma: no cover

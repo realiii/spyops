@@ -4,22 +4,29 @@ Test for Overlay Query Classes
 """
 
 
-from fudgeo import FeatureClass, Field
+from fudgeo import FeatureClass, Field, Table
 from fudgeo.enumeration import FieldType
-from pyproj import CRS
-from pytest import mark, param
+from pytest import mark, param, approx
+from shapely import Point
+from shapely.strtree import STRtree
 
+from spyops.crs.constant import WGS84
 from spyops.environment import Extent
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.environment.enumeration import (
     OutputMOption, OutputZOption, Setting)
 from spyops.query.analysis.overlay import (
-    QueryErase, QueryIntersectClassic, QueryIntersectPairwise,
-    QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise,
-    QueryUnionClassic, QueryUnionPairwise)
+    QueryCountOverlappingFeaturesLine, QueryCountOverlappingFeaturesPoint,
+    QueryCountOverlappingFeaturesPolygon, QueryErase, QueryIntersectClassic,
+    QueryIntersectPairwise, QuerySymmetricalDifferenceClassic,
+    QuerySymmetricalDifferencePairwise, QueryUnionClassic, QueryUnionPairwise,
+    QueryUpdate)
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import AttributeOption, OutputTypeOption
+from spyops.shared.field import (
+    FC_COUNT, FEAT_COUNT, ORIG_FID, ORIG_NAME, OVERLAP_FID)
+
 
 pytestmark = [mark.overlay, mark.query, mark.analysis]
 
@@ -148,7 +155,7 @@ class TestQueryIntersectPairwise:
             source=cites, target=target, operator=operator,
             attribute_option=AttributeOption.ALL, xy_tolerance=None,
             output_type_option=OutputTypeOption.SAME)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -284,7 +291,7 @@ class TestQueryIntersectClassic:
             source=cites, target=target, operator=operator,
             attribute_option=AttributeOption.ALL, xy_tolerance=None,
             output_type_option=OutputTypeOption.SAME)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -385,7 +392,7 @@ class TestQuerySymmetricalDifferencePairwise:
         query = QuerySymmetricalDifferencePairwise(
             source=source, target=target, operator=operator,
             attribute_option=AttributeOption.ALL, xy_tolerance=None)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -465,7 +472,7 @@ class TestQuerySymmetricalDifferenceClassic:
         query = QuerySymmetricalDifferenceClassic(
             source=source, target=target, operator=operator,
             attribute_option=AttributeOption.ALL, xy_tolerance=None)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -704,7 +711,7 @@ class TestQueryUnionPairwise:
         query = QueryUnionPairwise(
             source=source, target=target, operator=operator,
             attribute_option=AttributeOption.ALL, xy_tolerance=None)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -825,7 +832,7 @@ class TestQueryUnionClassic:
             attribute_option=AttributeOption.ALL, xy_tolerance=None,
             source_fid=Field('a', data_type=FieldType.integer),
             operator_fid=Field('b', data_type=FieldType.integer))
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
     # End test_extent method
@@ -846,6 +853,199 @@ class TestQueryUnionClassic:
         assert query.input_fid_operator.name == 'lmno'
     # End test_input_fid method
 # End TestQueryUnionClassic class
+
+
+class TestQueryCountOverlappingFeaturesPolygon:
+    """
+    Test Query Count Overlapping Features Polygon
+    """
+    def test_get_unique_fields(self):
+        """
+        Test get unique fields
+        """
+        query = QueryCountOverlappingFeaturesPolygon([None], None, 1, None, None)
+        assert query._get_unique_fields() == (FEAT_COUNT, FC_COUNT)
+    # End test_get_unique_fields method
+
+    def test_overlap_table_not_set(self):
+        """
+        Test overlap table, not set
+        """
+        query = QueryCountOverlappingFeaturesPolygon([None], None, 1, None, None)
+        assert query.overlap_table is None
+    # End test_overlap_table_not_set method
+
+    def test_overlap_table(self, mem_gpkg):
+        """
+        Test overlap table, not set
+        """
+        table = Table(name='test', geopackage=mem_gpkg)
+        query = QueryCountOverlappingFeaturesPolygon([None], None, 1, table, None)
+        assert query.overlap_table is not None
+        assert table
+        assert not len(table)
+        assert table.fields[1:] == [OVERLAP_FID, ORIG_FID, ORIG_NAME]
+    # End test_overlap_table method
+# End TestQueryCountOverlappingFeaturesPolygon class
+
+
+class TestQueryCountOverlappingFeaturesLine:
+    """
+    Test Query Count Overlapping Features Line
+    """
+    def test_get_unique_fields(self):
+        """
+        Test get unique fields
+        """
+        query = QueryCountOverlappingFeaturesLine([None], None, 1, None, None)
+        assert query._get_unique_fields() == (FEAT_COUNT, FC_COUNT)
+    # End test_get_unique_fields method
+
+    def test_overlap_table_not_set(self):
+        """
+        Test overlap table, not set
+        """
+        query = QueryCountOverlappingFeaturesLine([None], None, 1, None, None)
+        assert query.overlap_table is None
+    # End test_overlap_table_not_set method
+
+    def test_overlap_table(self, mem_gpkg):
+        """
+        Test overlap table
+        """
+        table = Table(name='test', geopackage=mem_gpkg)
+        query = QueryCountOverlappingFeaturesLine([None], None, 1, table, None)
+        assert query.overlap_table is not None
+        assert table
+        assert not len(table)
+        assert table.fields[1:] == [OVERLAP_FID, ORIG_FID, ORIG_NAME]
+    # End test_overlap_table method
+
+    @mark.parametrize('grid_size, expected', [
+        (0, 1.1337e-8),
+        (None, 1.1337e-8),
+        (1, 1),
+        (0.001, 0.001),
+    ])
+    def test_get_within_distance(self, ntdb_zm_small, grid_size, expected):
+        """
+        Test get within distance
+        """
+        fc = ntdb_zm_small['transmission_l']
+        query = QueryCountOverlappingFeaturesLine([fc], None, 1, None, None)
+        tree = STRtree([Point(-110, 45), Point(-112, 50)])
+        distance = query._get_within_distance(tree, grid_size)
+        assert approx(distance, abs=5e-12) == expected
+    # End test_get_within_distance method
+# End TestQueryCountOverlappingFeaturesLine class
+
+
+class TestQueryCountOverlappingFeaturesPoint:
+    """
+    Test Query Count Overlapping Features Point
+    """
+    def test_get_unique_fields(self):
+        """
+        Test get unique fields
+        """
+        query = QueryCountOverlappingFeaturesPoint([None], None, 1, None, None)
+        assert query._get_unique_fields() == (FEAT_COUNT, FC_COUNT)
+    # End test_get_unique_fields method
+
+    def test_overlap_table_not_set(self):
+        """
+        Test overlap table, not set
+        """
+        query = QueryCountOverlappingFeaturesPoint([None], None, 1, None, None)
+        assert query.overlap_table is None
+    # End test_overlap_table_not_set method
+
+    def test_overlap_table(self, mem_gpkg):
+        """
+        Test overlap table
+        """
+        table = Table(name='test', geopackage=mem_gpkg)
+        query = QueryCountOverlappingFeaturesPoint([None], None, 1, table, None)
+        assert query.overlap_table is not None
+        assert table
+        assert not len(table)
+        assert table.fields[1:] == [OVERLAP_FID, ORIG_FID, ORIG_NAME]
+    # End test_overlap_table method
+
+    @mark.parametrize('grid_size, expected', [
+        (0, 1.1337e-8),
+        (None, 1.1337e-8),
+        (1, 1),
+        (0.001, 0.001),
+    ])
+    def test_get_within_distance(self, ntdb_zm_small, grid_size, expected):
+        """
+        Test get within distance
+        """
+        fc = ntdb_zm_small['transmission_p']
+        query = QueryCountOverlappingFeaturesPoint([fc], None, 1, None, None)
+        tree = STRtree([Point(-110, 45), Point(-112, 50)])
+        distance = query._get_within_distance(tree, grid_size)
+        assert approx(distance, abs=5e-12) == expected
+    # End test_get_within_distance method
+# End TestQueryCountOverlappingFeaturesPoint class
+
+
+class TestQueryUpdate:
+    """
+    Test Query Update
+    """
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', ['ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW']),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', ['ID', 'NAME', 'NOT_NOW']),
+        ('intersect_holes_a', 'intersect_sans_attr_a', []),
+    ])
+    def test_get_element_fields(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test get element fields
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        fields = query._get_element_fields(source)
+        assert [f.name for f in fields] == expected
+    # End test_get_element_fields method
+
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', 'SELECT geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', 'SELECT geom "[Polygon]", ID, NAME, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_sans_attr_a', 'SELECT geom "[Polygon]"'),
+    ])
+    def test_select_operator(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test select operator
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        sql = query.select_operator
+        assert sql.strip().startswith(expected)
+    # End test_select_operator method
+
+    @mark.parametrize('src_name, op_name, expected', [
+        ('intersect_holes_a', 'intersect_holes_a', 'test(SHAPE, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW)'),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', 'test(SHAPE, ID, NAME, NOT_NOW)'),
+        ('intersect_holes_a', 'intersect_sans_attr_a', 'test(SHAPE)'),
+    ])
+    def test_insert(self, inputs, mem_gpkg, src_name, op_name, expected):
+        """
+        Test insert
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        query = QueryUpdate(source, operator=operator, target=target, xy_tolerance=None)
+        sql = query.insert
+        assert expected in sql
+    # End test_insert method
+# End TestQueryUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover

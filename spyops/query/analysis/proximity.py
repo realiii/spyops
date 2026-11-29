@@ -4,54 +4,63 @@ Query Classes for management.proximity module
 """
 
 
+import sys
 from abc import ABCMeta, abstractmethod
 from concurrent.futures.thread import ThreadPoolExecutor as PoolExecutor
-from math import nan
-from functools import cache, cached_property, partial
+from datetime import datetime
+from functools import cached_property, partial
 from typing import (
     Callable, Generator, Iterator, NamedTuple, TYPE_CHECKING, Type)
 from warnings import warn
 
-from fudgeo import Field, MemoryGeoPackage
+from fudgeo import FeatureClass, Field, MemoryGeoPackage
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
 from fudgeo.enumeration import FieldType, ShapeType
+from fudgeo.util import escape_name
 from numpy import array, asarray, isfinite, ones_like, unique
 from shapely import GeometryCollection, MultiPolygon
-from shapely.constructive import centroid
-from shapely.coordinates import get_coordinates
+from shapely.linear import shortest_line
+from shapely.measurement import length
 from shapely.predicates import is_empty
+from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import DistanceUnit
+from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.crs.transform import make_transformer_function
 from spyops.crs.unit import (
-    DISTANCE_UNIT_LUT, DecimalDegrees, LinearUnit, Meters, degrees_to_meters,
-    get_linear_unit_conversion_factor, get_unit_name, unit_factory)
+    DISTANCE_UNIT_LUT, Meters, get_unit_name, unit_factory)
 from spyops.crs.util import crs_from_srs
 from spyops.environment import ANALYSIS_SETTINGS, Extent, Setting
-from spyops.environment.core import ZMConfig, zm_config
-from spyops.geometry.proximity import geodesic_buffer, planar_buffer
+from spyops.environment.context import Swap
+from spyops.environment.core import HasZM, ZMConfig, zm_config
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.multi import build_dissolved
+from spyops.geometry.proximity import geodesic_buffer, planar_buffer
 from spyops.geometry.util import (
-    filter_features, get_validity, make_none_mask, to_shapely)
-from spyops.query.base import AbstractQueryDissolve, BaseQuerySelect
-from spyops.shared.constant import DRID, EMPTY, METRE, SKIP_FILE_PREFIXES
+    filter_features, get_validity, to_shapely)
+from spyops.query.base import (
+    AbstractQueryDissolve, AbstractSourceUpdateQuery, BaseQuerySelect,
+    QueryFeatureIntermediate)
+from spyops.query.mixin import NearMixin, UnitTypeMixin
+from spyops.shared.constant import (
+    DOT, DRID, EMPTY, MULTI, SKIP_FILE_PREFIXES, TIMESTAMP)
 from spyops.shared.enumeration import (
-    BufferTypeOption, EndOption, SideOption)
+    BufferTypeOption, EndOption, SearchRadiusOption, SideOption)
 from spyops.shared.exception import DistanceCalculationWarning, UnitParseWarning
 from spyops.shared.field import (
-    NUMBERS, ORIG_FID, TYPE_ALIAS_LUT, add_orig_fid, get_geometry_column_name,
+    ORIG_FID, add_orig_fid, clone_field, get_geometry_column_name,
     make_field_names, make_unique_fields, validate_fields)
-from spyops.shared.hint import FIELDS, XY_TOL
+from spyops.shared.hint import (
+    ELEMENT, FEATURE_CLASSES, FIELDS, NAMES, OPT_FIELD, UNIT, XY_TOL)
 from spyops.shared.keywords import (
-    CRS_KEY, END_OPTION, METERS_ATTR, RESOLUTION, SHAPE_TYPE_KEY, SIDE_OPTION,
-    VALUE_ATTR)
+    CRS_KEY, END_OPTION, GROUP_VALUE, INCLUDE_LINE, RESOLUTION, SHAPE_TYPE_KEY,
+    SIDE_OPTION)
+from spyops.shared.util import get_smallest_indexes, make_none_mask
 
 
 if TYPE_CHECKING:  # pragma: no cover
     from sqlite3 import Connection
-    from fudgeo import FeatureClass
+    from fudgeo import Table
     from numpy import ndarray
     from shapely import Polygon
 
@@ -60,7 +69,7 @@ class BufferConfig(NamedTuple):
     """
     Buffer Config
     """
-    distance: Field | LinearUnit | DecimalDegrees
+    distance: Field | UNIT
     buffer_type: BufferTypeOption
     side_option: SideOption
     end_option: EndOption
@@ -68,87 +77,28 @@ class BufferConfig(NamedTuple):
 # End BufferConfig class
 
 
-class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
+class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
+                                  metaclass=ABCMeta):
     """
     Abstract Query Buffer Dissolve Class
     """
-    def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
-                 distance: Field | LinearUnit | DecimalDegrees,
-                 buffer_type: BufferTypeOption, fields: FIELDS | None,
-                 side_option: SideOption, end_option: EndOption,
-                 resolution: int, xy_tolerance: XY_TOL) -> None:
+    def __init__(self, source: FeatureClass, target: FeatureClass, *,
+                 distance: Field | UNIT, buffer_type: BufferTypeOption,
+                 fields: FIELDS | None, side_option: SideOption,
+                 end_option: EndOption, resolution: int,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryBufferDissolve class
         """
         super().__init__(
             source, target=target, fields=fields or [], as_multi_part=True,
             xy_tolerance=xy_tolerance)
-        # noinspection PyArgumentList
+        # noinspection argument-list
         self._config: BufferConfig = BufferConfig(
             distance=distance, buffer_type=buffer_type, side_option=side_option,
             end_option=end_option, resolution=resolution)
         self._counter: int = 0
     # End init built-in
-
-    @property
-    def _is_distance_from_field(self) -> bool:
-        """
-        Is Distance from Field?
-        """
-        return isinstance(self._config.distance, Field)
-    # End _is_distance_from_field property
-
-    @cached_property
-    def _is_numeric_field(self) -> bool:
-        """
-        Is Numeric Field
-        """
-        if not self._is_distance_from_field:
-            return False
-        aliases = set(NUMBERS)
-        for data_type in NUMBERS:
-            aliases.update(TYPE_ALIAS_LUT[data_type])
-        aliases = tuple(a.casefold() for a in aliases)
-        # noinspection PyUnresolvedReferences
-        return self._config.distance.data_type.casefold().startswith(aliases)
-    # End _is_numeric_field property
-
-    @cached_property
-    def _unit_types(self) -> tuple[bool, bool]:
-        """
-        Check for Linear and Angular Units, return tuple of truth
-        """
-        elm = self.source
-        distance = self._config.distance
-        if not self._is_distance_from_field:
-            is_linear = isinstance(distance, LinearUnit)
-            return is_linear, not is_linear
-        if self._is_numeric_field:
-            is_projected = self.source_crs.is_projected
-            return is_projected, not is_projected
-        distance: Field
-        null_clause = f'{distance.escaped_name} IS NOT NULL'
-        if index_where := self._spatial_index_where(elm):
-            where_clause = f'{index_where} AND {null_clause}'
-        else:
-            where_clause = f'WHERE {null_clause}'
-        has_linear = has_angular = False
-        with elm.geopackage.connection as cin:
-            cursor = cin.execute(f"""
-                SELECT DISTINCT {distance.escaped_name}
-                FROM {elm.escaped_name} {where_clause}
-            """)
-            while rows := cursor.fetchmany(FETCH_SIZE):
-                units = [unit_factory(value) for value, in rows]
-                units = [unit for unit in units if unit]
-                has_linear = has_linear or any(
-                    isinstance(u, LinearUnit) for u in units)
-                has_angular = has_angular or any(
-                    isinstance(u, DecimalDegrees) for u in units)
-                if has_linear and has_angular:
-                    return has_linear, has_angular
-        return has_linear, has_angular
-    # End _unit_types property
 
     @cached_property
     def buffer_type(self) -> BufferTypeOption:
@@ -193,7 +143,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
         """
         if not self._is_distance_from_field:
             return EMPTY
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self._config.distance.escaped_name
         distance = f'{COMMA_SPACE}{name}'
         if not self._is_numeric_field:
@@ -236,75 +186,6 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
             features, transformer=None, option=DimensionOption.TWO_D)
     # End _fetch_features method
 
-    def _convert_unit(self, geoms: 'ndarray',
-                      unit: LinearUnit | DecimalDegrees) -> 'ndarray':
-        """
-        Convert Unit
-        """
-        has_linear, _ = self._unit_types
-        if self.buffer_type == BufferTypeOption.GEODESIC:
-            if has_linear:
-                value = getattr(unit, METERS_ATTR, nan)
-            else:
-                value = getattr(unit, VALUE_ATTR, nan)
-                coordinates = get_coordinates(centroid(geoms))
-                return degrees_to_meters(
-                    self.source_crs, coordinates=coordinates, value=value)
-        else:
-            has_linear, _ = self._unit_types
-            if has_linear:
-                # NOTE return in units of the source CRS
-                value = getattr(unit, METERS_ATTR, nan)
-                value *= self._get_conversion_factor()
-            else:
-                value = getattr(unit, VALUE_ATTR, nan)
-        return ones_like(geoms, dtype=float) * value
-    # End _convert_unit method
-
-    def _convert_units(self, geoms: 'ndarray',
-                       units: list[LinearUnit | DecimalDegrees | None]) \
-            -> 'ndarray':
-        """
-        Convert Units
-        """
-        meters = array([getattr(unit, METERS_ATTR, nan)
-                        for unit in units], dtype=float)
-        if self.buffer_type == BufferTypeOption.GEODESIC:
-            degrees = [(i, unit.value) for i, unit in enumerate(units)
-                       if isinstance(unit, DecimalDegrees)]
-            if not degrees:
-                return meters
-            ids, values = zip(*degrees)
-            ids = array(ids, dtype=int)
-            coordinates = get_coordinates(centroid(geoms[ids]))
-            meters[ids] = degrees_to_meters(
-                self.source_crs, coordinates=coordinates,
-                value=array(values, dtype=float))
-            return meters
-        else:
-            # NOTE planar buffer type only occurs when there is no mixture of
-            #  units which means fully linear or fully angular
-            has_linear, _ = self._unit_types
-            if has_linear:
-                # NOTE return in units of the source CRS
-                return meters * self._get_conversion_factor()
-            else:
-                # NOTE this will be in decimal degrees
-                return array([getattr(unit, VALUE_ATTR, nan)
-                              for unit in units], dtype=float)
-    # End _convert_units method
-
-    @cache
-    def _get_conversion_factor(self) -> float:
-        """
-        Get Conversion Factor
-        """
-        if not (unit_name := get_unit_name(self.source_crs)):
-            return 1.
-        return get_linear_unit_conversion_factor(
-            from_name=METRE, to_name=unit_name)
-    # End _get_conversion_factor method
-
     def show_warning(self) -> None:
         """
         Show Warning
@@ -314,7 +195,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
         distance = self._config.distance
         if self._is_distance_from_field:
             category = UnitParseWarning
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             msg = (f'Unable to parse {counter} distance(s) '
                    f'from {distance.name}')
         else:
@@ -396,8 +277,8 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
         return geoms, unique_ids
     # End _dissolve_polygons method
 
-    def _get_units(self, features: list[tuple]) -> tuple[
-            list[LinearUnit | DecimalDegrees | None], 'ndarray']:
+    def _get_units(self, features: list[tuple]) \
+            -> tuple[list[UNIT | None], 'ndarray']:
         """
         Get Units and Conversion Validity
         """
@@ -407,27 +288,30 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, metaclass=ABCMeta):
         return units, valid
     # End _get_units method
 
-    def _get_distances(self, geoms: 'ndarray',
-                       units: list[LinearUnit | DecimalDegrees | None]) \
+    def _get_distances(self, geoms: 'ndarray', units: list[UNIT | None]) \
             -> tuple['ndarray', 'ndarray']:
         """
         Get Distances and Distance Validity
         """
-        distances = self._convert_units(geoms, units=units)
+        distances = self._convert_units(
+            self.buffer_type == BufferTypeOption.GEODESIC, crs=self.source_crs,
+            geoms=geoms, units=units)
         valid = isfinite(distances)
         self._counter += (~valid).sum()
         return distances, valid
     # End _get_distances method
 
-    def _get_distances_broadcast(self, geoms: 'ndarray',
-                                 unit: LinearUnit | DecimalDegrees) \
+    def _get_distances_broadcast(self, geoms: 'ndarray', unit: UNIT) \
             -> tuple['ndarray', 'ndarray']:
         """
         Get Distances and Distance Validity, broadcasting unit to all geometries
         """
-        distances = self._convert_unit(geoms, unit=unit)
+        distances = self._convert_unit(
+            self.buffer_type == BufferTypeOption.GEODESIC, crs=self.source_crs,
+            geoms=geoms, unit=unit)
         valid = isfinite(distances)
         self._counter += (~valid).sum()
+        # noinspection bad-return
         return distances, valid
     # End _get_distances_broadcast method
 # End AbstractQueryBufferDissolve class
@@ -522,7 +406,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
                     cin, sql=sql, size=size, step=step)
                 if not features:
                     continue
-                # noinspection PyTypeChecker
+                # noinspection bad-argument-type
                 distances, valid = self._get_distances_broadcast(
                     geometries, unit=unit)
                 if not valid.any():
@@ -616,6 +500,8 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         """
         counter = 0
         dissolved = {}
+        crs = self.source_crs
+        is_geodesic = self.buffer_type == BufferTypeOption.GEODESIC
         bufferer = self._buffer_function
         unit = self._config.distance
         with self.source.geopackage.connection as cin:
@@ -625,8 +511,9 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
                     continue
                 _, geometries = to_shapely(
                     features, transformer=None, option=DimensionOption.TWO_D)
-                # noinspection PyTypeChecker
-                distances = self._convert_unit(geometries, unit=unit)
+                # noinspection bad-argument-type
+                distances = self._convert_unit(
+                    is_geodesic, crs=crs, geoms=geometries, unit=unit)
                 # NOTE distance validity
                 valid = isfinite(distances)
                 self._counter += (~valid).sum()
@@ -654,7 +541,7 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
             geometries = array(list(dissolved.values()))
             # NOTE grid size is used here since we are dealing with
             #  geometry post-transformation
-            # noinspection PyTypeChecker
+            # noinspection bad-assignment
             result: MultiPolygon = build_dissolved(
                 geometries, shape_type=ShapeType.multi_polygon,
                 grid_size=self.grid_size)
@@ -680,7 +567,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         Selection Query
         """
         elm = self.source
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         field_names = make_field_names(self._get_unique_fields()[1:])
         # NOTE double up on the key name, first value is used for lookup in
@@ -703,7 +590,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         geom = get_geometry_column_name(elm, include_geom_type=True)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         geom_and_fid = self._concatenate(geom, name)
         return f"""
@@ -766,7 +653,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
                     continue
                 features, geometries = to_shapely(
                     features, transformer=None, option=DimensionOption.TWO_D)
-                # noinspection PyTypeChecker
+                # noinspection bad-argument-type
                 distances, valid = self._get_distances_broadcast(
                     geometries, unit=unit)
                 if not valid.any():
@@ -780,6 +667,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         yield dissolved
     # End _from_distance method
 
+    # noinspection method-overriding
     def _dissolve_polygons(self, geoms: 'ndarray', ids: 'ndarray') \
             -> tuple['ndarray', 'ndarray']:
         """
@@ -794,7 +682,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     """
     Query Multiple Buffer
     """
-    def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
+    def __init__(self, source: FeatureClass, target: FeatureClass,
                  distance_unit: DistanceUnit, distances: list[float], *,
                  buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
                  overlapping: bool = False, only_outside: bool = False,
@@ -822,7 +710,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         config = self._config
         units, labels = self._distances_and_labels()
         for unit, label in reversed(list(zip(units, labels))):
-            # noinspection PyTypeChecker
+            # noinspection bad-argument-type
             query = QueryBufferDissolveNone(
                 source=self.source, target=None, buffer_type=self.buffer_type,
                 fields=None, distance=unit, side_option=config.side_option,
@@ -832,7 +720,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             yield query, update_sql
     # End iter built-in
 
-    def _make_update_sql(self, distance: LinearUnit | DecimalDegrees) -> str:
+    def _make_update_sql(self, distance: UNIT) -> str:
         """
         Make Update SQL
         """
@@ -846,8 +734,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         """
     # End _make_update_sql method
 
-    def _distances_and_labels(self) \
-            -> tuple[list[LinearUnit | DecimalDegrees], list[str]]:
+    def _distances_and_labels(self) -> tuple[list[UNIT], list[str]]:
         """
         Distances as Units and Corresponding Labels
         """
@@ -861,8 +748,8 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             return self._distance_labels_sans(unit)
     # End _distances_and_labels method
 
-    def _distances_labels_overlap(self, unit: Type[LinearUnit | DecimalDegrees]) \
-            -> tuple[list[LinearUnit | DecimalDegrees], list[str]]:
+    def _distances_labels_overlap(self, unit: Type[UNIT]) \
+            -> tuple[list[UNIT], list[str]]:
         """
         Distances and Labels for Overlapping Polygons (aka Dissolve NONE)
         """
@@ -880,8 +767,8 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         return units, labels
     # End _distances_labels_overlap method
 
-    def _distance_labels_sans(self, unit: Type[LinearUnit | DecimalDegrees]) \
-            -> tuple[list[LinearUnit | DecimalDegrees], list[str]]:
+    def _distance_labels_sans(self, unit: Type[UNIT]) \
+            -> tuple[list[UNIT], list[str]]:
         """
         Distance Labels for Non-Overlapping Polygons (aka Dissolve ALL)
         """
@@ -893,15 +780,14 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     # End _distance_labels_sans method
 
     @staticmethod
-    def _make_labels(units: list[LinearUnit | DecimalDegrees]) -> list[str]:
+    def _make_labels(units: list[UNIT]) -> list[str]:
         """
         Make Labels
         """
         return [str(unit) for unit in units]
     # End _make_labels method
 
-    def _include_original_polygon(self, unit: Type[LinearUnit | DecimalDegrees]) \
-            -> list[LinearUnit | DecimalDegrees]:
+    def _include_original_polygon(self, unit: Type[UNIT]) -> list[UNIT]:
         """
         Include Original Polygon
         """
@@ -926,6 +812,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         return Field(name, data_type=FieldType.text)
     # End _distance_field property
 
+    # noinspection method-overriding
     def dissolved_geometries(self) -> list[tuple[MultiPolygon, tuple]]:
         """
         Overload
@@ -934,34 +821,32 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         distances = []
         config = self._config
         has_field = self._distance_field is not None
-        scratch = MemoryGeoPackage.create()
-        source = self._create_dissolved_source(scratch)
-        units, labels = self._distances_and_labels()
-        for unit, label in zip(units, labels):
-            # noinspection PyTypeChecker
-            query = QueryBufferDissolveAll(
-                source=source, target=None, buffer_type=self.buffer_type,
-                fields=None, distance=unit, side_option=config.side_option,
-                end_option=config.end_option, resolution=config.resolution,
-                xy_tolerance=self._xy_tolerance)
-            if not (geoms := next(query.dissolved_geometries(), {})):
-                continue
-            geom, = geoms.values()
-            if geom.is_empty:
-                continue
-            if has_field:
-                attrs = label,
-            else:
-                attrs = ()
-            ordered.append((geom, attrs))
-            distances.append(unit.value)
-        if conn := scratch.connection:
-            conn.close()
+        with MemoryGeoPackage.create() as scratch:
+            source = self._create_dissolved_source(scratch)
+            units, labels = self._distances_and_labels()
+            for unit, label in zip(units, labels):
+                # noinspection bad-argument-type
+                query = QueryBufferDissolveAll(
+                    source=source, target=None, buffer_type=self.buffer_type,
+                    fields=None, distance=unit, side_option=config.side_option,
+                    end_option=config.end_option, resolution=config.resolution,
+                    xy_tolerance=self._xy_tolerance)
+                if not (geoms := next(query.dissolved_geometries(), {})):
+                    continue
+                geom, = geoms.values()
+                if geom.is_empty:
+                    continue
+                if has_field:
+                    attrs = label,
+                else:
+                    attrs = ()
+                ordered.append((geom, attrs))
+                distances.append(unit.value)
         return self._resolve_overlaps(ordered, distances=distances)
     # End dissolved_geometries method
 
     def _create_dissolved_source(self, memory: MemoryGeoPackage) \
-            -> 'FeatureClass':
+            -> FeatureClass:
         """
         Create Dissolved Feature Class
         """
@@ -985,7 +870,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
                 asarray(geoms), shape_type=shape_type,
                 grid_size=self._xy_tolerance)
         if not self.source.is_multi_part:
-            shape_type = f'MULTI{shape_type}'
+            shape_type = f'{MULTI}{shape_type}'
         fc = memory.create_feature_class(
             name=f'memory_{shape_type}_dissolved', overwrite=True,
             shape_type=shape_type, srs=self.source.spatial_reference_system)
@@ -1062,7 +947,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         Selection Query
         """
         elm = self.source
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         fields = self._get_unique_fields()[1:]
         if self._distance_field:
@@ -1130,7 +1015,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     # End _from_distance method
 
     @staticmethod
-    def _get_side_option(source: 'FeatureClass',
+    def _get_side_option(source: FeatureClass,
                          only_outside: bool) -> SideOption:
         """
         Get Side Option, Only Outside applies to Polygons only
@@ -1164,7 +1049,7 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
     """
     Query Create Thiessen Polygons
     """
-    def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
+    def __init__(self, source: FeatureClass, target: FeatureClass,
                  include_attributes: bool, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryCreateThiessenPolygons class
@@ -1203,8 +1088,9 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
             extent = Extent.from_bounds(
                 x_min=min_x - dx, y_min=min_y - dy,
                 x_max=max_x + dx, y_max=max_y + dy, crs=self.source_crs)
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         crs = crs_from_srs(self.spatial_reference_system)
+        # noinspection bad-return
         return self._get_extent_polygon(extent, crs=crs).envelope
     # End extent property
 
@@ -1235,6 +1121,573 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
             m_enabled=zm.m_enabled)
     # End zm_config property
 # End QueryCreateThiessenPolygons class
+
+
+class QueryNear(NearMixin, AbstractSourceUpdateQuery):
+    """
+    Query Near
+    """
+    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
+                 search_radius: UNIT | None, search_option: SearchRadiusOption,
+                 length_unit: LengthUnit) -> None:
+        """
+        Initialize the QueryNear class
+        """
+        super().__init__(source)
+        self._operator: FEATURE_CLASSES = operator
+        self._radius: UNIT | None = search_radius
+        self._option: SearchRadiusOption = search_option
+        self._unit: LengthUnit = length_unit
+    # End init built-in
+
+    def _get_field_names(self) -> NAMES:
+        """
+        Get Field Names
+        """
+        _, *field_names = [f.escaped_name for f in self._intermediate_fields]
+        return field_names
+    # End _get_field_names method
+
+    @property
+    def _short_name(self) -> str:
+        """
+        Short Name
+        """
+        return 'near'
+    # End _short_name property
+
+    def _prepare_source(self) -> None:
+        """
+        Prepare Source by removing any of the controlled fields and then
+        re-add just the controlled fields needed.
+        """
+        _, *fields = self._intermediate_fields
+        self.source.drop_fields(fields)
+        self.source.add_fields(fields)
+    # End _prepare_source method
+
+    def find_nearest(self) -> Generator[list[tuple], None, None]:
+        """
+        Find Nearest, data record is:
+
+        Orig FID, Near FID, Near Distance, Near Feature Class Name, Near Rank,
+        From X, From Y, Near X, Near Y, and Near Angle
+        """
+        src_geoms, src_fids, _ = self._get_source_data()
+        if not len(src_geoms):
+            return
+        with MemoryGeoPackage.create() as scratch:
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, self._distance_crs):
+                for i, operator in enumerate(self._operator):
+                    exclusive, op_geoms, op_fids, _ = self._get_operator_data(
+                        scratch, operator=operator, id_=i, src_geoms=src_geoms,
+                        src_fids=src_fids, src_grps=[], fields=[ORIG_FID])
+                    if not len(op_geoms):
+                        continue
+                    yield self._find_nearest(
+                        operator.name, exclusive=exclusive, src_geoms=src_geoms,
+                        src_fids=src_fids, op_geoms=op_geoms, op_fids=op_fids)
+    # End find_nearest method
+
+    def _prefix_name(self, from_name: str) -> str:
+        """
+        Prefix Name
+        """
+        _, short_from_name = from_name.split(DOT)
+        return short_from_name
+    # End _prefix_name method
+
+    def _build_from(self, from_name: str, from_key_name: str) -> tuple[str, str]:
+        """
+        Build FROM expression
+        """
+        orig_fid, near_fid, near_dist, *fields = self._intermediate_fields
+        fields = orig_fid, near_fid, *fields
+        field_names = COMMA_SPACE.join(f.name for f in fields)
+        name = near_dist.name
+        prefix_name = self._prefix_name(from_name)
+        from_name = f"""(
+            SELECT MIN({name}) AS {name}{COMMA_SPACE}{field_names}
+            FROM {from_name}
+            GROUP BY {orig_fid.name}) AS {prefix_name}
+        """
+        return from_name, f'{prefix_name}{DOT}{from_key_name}'
+    # End _build_from method
+
+    def _make_query(self, operator: FeatureClass, scratch: MemoryGeoPackage,
+                    id_: int) -> QueryFeatureIntermediate:
+        """
+        Make Query, this is here vs in mixin module to avoid circular imports
+        """
+        return QueryFeatureIntermediate(
+            operator, target=FeatureClass(scratch, name=f'fc_{id_}'))
+    # End _make_query method
+# End QueryNear class
+
+
+class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
+    """
+    Abstract Base Class for Query Generate Near Table and
+    Query Generate Origin Destination Links
+    """
+    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
+                 target: 'Table', closest_count: int | None,
+                 search_radius: UNIT | None, search_option: SearchRadiusOption,
+                 length_unit: LengthUnit) -> None:
+        """
+        Initialize the AbstractQueryGenerate class
+        """
+        super().__init__(source, target=target)
+        self._operator: FEATURE_CLASSES = operator
+        self._count: int | None = closest_count
+        self._radius: UNIT | None = search_radius
+        self._option: SearchRadiusOption = search_option
+        self._unit: LengthUnit = length_unit
+    # End init built-in
+
+    def _get_finder(self) -> Callable:
+        """
+        Get Finder
+        """
+        if not self._count:
+            return self._find_all
+        elif self._count == 1:
+            return self._find_nearest
+        return self._find_n_nearest
+    # End _get_finder method
+
+    def _find_n_nearest(self, name: str, src_geoms: 'ndarray',
+                        src_fids: 'ndarray', op_geoms: 'ndarray',
+                        op_fids: 'ndarray', **kwargs) -> list[tuple]:
+        """
+        Find Closest N Features
+        """
+        indexes = self._get_query_indexes(src_geoms, op_geoms)
+        if not len(indexes):
+            return []
+        else:
+            # noinspection bad-argument-type
+            (src_indexes, op_indexes,
+             lines, distances) = self._get_indexes_and_lines(
+                indexes, src_geoms, op_geoms)
+            if not len(src_indexes):
+                return []
+            # noinspection bad-argument-type
+            src_indexes, ordered_indexes = get_smallest_indexes(
+                src_indexes, values=distances, n=self._count)
+            distances = distances[ordered_indexes]
+            op_indexes = op_indexes[ordered_indexes]
+            lines = lines[ordered_indexes]
+            return self._build_records(
+                src_fids=src_fids[src_indexes], op_fids=op_fids[op_indexes],
+                distances=distances, lines=lines, name=name, **kwargs)
+    # End _find_n_nearest method
+
+    def _find_all(self, name: str, src_geoms: 'ndarray', src_fids: 'ndarray',
+                  op_geoms: 'ndarray', op_fids: 'ndarray',
+                  **kwargs) -> list[tuple]:
+        """
+        Find All Features
+        """
+        indexes = self._get_query_indexes(src_geoms, op_geoms)
+        if not len(indexes):
+            return []
+        else:
+            # noinspection bad-argument-type
+            (src_indexes, op_indexes,
+             lines, distances) = self._get_indexes_and_lines(
+                indexes, src_geoms, op_geoms)
+            if not len(src_indexes):
+                return []
+            return self._build_records(
+                src_fids=src_fids[src_indexes], op_fids=op_fids[op_indexes],
+                distances=distances, lines=lines, name=name, **kwargs)
+    # End _find_all method
+
+    def _get_query_indexes(self, src_geoms: 'ndarray', op_geoms: 'ndarray') \
+            -> tuple['ndarray', 'ndarray']:
+        """
+        Get query indexes
+        """
+        tree = STRtree(op_geoms)
+        # noinspection bad-return
+        return tree.query(
+            src_geoms, predicate='dwithin',
+            distance=self._distance_radius or sys.maxsize)
+    # End _get_query_indexes method
+
+    def _get_indexes_and_lines(self, indexes: tuple['ndarray', 'ndarray'],
+                               src_geoms: 'ndarray', op_geoms: 'ndarray') \
+            -> tuple['ndarray', 'ndarray', 'ndarray', 'ndarray']:
+        """
+        Get Source and Operator Indexes, get lines and distances
+        """
+        src_indexes, op_indexes = indexes
+        lines = shortest_line(src_geoms[src_indexes], op_geoms[op_indexes])
+        distances = length(lines)
+        mask = self._make_keepers_mask(distances)
+        return src_indexes[mask], op_indexes[mask], lines[mask], distances[mask]
+    # End _get_indexes_and_lines method
+
+    @abstractmethod
+    def _make_keepers_mask(self, distances: 'ndarray') -> 'ndarray':
+        """
+        Make Mask that indicates which values to keep
+        """
+        pass
+    # End _make_keepers_mask method
+
+    def find_nearest(self) -> Generator[list[tuple], None, None]:
+        """
+        Find Nearest, data record is:
+
+        Orig FID, Near FID, Near Distance, Near Feature Class Name, Near Rank,
+        From X, From Y, Near X, Near Y, and Near Angle
+        """
+        src_geoms, src_fids, src_grps = self._get_source_data()
+        if not len(src_geoms):
+            return
+        src_keys = set(src_grps)
+        src_grps = array(src_grps)
+        finder = self._get_finder()
+        kwargs = self._get_record_kwargs()
+        fields = self._get_operator_fields()
+        with MemoryGeoPackage.create() as scratch:
+            intermediate, sql_insert = self._configure_intermediate(scratch)
+            with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, self._distance_crs),
+                  intermediate.geopackage.connection as cin):
+                for i, operator in enumerate(self._operator):
+                    (exclusive, op_geoms, op_fids,
+                     op_grps) = self._get_operator_data(
+                        scratch, operator=operator, id_=i, src_geoms=src_geoms,
+                        src_fids=src_fids, src_grps=src_grps, fields=fields)
+                    if not len(op_geoms):
+                        continue
+                    op_grps = asarray(op_grps)
+                    for key in src_keys:
+                        ops_mask = op_grps == key
+                        if not ops_mask.any():
+                            continue
+                        src_mask = src_grps == key
+                        if self._group_field:
+                            kwargs[GROUP_VALUE] = key
+                        records = finder(
+                            operator.name, src_geoms=src_geoms[src_mask],
+                            src_fids=src_fids[src_mask],
+                            op_geoms=op_geoms[ops_mask],
+                            op_fids=op_fids[ops_mask],
+                            exclusive=exclusive, **kwargs)
+                        if not records:
+                            continue
+                        cin.executemany(sql_insert, records)
+                cursor = cin.execute(self._make_rank_query(intermediate))
+                while records := cursor.fetchmany(FETCH_SIZE):
+                    yield records
+    # End find_nearest method
+
+    def _get_operator_fields(self) -> FIELDS:
+        """
+        Get Operator Fields
+        """
+        return [ORIG_FID]
+    # End _get_operator_fields method
+
+    def _make_rank_query(self, element: ELEMENT) -> str:
+        """
+        Make Rank Query
+        """
+        if not self._count:
+            condition = ' > 0'
+        else:
+            condition = f'<= {self._count}'
+        if isinstance(element, FeatureClass):
+            geom = element.geometry_column_name
+        else:
+            geom = None
+        if self._group_field is not None:
+            group_name = self._group_field.escaped_name
+        else:
+            group_name = None
+        # noinspection bad-argument-type
+        if names := COMMA_SPACE.join([n for n in (geom, group_name) if n]):
+            names = f'{names}{COMMA_SPACE}'
+        return f"""
+               WITH RNK AS (
+                   SELECT {names}ORIG_FID, NEAR_FID, NEAR_DIST, NEAR_FC, 
+                          ROW_NUMBER() OVER (
+                            PARTITION BY ORIG_FID 
+                            ORDER BY NEAR_DIST ASC) AS NEAR_RANK, 
+                          FROM_X, FROM_Y, NEAR_X, NEAR_Y, NEAR_ANGLE                  
+                    FROM {element.escaped_name})
+               SELECT *
+               FROM RNK
+               WHERE NEAR_RANK {condition}
+               """
+    # End _make_rank_query method
+
+    def _make_intermediate_name(self) -> str:
+        """
+        Make Intermediate Name
+        """
+        now = datetime.now().strftime(TIMESTAMP)
+        return escape_name(f'tmp_{self._short_name}_{now}')
+    # End _make_intermediate_name method
+
+    @cached_property
+    def _group_field(self) -> OPT_FIELD:
+        """
+        Group Field
+        """
+        return None
+    # End _group_field property
+
+    @abstractmethod
+    def _get_record_kwargs(self) -> dict:
+        """
+        Get Record Builder Keyword Arguments
+        """
+        pass
+    # End _get_record_kwargs method
+
+    @abstractmethod
+    def _make_query(self, operator: FeatureClass, scratch: MemoryGeoPackage,
+                    id_: int) -> QueryFeatureIntermediate:
+        """
+        Make Query, this is here vs in mixin module to avoid circular imports
+        """
+        pass
+    # End _make_query method
+
+    @abstractmethod
+    def _configure_intermediate(self, scratch: MemoryGeoPackage) \
+            -> tuple[ELEMENT, str]:
+        """
+        Intermediate Table and Insert Statement
+        """
+        pass
+    # End _configure_intermediate method
+
+    @property
+    @abstractmethod
+    def _short_name(self) -> str:
+        """
+        Short Name
+        """
+        pass
+    # End _short_name property
+# End AbstractQueryGenerate class
+
+
+class QueryGenerateNearTable(AbstractQueryGenerate):
+    """
+    Query Generate Near Table
+    """
+    def _make_keepers_mask(self, distances: 'ndarray') -> 'ndarray':
+        """
+        Make Mask that indicates which values to keep -- here we want to retain
+        all regardless of distance so we make an array of True
+        """
+        return ones_like(distances, dtype=bool)
+    # End _make_keepers_mask method
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        return self._intermediate_fields
+    # End _get_unique_fields method
+
+    def _get_record_kwargs(self) -> dict:
+        """
+        Get Record Builder Keyword Arguments
+        """
+        return {}
+    # End _get_record_kwargs method
+
+    @property
+    def _short_name(self) -> str:
+        """
+        Short Name
+        """
+        return 'gen_near_tab'
+    # End _short_name property
+
+    def _make_query(self, operator: FeatureClass, scratch: MemoryGeoPackage,
+                    id_: int) -> QueryFeatureIntermediate:
+        """
+        Make Query, this is here vs in mixin module to avoid circular imports
+        """
+        return QueryFeatureIntermediate(
+            operator, target=FeatureClass(scratch, name=f'fc_{id_}'))
+    # End _make_query method
+
+    def _configure_intermediate(self, scratch: MemoryGeoPackage) \
+            -> tuple['Table', str]:
+        """
+        Intermediate Table and Insert Statement
+        """
+        name = self._make_intermediate_name()
+        table = scratch.create_table(
+            name, fields=self._get_unique_fields(), overwrite=True)
+        field_count, insert_field_names, _ = self._field_names_and_count(table)
+        return table, self._make_insert(
+            table.escaped_name, field_names=insert_field_names,
+            field_count=field_count)
+    # End _configure_intermediate method
+
+    # noinspection method-overriding
+    @property
+    def target(self) -> 'Table':
+        """
+        Target
+        """
+        return self.target_empty
+    # End target property
+
+    # noinspection method-overriding
+    @cached_property
+    def target_empty(self) -> 'Table':
+        """
+        Target Empty
+        """
+        return self._target.geopackage.create_table(
+            self._target.name, fields=self._intermediate_fields,
+            description='Results from Generate Near Table',
+            overwrite=ANALYSIS_SETTINGS.overwrite)
+    # End target_empty property
+# End QueryGenerateNearTable class
+
+
+class QueryGenerateOriginDestinationLinks(AbstractQueryGenerate):
+    """
+    Query Generate Origin Destination Links
+    """
+    def __init__(self, source: FeatureClass, operator: FeatureClass,
+                 target: FeatureClass, source_field: OPT_FIELD,
+                 operator_field: OPT_FIELD, closest_count: int | None,
+                 search_radius: UNIT | None, search_option: SearchRadiusOption,
+                 length_unit: LengthUnit) -> None:
+        """
+        Initialize the QueryGenerateOriginDestinationLinks class
+        """
+        super().__init__(
+            source, operator=[operator], target=target,
+            closest_count=closest_count, search_radius=search_radius,
+            search_option=search_option, length_unit=length_unit)
+        self._source_field: OPT_FIELD = source_field
+        self._operator_field: OPT_FIELD = operator_field
+    # End init built-in
+
+    def _make_keepers_mask(self, distances: 'ndarray') -> 'ndarray':
+        """
+        Make Mask that indicates which values to keep -- here we want to exclude
+        anything that intersects, that is, has a distance of 0.
+        """
+        return distances > 0
+    # End _make_keepers_mask method
+
+    def _get_operator_fields(self) -> FIELDS:
+        """
+        Get Operator Fields
+        """
+        fields = ORIG_FID, self._operator_field
+        return [f for f in fields if f is not None]
+    # End _get_operator_fields method
+
+    def _get_record_kwargs(self) -> dict:
+        """
+        Get Record Builder Keyword Arguments
+        """
+        return {INCLUDE_LINE: True}
+    # End _get_record_kwargs method
+
+    @property
+    def _short_name(self) -> str:
+        """
+        Short Name
+        """
+        return 'gen_ori_dest_link'
+    # End _short_name property
+
+    def _get_target_shape_type(self) -> str:
+        """
+        Get Target Shape Type
+        """
+        return ShapeType.linestring
+    # End _get_target_shape_type method
+
+    @cached_property
+    def _group_field(self) -> OPT_FIELD:
+        """
+        Group Field
+        """
+        if self._source_field is None or self._operator_field is None:
+            return None
+        field = clone_field(self._source_field, name=GROUP_VALUE.upper())
+        field.alias = 'Group Value'
+        field.comment = EMPTY
+        return field
+    # End _group_field property
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        if field := self._group_field:
+            return field, *self._intermediate_fields
+        return self._intermediate_fields
+    # End _get_unique_fields method
+
+    @property
+    def select_only_fid(self) -> str:
+        """
+        Selection Query
+        """
+        if not self._group_field:
+            return super().select_only_fid
+        # noinspection bad-argument-type
+        return self._build_select([
+            self.source.primary_key_field, self._source_field])
+    # End select_only_fid property
+
+    def _make_query(self, operator: FeatureClass, scratch: MemoryGeoPackage,
+                    id_: int) -> QueryFeatureIntermediate:
+        """
+        Make Query, this is here vs in mixin module to avoid circular imports
+        """
+        if self._group_field:
+            op_fld = self._operator_field
+        else:
+            op_fld = None
+        return QueryFeatureIntermediate(
+            operator, target=FeatureClass(scratch, name=f'fc_{id_}'),
+            group=op_fld)
+    # End _make_query method
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM, only output 2D lines
+        """
+        return HasZM(has_z=False, has_m=False)
+    # End _has_zm property
+
+    def _configure_intermediate(self, scratch: MemoryGeoPackage) \
+            -> tuple[FeatureClass, str]:
+        """
+        Intermediate Feature Class and Insert Statement
+        """
+        name = self._make_intermediate_name()
+        fc = scratch.create_feature_class(
+            name, fields=self._get_unique_fields(),
+            shape_type=self._get_target_shape_type(),
+            srs=self.source.spatial_reference_system, overwrite=True)
+        field_count, insert_field_names, _ = self._field_names_and_count(fc)
+        return fc, self._make_insert(
+            fc.escaped_name, field_names=insert_field_names,
+            field_count=field_count)
+    # End _configure_intermediate method
+# End QueryGenerateOriginDestinationLinks class
 
 
 if __name__ == '__main__':  # pragma: no cover

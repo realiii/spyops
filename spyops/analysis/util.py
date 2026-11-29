@@ -7,28 +7,41 @@ Internal functions for analysis package
 from collections import defaultdict
 from typing import Callable, TYPE_CHECKING, TypeAlias, Union
 
-from fudgeo import FeatureClass, Table
+from fudgeo import FeatureClass, Field, MemoryGeoPackage, Table
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
+from fudgeo.enumeration import FieldType, ShapeType
 from numpy import concatenate
 from shapely import STRtree, difference
 
+from spyops.crs.enumeration import AreaUnit, LengthUnit
+from spyops.crs.util import get_crs_from_source
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.environment.enumeration import OutputMOption, OutputZOption, Setting
 from spyops.geometry.config import geometry_config
+from spyops.geometry.convert import get_geometry_converters
 from spyops.geometry.multi import build_multi
 from spyops.geometry.util import filter_features, to_shapely
 from spyops.geometry.validate import get_validated_geometries
-from spyops.geometry.wa import set_precision
+from spyops.geometry.wa.sp import set_precision
 from spyops.query.analysis.extract import (
     QueryClip, QuerySplitByAttributesFeatureClass, QuerySplitByAttributesTable)
+from spyops.query.analysis.statistics import (
+    QueryTabulateIntersectionSummarizeWithin)
+from spyops.query.analysis.overlay import (
+    QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise,
+    QueryUnionClassic, QueryUnionPairwise)
 from spyops.shared.constant import UNDERSCORE
 from spyops.shared.element import copy_element
-from spyops.shared.hint import ELEMENT, FIELDS, GPKG, GRID_SIZE, XY_TOL
-from spyops.shared.records import bulk_features, extend_records
+from spyops.shared.enumeration import (
+    AlgorithmOption, AttributeOption, GeometryAttribute, OutputTypeOption)
+from spyops.shared.hint import (
+    ELEMENT, FIELDS, GPKG, GRID_SIZE, OPT_FIELD, STATS_FIELDS, XY_TOL)
+from spyops.shared.records import bulk_features, bulk_records, extend_records
 from spyops.shared.sql import SQL_NO_ID
+from spyops.shared.stats import Count
 from spyops.shared.util import (
     element_names, make_unique_name, make_valid_table_name)
 
@@ -37,12 +50,12 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
     from spyops.geometry.config import GeometryConfig
     from spyops.query.analysis.overlay import (
-        QueryIntersectClassic, QueryIntersectPairwise,
-        QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise)
+        QueryIntersectClassic, QueryIntersectPairwise)
 
 
 QUERY_INT: TypeAlias = Union['QueryIntersectClassic', 'QueryIntersectPairwise']
-QUERY_SYM: TypeAlias = Union['QuerySymmetricalDifferenceClassic', 'QuerySymmetricalDifferencePairwise']
+QUERY_SYM: TypeAlias = Union[
+    QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise]
 
 
 def _clip(*, source: FeatureClass, operator: FeatureClass,
@@ -68,13 +81,13 @@ def _clip(*, source: FeatureClass, operator: FeatureClass,
             if not (features := filter_features(features)):
                 continue
             features, geometries = to_shapely(features, transformer=transformer)
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             intersects = geometry.intersects(geometries)
             if not intersects.any():
                 continue
             keepers = [f for f, has_intersection in zip(features, intersects)
                        if has_intersection]
-            # noinspection PyUnresolvedReferences
+            # noinspection unresolved-references
             geoms = geometry.intersection(
                 geometries[intersects], grid_size=grid_size)
             results = [(g, attrs) for g, (_, *attrs) in zip(geoms, keepers)]
@@ -199,10 +212,21 @@ def _difference(*, source: FeatureClass, source_transformer: Callable | None,
 # End _difference function
 
 
-def _symmetrical_difference(query: QUERY_SYM) -> None:
+def _symmetrical_difference(*, source: FeatureClass, operator: FeatureClass,
+                            target: FeatureClass,
+                            algorithm_option: AlgorithmOption,
+                            attribute_option: AttributeOption,
+                            xy_tolerance: XY_TOL,
+                            only_source: bool = False) -> QUERY_SYM:
     """
     Internal Symmetrical Difference
     """
+    if algorithm_option == AlgorithmOption.CLASSIC:
+        cls = QuerySymmetricalDifferenceClassic
+    else:
+        cls = QuerySymmetricalDifferencePairwise
+    query = cls(source=source, target=target, operator=operator,
+                attribute_option=attribute_option, xy_tolerance=xy_tolerance)
     geoms = get_validated_geometries(
         query.operator, select_sql=query.select_operator,
         transformer=query.operator_transformer)
@@ -212,6 +236,8 @@ def _symmetrical_difference(query: QUERY_SYM) -> None:
         overlay_geoms=geoms, overlay_transformer=query.operator_transformer,
         target=query.target, config=query.geometry_config,
         grid_size=query.grid_size)
+    if only_source:
+        return query
     geoms = get_validated_geometries(
         query.source, select_sql=query.select_source,
         transformer=query.source_transformer)
@@ -221,7 +247,35 @@ def _symmetrical_difference(query: QUERY_SYM) -> None:
         insert_sql=query.operator_config.insert, overlay_geoms=geoms,
         overlay_transformer=query.source_transformer, target=query.target,
         config=query.geometry_config, grid_size=query.grid_size)
+    return query
 # End _symmetrical_difference function
+
+
+def _union_intersection(query: QUERY_SYM, *, attribute_option: AttributeOption,
+                        algorithm_option: AlgorithmOption,
+                        xy_tolerance: XY_TOL) -> FeatureClass:
+    """
+    Internal Union handling of the intersection of feature classes
+    """
+    if algorithm_option == AlgorithmOption.CLASSIC:
+        cls = QueryUnionClassic
+    else:
+        cls = QueryUnionPairwise
+    query = cls(source=query.source, source_fid=query.input_fid_source,
+                operator=query.operator, operator_fid=query.input_fid_operator,
+                target=query.target, attribute_option=attribute_option,
+                xy_tolerance=xy_tolerance)
+    if not query.has_intersection:
+        return query.target
+    src_convert, op_convert = get_geometry_converters(
+        query.source, operator=query.operator,
+        output_type_option=OutputTypeOption.SAME)
+    op_features, op_geoms = _get_converted_operator(
+        query=query, converter=op_convert,
+        transformer=query.operator_transformer)
+    return _intersect(query=query, op_features=op_features, op_geoms=op_geoms,
+                      src_convert=src_convert)
+# End _union_intersection function
 
 
 def _get_converted_operator(*, query: QUERY_INT, converter: Callable,
@@ -275,7 +329,7 @@ def _intersect(*, query: QUERY_INT, op_features: list[tuple],
                 op_attr = op_features[op_idx][1:]
                 op_geom = op_geoms[op_idx]
                 src_attrs = [features[idx][1:] for idx in indexes]
-                # noinspection PyUnresolvedReferences
+                # noinspection unresolved-references
                 intersections = op_geom.intersection(
                     geometries[indexes], grid_size=grid_size)
                 results.extend([
@@ -286,6 +340,145 @@ def _intersect(*, query: QUERY_INT, op_features: list[tuple],
             records.clear()
     return query.target
 # End _intersect function
+
+
+def _add_geometry_attribute_fields(feature_class: FeatureClass, *,
+                                   length_unit: LengthUnit,
+                                   area_unit: AreaUnit) \
+        -> tuple[OPT_FIELD, OPT_FIELD, OPT_FIELD]:
+    """
+    Add and Calculate Geometry Attribute Fields for Point Count, Length, and
+    Area as applicable, return the added fields.
+    """
+    count_field = length_field = area_field = None
+    if not len(feature_class):
+        return count_field, length_field, area_field
+    shape_type = feature_class.shape_type
+    if ShapeType.point in shape_type:
+        attr = GeometryAttribute.POINT_COUNT
+        count_field = _add_geom_attr_field(
+            feature_class, name=attr, attr=attr, length_unit=length_unit,
+            area_unit=area_unit, data_type=FieldType.integer)
+        return count_field, length_field, area_field
+    is_line = ShapeType.linestring in shape_type
+    is_projected = get_crs_from_source(feature_class).is_projected
+    if is_projected and is_line:
+        attr = GeometryAttribute.LENGTH
+    elif not is_projected and is_line:
+        attr = GeometryAttribute.LENGTH_GEODESIC
+    elif is_projected and not is_line:
+        attr = GeometryAttribute.PERIMETER
+    else:
+        attr = GeometryAttribute.PERIMETER_GEODESIC
+    length_field = _add_geom_attr_field(
+        feature_class, name=GeometryAttribute.LENGTH, attr=attr,
+        length_unit=length_unit, area_unit=area_unit)
+    if is_line:
+        return count_field, length_field, area_field
+    if is_projected:
+        attr = GeometryAttribute.AREA
+    else:
+        attr = GeometryAttribute.AREA_GEODESIC
+    area_field = _add_geom_attr_field(
+        feature_class, name=GeometryAttribute.AREA, attr=attr,
+        length_unit=length_unit, area_unit=area_unit)
+    return count_field, length_field, area_field
+# End _add_geometry_attribute_fields function
+
+
+def _add_geom_attr_field(feature_class: FeatureClass, *,
+                         name: GeometryAttribute, attr: GeometryAttribute,
+                         length_unit: LengthUnit, area_unit: AreaUnit,
+                         data_type: str = FieldType.real) -> Field:
+    """
+    Make Unique Field for Geometry Attribute, Add Field to the Feature Class,
+    and Calculate Geometry Attribute.
+    """
+    from spyops.management import calculate_geometry_attributes
+
+    names = {f.casefold() for f in feature_class.field_names}
+    field = Field(name=str(name).upper(), data_type=data_type)
+    field.name = make_unique_name(field.name, names=names)
+    feature_class.add_fields([field])
+    calculate_geometry_attributes(
+        feature_class, field=field, geometry_attribute=attr,
+        length_unit=length_unit, area_unit=area_unit)
+    return field
+# End _add_geom_attr_field function
+
+
+def _combine_inputs(*, scratch: MemoryGeoPackage,
+                    attribute_option: AttributeOption,
+                    source: FeatureClass, operator: FeatureClass,
+                    target: ELEMENT, algorithm_option: AlgorithmOption,
+                    length_unit: LengthUnit, area_unit: AreaUnit,
+                    xy_tolerance: XY_TOL) \
+        -> tuple[FeatureClass, OPT_FIELD, OPT_FIELD, OPT_FIELD]:
+    """
+    Combine inputs for summary
+    """
+    from spyops.analysis import intersect
+
+    intermediate = FeatureClass(scratch, name=target.name)
+    with (Swap(Setting.OUTPUT_M_OPTION, OutputMOption.DISABLED),
+          Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.DISABLED),
+          Swap(Setting.Z_VALUE, None)):
+        # NOTE reverse source / operator to stay consistent with validation
+        # NOTE raw xy_tolerance used, avoid repeated conversion
+        intersect(operator, operator=source, target=intermediate,
+                  attribute_option=attribute_option,
+                  algorithm_option=algorithm_option,
+                  xy_tolerance=xy_tolerance)
+    count_field, length_field, area_field = _add_geometry_attribute_fields(
+        intermediate, length_unit=length_unit, area_unit=area_unit)
+    return intermediate, count_field, length_field, area_field
+# End _combine_inputs function
+
+
+def _summarize_by_feature(*, scratch: MemoryGeoPackage, source: FeatureClass,
+                          operator: FeatureClass, intermediate: FeatureClass,
+                          geom_fields: list[OPT_FIELD],
+                          least_most: STATS_FIELDS,
+                          stats_fields: STATS_FIELDS) -> tuple[Table, Field]:
+    """
+    Summarize by Feature e.g. a summary record per feature
+    """
+    summary = Table(scratch, name='per_feature_summary')
+    count_field, length_field, area_field = geom_fields
+    # NOTE FID from source will be used as group field
+    group_field = intermediate.fields[len(operator.fields) + 1]
+    extended_stats_fields = Count(group_field), *least_most
+    with QueryTabulateIntersectionSummarizeWithin(
+            source, operator=operator, intermediate=intermediate,
+            target=summary, group_fields=[group_field], class_fields=[],
+            statistics=(*extended_stats_fields, *stats_fields),
+            count_field=count_field, length_field=length_field,
+            area_field=area_field) as query:
+        summary = bulk_records(query)
+    return summary, group_field
+# End _summarize_by_feature function
+
+
+def _summarize_by_class(*, scratch: MemoryGeoPackage, source: FeatureClass,
+                        operator: FeatureClass, intermediate: FeatureClass,
+                        group_field: Field, class_fields: FIELDS,
+                        geom_fields: list[OPT_FIELD],
+                        stats_fields: STATS_FIELDS) -> Table:
+    """
+    Summarize by class and FID e.g. a summary record per feature per class
+    """
+    summary = Table(scratch, name='per_feature_per_class_summary')
+    count_field, length_field, area_field = geom_fields
+    statistics = Count(group_field), *stats_fields
+    with QueryTabulateIntersectionSummarizeWithin(
+            source, operator=operator, intermediate=intermediate,
+            target=summary, group_fields=[group_field],
+            class_fields=class_fields, statistics=statistics,
+            count_field=count_field, length_field=length_field,
+            area_field=area_field) as query:
+        summary = bulk_records(query)
+    return summary
+# End _summarize_by_class function
 
 
 if __name__ == '__main__':  # pragma: no cover

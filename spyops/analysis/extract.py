@@ -15,13 +15,13 @@ from spyops.shared.keywords import FIELD, GROUP_FIELDS, OPERATOR, SOURCE, TARGET
 from spyops.shared.element import copy_element
 from spyops.shared.field import GEOM_TYPE_POLYGONS, TEXTS, TEXT_AND_NUMBERS
 from spyops.shared.hint import ELEMENT, FIELDS, FIELD_NAMES, GPKG, XY_TOL
-from spyops.shared.records import select_transform_insert
+from spyops.shared.records import etl_source
 from spyops.shared.util import make_valid_table_name
 from spyops.validation import (
-    validate_feature_class, validate_field, validate_geometry_dimension,
-    validate_geopackage, validate_operator_feature_class,
-    validate_overwrite_input, validate_overwrite_source, validate_result,
-    validate_source_element, validate_source_table, validate_supported_crs,
+    validate_field, validate_geometry_dimension, validate_geopackage,
+    validate_operator_feature_class, validate_overwrite_input,
+    validate_overwrite_source, validate_result, validate_source_element,
+    validate_source_table, validate_supported_crs,
     validate_source_feature_class, validate_target_feature_class,
     validate_target_table, validate_xy_tolerance)
 
@@ -46,7 +46,7 @@ def table_select(source: 'Table', target: 'Table', *,
     Select rows from a table using a where clause (optional) and write results
     to a target table.
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return copy_element(source=source, target=target, where_clause=where_clause)
 # End table_select function
 
@@ -64,7 +64,7 @@ def select(source: FeatureClass, target: FeatureClass, *,
     write results to a target feature class.
     """
     query = QuerySelect(source, target=target, where_clause=where_clause)
-    return select_transform_insert(query)
+    return etl_source(query)
 # End select function
 
 
@@ -80,7 +80,7 @@ def split_by_attributes(source: ELEMENT, group_fields: FIELDS | FIELD_NAMES,
 
     Split an input table or feature class by groups of attributes.
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     results = _split_by_attributes(
         source=source, group_fields=group_fields, geopackage=geopackage,
         ignore_zm_settings=False)
@@ -111,7 +111,7 @@ def clip(source: FeatureClass, operator: FeatureClass, target: FeatureClass, *,
 
 @validate_result()
 @validate_source_feature_class()
-@validate_feature_class(OPERATOR, geometry_types=GEOM_TYPE_POLYGONS)
+@validate_operator_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
 @validate_field(FIELD, data_types=TEXTS, single=True, element_name=OPERATOR)
 @validate_geopackage()
 @validate_xy_tolerance()
@@ -130,22 +130,20 @@ def split(source: FeatureClass, operator: FeatureClass,
                        xy_tolerance=xy_tolerance)
     if not query.has_intersection:
         return features
-    scratch = MemoryGeoPackage.create()
-    # noinspection PyTypeChecker
-    splitters = _split_by_attributes(
-        source=operator, group_fields=[field], geopackage=scratch,
-        ignore_zm_settings=True)
-    for (value,), s in splitters.items():
-        name = make_valid_table_name(
-            f'{source.name}{UNDERSCORE}{value}', prefix='split')
-        # NOTE raw xy_tolerance used, avoid repeated conversion
-        # noinspection PyTypeChecker
-        target = _clip(
-            source=source, operator=s, xy_tolerance=xy_tolerance,
-            target=FeatureClass(geopackage=geopackage, name=name))
-        features.append(target)
-    if conn := scratch.connection:
-        conn.close()
+    with MemoryGeoPackage.create() as scratch:
+        # noinspection bad-argument-type
+        splitters = _split_by_attributes(
+            source=operator, group_fields=[field], geopackage=scratch,
+            ignore_zm_settings=True)
+        for (value,), s in splitters.items():
+            name = make_valid_table_name(
+                f'{source.name}{UNDERSCORE}{value}', prefix='split')
+            # NOTE raw xy_tolerance used, avoid repeated conversion
+            # noinspection bad-argument-type
+            target = _clip(
+                source=source, operator=s, xy_tolerance=xy_tolerance,
+                target=FeatureClass(geopackage=geopackage, name=name))
+            features.append(target)
     return features
 # End split function
 

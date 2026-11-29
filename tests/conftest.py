@@ -15,9 +15,8 @@ def _open_geopackage(path: Path) -> Generator[GeoPackage, None, None]:
     """
     Open GeoPackage and Close connection
     """
-    gpkg = GeoPackage(path)
-    yield gpkg
-    gpkg.connection.close()
+    with GeoPackage(path) as gpkg:
+        yield gpkg
 # End _open_geopackage function
 
 
@@ -136,6 +135,19 @@ def ntdb_zm_meh_small(data_path) -> Generator[GeoPackage, None, None]:
 
 
 @fixture(scope='session')
+def along_field(data_path) -> Generator[GeoPackage, None, None]:
+    """
+    Based on the ntdb_zm_small GeoPackage.  Reduced to just some hydro and
+    transmission feature classes in different coordinate systems.  The
+    attribute tables are extended to include fields to be interpreted as
+    distances along the line via a single number in a numeric field, a linear
+    unit in a string field, or linear units in a string field.
+    """
+    yield from _open_geopackage(data_path.joinpath('along_field.gpkg'))
+# End along_field function
+
+
+@fixture(scope='session')
 def ntdb_zm_small(data_path) -> Generator[GeoPackage, None, None]:
     """
     NTDB Clipped to a single 50K tile near YYC, Z and M values in these
@@ -207,9 +219,8 @@ def fresh_gpkg(tmp_path) -> Generator[GeoPackage, None, None]:
     """
     Fresh GeoPackage
     """
-    gpkg = GeoPackage.create(tmp_path.joinpath('geo.gpkg'))
-    yield gpkg
-    gpkg.connection.close()
+    with GeoPackage.create(tmp_path.joinpath('geo.gpkg')) as gpkg:
+        yield gpkg
 # End fresh_gpkg function
 
 
@@ -218,9 +229,8 @@ def mem_gpkg(tmp_path) -> Generator[MemoryGeoPackage, None, None]:
     """
     Fresh MemoryGeoPackage
     """
-    gpkg = MemoryGeoPackage.create()
-    yield gpkg
-    gpkg.connection.close()
+    with MemoryGeoPackage.create() as gpkg:
+        yield gpkg
 # End mem_gpkg function
 
 

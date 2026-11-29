@@ -8,6 +8,7 @@ from fudgeo import FeatureClass, Field
 from fudgeo.constant import COMMA_SPACE
 from fudgeo.enumeration import FieldType, ShapeType
 
+from spyops.shared.enumeration import FieldCompareOption
 from spyops.shared.hint import ELEMENT, FIELDS, FIELD_NAMES, NAMES
 from spyops.shared.util import make_unique_name, safe_float, safe_int
 
@@ -54,17 +55,17 @@ TEXT_AND_REALS: NAMES = (*TEXTS, *REALS)
 
 COMPATIBILITY_LUT: dict[str, list[str] | tuple[str, ...]] = {
     FieldType.blob: (FieldType.blob,),
-    FieldType.boolean: TEXT_AND_NUMBERS,
+    FieldType.boolean: (FieldType.boolean, *TEXT_AND_NUMBERS),
     FieldType.date: (*TEXTS, *DATES),
-    FieldType.datetime: (*TEXTS, *DATES),
-    FieldType.double: TEXT_AND_NUMBERS,
-    FieldType.float: TEXT_AND_NUMBERS,
+    FieldType.datetime: (FieldType.datetime, FieldType.timestamp, *TEXTS),
+    FieldType.double: TEXT_AND_REALS,
+    FieldType.float: TEXT_AND_REALS,
     FieldType.integer: TEXT_AND_NUMBERS,
     FieldType.mediumint: TEXT_AND_NUMBERS,
-    FieldType.real: TEXT_AND_NUMBERS,
+    FieldType.real: TEXT_AND_REALS,
     FieldType.smallint: TEXT_AND_NUMBERS,
     FieldType.text: TEXTS,
-    FieldType.timestamp: (*TEXTS, *DATES),
+    FieldType.timestamp: (FieldType.timestamp, FieldType.datetime, *TEXTS),
     FieldType.tinyint: TEXT_AND_NUMBERS,
 }
 
@@ -74,12 +75,50 @@ FREQUENCY: Field = Field('FREQUENCY', data_type=FieldType.integer)
 ORIG_FID: Field = Field(
     'ORIG_FID', data_type=FieldType.integer,
     alias='Original Feature Identifier')
+ORIG_NAME: Field = Field(
+    'ORIG_NAME', data_type=FieldType.text,
+    alias='Original Feature Class Name')
 REPEAT_FID: Field = Field(
     'REPEAT_FID', data_type=FieldType.integer,
     alias='Repeat Feature Identifier')
 ORIG_SEQ: Field = Field(
-    'ORIG_SEQ', data_type=FieldType.integer,
-    alias='Original Sequence Number')
+    'ORIG_SEQ', data_type=FieldType.integer, alias='Original Sequence Number')
+SEQ_NUM: Field = Field(
+    'SEQ_NUM', data_type=FieldType.integer, alias='Sequence Number')
+PREV_NUM: Field = Field(
+    'PREV_NUM', data_type=FieldType.integer, alias='Previous Sequence Number')
+NEXT_NUM: Field = Field(
+    'NEXT_NUM', data_type=FieldType.integer, alias='Next Sequence Number')
+ALONG: Field = Field(
+    'ALONG', data_type=FieldType.real, alias='Length Along Line')
+BEGIN_ALONG: Field = Field(
+    'BEGIN_ALONG', data_type=FieldType.real,
+    alias='Beginning Length Along Line')
+END_ALONG: Field = Field(
+    'END_ALONG', data_type=FieldType.real, alias='Ending Length Along Line')
+ORIENTATION: Field = Field('ORIENTATION', data_type=FieldType.real)
+
+
+NEAR_FID: Field = Field(
+    'NEAR_FID', data_type=FieldType.integer, alias='Near Feature Identifier')
+NEAR_DIST: Field = Field(
+    'NEAR_DIST', data_type=FieldType.real, alias='Distance to Near Feature')
+NEAR_FC: Field = Field(
+    'NEAR_FC', data_type=FieldType.text, alias='Near Feature Class')
+NEAR_RANK: Field = Field(
+    'NEAR_RANK', data_type=FieldType.integer, alias='Rank of Near Feature')
+FROM_X: Field = Field(
+    'FROM_X', data_type=FieldType.real, alias='X Coordinate of Origin Feature')
+FROM_Y: Field = Field(
+    'FROM_Y', data_type=FieldType.real, alias='Y Coordinate of Origin Feature')
+NEAR_X: Field = Field(
+    'NEAR_X', data_type=FieldType.real, alias='X Coordinate of Near Feature')
+NEAR_Y: Field = Field(
+    'NEAR_Y', data_type=FieldType.real, alias='Y Coordinate of Near Feature')
+NEAR_ANGLE: Field = Field(
+    'NEAR_ANGLE', data_type=FieldType.real, alias='Angle to Near Feature')
+
+
 MBG_WIDTH: Field = Field(
     'MBG_WIDTH', data_type=FieldType.real,
     alias='Width of Minimum Bounding Geometry')
@@ -89,8 +128,10 @@ MBG_LENGTH: Field = Field(
 MBG_ORIENTATION: Field = Field(
     'MBG_ORIENTATION', data_type=FieldType.real,
     alias='Orientation of Minimum Bounding Geometry')
+
 REASON: Field = Field(
     'REASON', data_type=FieldType.text, alias='Geometry Check Reason')
+
 POINT_X: Field = Field(
     'POINT_X', data_type=FieldType.real, alias='X Coordinate')
 POINT_Y: Field = Field(
@@ -105,6 +146,7 @@ FIELD_ALIAS: Field = Field(
     'FIELD_ALIAS', data_type=FieldType.text, alias='Alias')
 FIELD_TYPE: Field = Field(
     'FIELD_TYPE', data_type=FieldType.text, alias='Field Type')
+
 MIN_X: Field = Field('minx', data_type=FieldType.real)
 MIN_Y: Field = Field('miny', data_type=FieldType.real)
 MAX_X: Field = Field('maxx', data_type=FieldType.real)
@@ -118,6 +160,15 @@ COMMENT: Field = Field('COMMENT', data_type=FieldType.text)
 SYMBOL: Field = Field('SYMBOL', data_type=FieldType.text)
 ELEVATION: Field = Field('ELEVATION', data_type=FieldType.real)
 DT: Field = Field('DT', data_type=FieldType.datetime)
+
+
+FEAT_COUNT: Field = Field(
+    'FEAT_COUNT', data_type=FieldType.integer, alias='Feature Count')
+FC_COUNT: Field = Field(
+    'FC_COUNT', data_type=FieldType.integer, alias='Feature Class Count')
+OVERLAP_FID: Field = Field(
+    'OVERLAP_FID', data_type=FieldType.integer,
+    alias='Overlap Feature Identifier')
 
 
 GNSS_POSITION_SOURCE_TYPE_FIELD: Field = Field(
@@ -189,12 +240,12 @@ def validate_fields(element: ELEMENT, fields: FIELDS | FIELD_NAMES,
     visited = set()
     field_lookup = {f.name.casefold(): f for f in element.fields}
     if not isinstance(fields, (list, tuple)):
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         fields = fields,
     for f in fields:
         if not isinstance(f, (Field, str)):
             continue
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = getattr(f, 'name', f).casefold()
         if name in visited:
             continue
@@ -233,6 +284,18 @@ def make_field_names(fields: FIELDS) -> str:
     """
     return COMMA_SPACE.join(f.escaped_name for f in fields)
 # End make_field_names function
+
+
+def make_fields_nullable(fields: FIELDS, in_place: bool = True) -> FIELDS:
+    """
+    Make Fields Nullable, change is made in place by default
+    """
+    if not in_place:
+        return [clone_field(f, name=f.name, allow_null=True) for f in fields]
+    for field in fields:
+        field.is_nullable = True
+    return fields
+# End make_fields_nullable function
 
 
 def add_orig_fid(element: ELEMENT) -> FIELDS:
@@ -281,29 +344,44 @@ def get_geometry_column_name(feature_class: FeatureClass,
 # End get_geometry_column_name function
 
 
-def common_fields(a: ELEMENT, b: ELEMENT) -> FIELDS:
+def common_fields(a: ELEMENT, b: ELEMENT, *, option: FieldCompareOption = (
+                          FieldCompareOption.SIMPLE)) -> FIELDS:
     """
-    Fields in common between elements, check done based on name and type
+    Fields in common between elements, check done based on name and type.
+    Options for STRICT (name and type must be exactly the same), SIMPLE (name
+    and simplified type must be the same), or COMPATIBLE (name is the same and
+    the simplified data type handled such that lossless conversion may occur).
     """
     a_fields = exclude_special(a, fields=a.fields)
     b_fields = exclude_special(b, fields=b.fields)
     # NOTE this means that we only have primary key and / or geometry fields
     if not a_fields or not b_fields:  # pragma: no cover
         return []
-    a_lookup = _field_name_type(a_fields)
-    b_lookup = _field_name_type(b_fields)
-    shared = set(a_lookup).intersection(b_lookup)
+    if option == FieldCompareOption.STRICT:
+        a_lookup = {(f.name.casefold(), f.data_type): f for f in a_fields}
+        b_lookup = {(f.name.casefold(), f.data_type): f for f in b_fields}
+    elif option == FieldCompareOption.SIMPLE:
+        a_lookup = _field_name_type(a_fields)
+        b_lookup = _field_name_type(b_fields)
+    else:
+        a_lookup = _field_name_type(a_fields, use_compatible=True)
+        b_lookup = _field_name_type(b_fields, use_compatible=True)
+    shared = [key for key in a_lookup if key in b_lookup]
     return [a_lookup[name, data_type] for name, data_type in shared]
 # End common_fields function
 
 
-def _field_name_type(fields: FIELDS) -> dict[tuple[str, str], Field]:
+def _field_name_type(fields: FIELDS, use_compatible: bool = False) \
+        -> dict[tuple[str, str], Field] | dict[tuple[str, tuple[str, ...]], Field]:
     """
     Translate Fields to a comparable lookup, rationalize data type
     """
     lookup = {}
     for field in fields:
-        lookup[field.name.casefold(), simplify_type(field)] = field
+        data_type = simplify_type(field)
+        if use_compatible:
+            data_type = tuple(COMPATIBILITY_LUT.get(data_type, (data_type,)))
+        lookup[field.name.casefold(), data_type] = field
     return lookup
 # End _field_name_type function
 
@@ -362,7 +440,7 @@ def find_field_data_type(field_names: NAMES, data: dict[str, list],
         return ()
     if not data:
         return tuple(FieldType.text for _ in field_names)
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     return tuple(_guess_data_type(data.get(name), str_source=str_source)
                  for name in field_names)
 # End find_field_data_type function

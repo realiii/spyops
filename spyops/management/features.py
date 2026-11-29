@@ -29,30 +29,32 @@ from spyops.query.management.features import (
     QueryMinimumBoundingGeometryList, QueryMinimumBoundingGeometryNone,
     QueryMultiPartToSinglePart, QueryPointsToLineBoth, QueryPointsToLineEnd,
     QueryPointsToLineNone, QueryPointsToLineStart, QueryPolygonToLine,
-    QueryRepairGeometry, QuerySplitLineAtVertices, QueryXYTableLine,
-    QueryXYTablePoint)
+    QueryRepairGeometry, QuerySplitLineAtPoint, QuerySplitLineAtVertices,
+    QueryUnsplitLine, QueryXYTableLine, QueryXYTablePoint)
 from spyops.shared.keywords import (
-    AREA_UNIT, ATTRIBUTE_SOURCE, CHECK_OPTIONS, COORDINATE_SYSTEM, END_X_FIELD,
-    END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE, GROUP_FIELDS,
-    GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD, POINT_COUNT,
-    POINT_TYPE, SORT_FIELDS_ARG, SOURCE, START_X_FIELD, START_Y_FIELD, TARGET,
-    WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
+    AREA_UNIT, ATTRIBUTE_SOURCE, CHECK_OPTIONS, COORDINATE_SYSTEM, DISTANCE_ARG,
+    END_X_FIELD, END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE,
+    GROUP_FIELDS, GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD,
+    OPERATOR, POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
+    START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
 from spyops.shared.enumeration import (
     AttributeSource, DEFAULT_GEOM_CHECKS, GeometryAttribute, GeometryCheck,
     GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
     WeightOption)
-from spyops.shared.field import GEOM_TYPE_MULTI
+from spyops.shared.field import (
+    GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, FIELD_NAMES, OPT_FIELD_STR, SORT_FIELDS,
-    XY_TOL)
+    STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
-    extend_records, insert_many_features, select_transform_insert)
+    etl_source, extend_records, insert_many_features)
 from spyops.validation import (
-    validate_coordinate_system, validate_element, validate_feature_classes,
-    validate_field, validate_geometry_group_option, validate_group_option,
-    validate_int_flag_enumeration, validate_overwrite_input, validate_range,
+    validate_coordinate_system, validate_feature_classes, validate_field,
+    validate_geometry_group_option, validate_group_option,
+    validate_int_flag_enumeration, validate_linear_unit,
+    validate_operator_feature_class, validate_overwrite_input, validate_range,
     validate_sort_field, validate_source_element, validate_source_numeric_field,
-    validate_str_enumeration, validate_feature_class,
+    validate_statistic_field, validate_str_enumeration, validate_feature_class,
     validate_geometry_attribute, validate_overwrite_source, validate_result,
     validate_source_feature_class, validate_supported_crs,
     validate_target_feature_class, validate_target_table, validate_xy_tolerance)
@@ -70,11 +72,11 @@ __all__ = [
     'feature_envelope_to_polygon', 'minimum_bounding_geometry',
     'feature_to_point', 'feature_vertices_to_points', 'split_line_at_vertices',
     'polygon_to_line', 'feature_to_polygon', 'feature_to_line',
-    'points_to_line', 'adjust_3d_z']
+    'points_to_line', 'adjust_3d_z', 'unsplit_line', 'split_line_at_point']
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=GEOM_TYPE_MULTI)
+@validate_source_feature_class(geometry_types=GEOM_TYPE_MULTI)
 @validate_target_feature_class()
 @validate_overwrite_source()
 def multipart_to_singlepart(source: 'FeatureClass',
@@ -110,7 +112,7 @@ def multipart_to_singlepart(source: 'FeatureClass',
 
 
 @validate_result()
-@validate_element(SOURCE, has_content=False)
+@validate_source_element(has_content=False)
 def delete_features(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
     """
     Delete rows from a Table or Feature Class
@@ -135,7 +137,7 @@ def copy_features(source: 'FeatureClass', target: 'FeatureClass', *,
     features using a where clause.
     """
     query = QueryCopyFeatures(source, target=target, where_clause=where_clause)
-    return select_transform_insert(query)
+    return etl_source(query)
 # End copy_features function
 
 
@@ -204,6 +206,8 @@ def calculate_geometry_attributes(source: 'FeatureClass', field: Field | str,
     POINT_Y -- y-coordinate
     POINT_Z -- z-coordinate
     POINT_M -- m-value
+    PART_COUNT -- number of parts
+    POINT_COUNT -- number of points
 
     MultiPoint
     ----------
@@ -438,7 +442,7 @@ def xy_table_to_point(source: ELEMENT, target: 'FeatureClass',
     """
     records = []
     fields = x_field, y_field, z_field, m_field
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     query = QueryXYTablePoint(source, target=target, fields=fields,
                               coordinate_system=coordinate_system)
     cls = query.point_class
@@ -496,7 +500,7 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
     """
     records = []
     fields: tuple[Field, Field, Field, Field]
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     fields = start_x_field, start_y_field, end_x_field, end_y_field
     query = QueryXYTableLine(source, target=target, fields=fields,
                              coordinate_system=coordinate_system)
@@ -524,9 +528,8 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=(
-        ShapeType.multi_point, ShapeType.linestring, ShapeType.multi_linestring,
-        ShapeType.polygon, ShapeType.multi_polygon))
+@validate_source_feature_class(geometry_types=(
+        ShapeType.multi_point, *GEOM_TYPE_LINES, * GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
 @validate_overwrite_source()
 def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
@@ -679,9 +682,8 @@ def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=(
-        ShapeType.linestring, ShapeType.multi_linestring,
-        ShapeType.polygon, ShapeType.multi_polygon))
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
 @validate_str_enumeration(POINT_TYPE, PointTypeOption)
 @validate_overwrite_source()
@@ -722,9 +724,8 @@ def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=(
-        ShapeType.linestring, ShapeType.multi_linestring,
-        ShapeType.polygon, ShapeType.multi_polygon))
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
 @validate_overwrite_source()
 def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
@@ -760,8 +761,7 @@ def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
 
 
 @validate_result()
-@validate_feature_class(SOURCE, geometry_types=(
-        ShapeType.polygon, ShapeType.multi_polygon))
+@validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
 @validate_target_feature_class()
 @validate_overwrite_source()
 def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
@@ -802,11 +802,10 @@ def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
 
 @validate_result()
 @validate_feature_classes(SOURCE, geometry_types=(
-        ShapeType.linestring, ShapeType.multi_linestring,
-        ShapeType.polygon, ShapeType.multi_polygon))
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
-@validate_feature_class(LABEL, geometry_types=(
-        ShapeType.point, ShapeType.multi_point), is_optional=True)
+@validate_feature_class(LABEL, geometry_types=GEOM_TYPE_POINTS,
+                        is_optional=True)
 @validate_xy_tolerance()
 @validate_supported_crs(SOURCE, LABEL)
 @validate_overwrite_input(TARGET, SOURCE, LABEL)
@@ -835,11 +834,9 @@ def feature_to_polygon(source: FEATURE_CLASSES, target: 'FeatureClass', *,
 
 @validate_result()
 @validate_feature_classes(SOURCE, geometry_types=(
-        ShapeType.linestring, ShapeType.multi_linestring,
-        ShapeType.polygon, ShapeType.multi_polygon))
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
 @validate_xy_tolerance()
-@validate_supported_crs(SOURCE)
 @validate_overwrite_source()
 def feature_to_line(source: FEATURE_CLASSES, target: 'FeatureClass', *,
                     xy_tolerance: XY_TOL = None) -> 'FeatureClass':
@@ -931,6 +928,90 @@ def adjust_3d_z(source: 'FeatureClass',
             cin.execute(query.update)
     return query.target
 # End adjust_3d_z function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
+@validate_target_feature_class()
+@validate_field(GROUP_FIELDS, element_name=SOURCE)
+@validate_statistic_field(STATISTICS, element_name=SOURCE)
+@validate_xy_tolerance()
+@validate_overwrite_source()
+def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
+                 group_fields: FIELDS | FIELD_NAMES, *,
+                 statistics: STATS_FIELDS | None = None,
+                 as_multi_part: bool = True,
+                 xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Unsplit Line
+
+    Join line features that have coincident end points.  Optionally perform
+    the operation within a group of lines based one or more group fields.
+    Optionally generate statistics for attributes.  The as_multi_part option
+    controls whether the output is a single-part or multipart feature class.
+    """
+    records = []
+    group_fields: FIELDS
+    statistics: STATS_FIELDS
+    with QueryUnsplitLine(source, target=target, fields=group_fields,
+                          statistics=statistics, as_multi_part=as_multi_part,
+                          xy_tolerance=xy_tolerance) as query:
+        insert_sql = query.insert
+        config = query.geometry_config
+        with (query.source.geopackage.connection as cin,
+              query.target.geopackage.connection as cout,
+              ExecuteMany(connection=cout, table=query.target) as executor):
+            cursor = cin.execute(query.select)
+            for geoms in query.dissolved_geometries():
+                rows = cursor.fetchmany(FETCH_SIZE)
+                results = [(geoms.pop(i, None), attrs) for i, *attrs in rows]
+                extend_records(results, records=records, config=config)
+                executor(sql=insert_sql, data=records)
+                records.clear()
+    return query.target
+# End unsplit_line function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
+@validate_operator_feature_class(geometry_types=GEOM_TYPE_POINTS)
+@validate_target_feature_class()
+@validate_linear_unit(DISTANCE_ARG, feature_class_name=SOURCE,
+                      as_number=True, is_optional=True)
+@validate_xy_tolerance()
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def split_line_at_point(source: 'FeatureClass', operator: 'FeatureClass',
+                        target: 'FeatureClass', *,
+                        distance: UNIT_INPUT | None = None,
+                        where_clause: str = '',
+                        xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Split Line at Point
+
+    Split line features based on intersection and/or distance to point features.
+    When distance is specified all the points within that distance from a line
+    are used to split the line.  When distance is not specified (e.g. None)
+    only the closest point to each line is used.  When distance is 0 then only
+    the points that intersect the line are used.
+    """
+    records = []
+    query = QuerySplitLineAtPoint(
+        source, operator=operator, target=target, distance=distance,
+        where_clause=where_clause, xy_tolerance=xy_tolerance)
+    insert_sql = query.insert
+    config = query.geometry_config
+    with (query.source.geopackage.connection as cin,
+          query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            results = query.split_lines(features)
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End split_line_at_point function
 
 
 explode: Callable[['FeatureClass', 'FeatureClass'], 'FeatureClass'] = multipart_to_singlepart

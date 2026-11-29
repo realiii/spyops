@@ -7,7 +7,7 @@ Validate Geometry
 from operator import eq, ge
 from typing import Callable, TYPE_CHECKING, Type, Optional, Union
 
-from fudgeo.constant import FETCH_SIZE
+from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
 from fudgeo.enumeration import ShapeType
 from numpy import asarray
 
@@ -15,9 +15,15 @@ from shapely import (
     LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon)
 
 from spyops.geometry.enumeration import DimensionOption
-from spyops.geometry.util import get_geoms_iter, nada, to_shapely
-from spyops.geometry.wa import make_valid_structure
+from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.wa.valid import make_valid_structure
+from spyops.shared.constant import EMPTY
 from spyops.shared.exception import GeometryDimensionError
+from spyops.shared.field import (
+    GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
+from spyops.shared.hint import ELEMENT
+from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY
+from spyops.shared.util import nada
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -31,7 +37,7 @@ def check_polygon(polygon: Polygon | MultiPolygon) \
     """
     Check Polygon
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return _check_geometry(polygon, cls=Polygon, multi_cls=MultiPolygon)
 # End check_polygon function
 
@@ -41,7 +47,7 @@ def check_linestring(geom: LineString | MultiLineString) \
     """
     Check LineString
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return _check_geometry(geom, cls=LineString, multi_cls=MultiLineString)
 # End check_linestring function
 
@@ -50,7 +56,7 @@ def check_point(geom: Point | MultiPoint) -> Point | MultiPoint | None:
     """
     Check Point
     """
-    if geom.is_empty:
+    if geom.is_empty:  # pragma: no cover
         return None
     return geom
 # End check_point function
@@ -65,39 +71,42 @@ def _check_geometry(geom: 'BaseGeometry', cls: Type['BaseGeometry'],
     if geom.is_valid:
         return geom
     geom = make_valid_structure(geom)
-    if not geom.is_valid:
+    if not geom.is_valid:  # pragma: no cover
         return None
     geoms = [p for p in get_geoms_iter(geom)
              if p.is_valid and isinstance(p, cls)]
-    if not geoms:
+    if not geoms:  # pragma: no cover
         return None
     if len(geoms) == 1:
         return geoms[0]
-    # noinspection PyArgumentList
+    # noinspection bad-return,argument-list
     return multi_cls(geoms)
 # End _check_geometry function
 
 
-def get_geometry_dimension(feature_class: 'FeatureClass') -> int:
+def get_geometry_dimension(element: ELEMENT) -> int:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table and unknown shape type will return -1
     """
-    shape_type = feature_class.shape_type
-    if shape_type in (ShapeType.point, ShapeType.multi_point):
+    shape_type = getattr(element, SHAPE_TYPE, EMPTY)
+    if shape_type in GEOM_TYPE_POINTS:
         return 0
-    elif shape_type in (ShapeType.linestring, ShapeType.multi_linestring):
+    elif shape_type in GEOM_TYPE_LINES:
         return 1
-    elif shape_type in (ShapeType.polygon, ShapeType.multi_polygon):
+    elif shape_type in GEOM_TYPE_POLYGONS:
         return 2
-    return -1
+    else:  # pragma: no cover
+        return -1
 # End get_geometry_dimension function
 
 
-def get_geometry_zm(feature_class: 'FeatureClass') -> tuple[bool, bool]:
+def get_geometry_zm(element: ELEMENT) -> tuple[bool, bool]:
     """
-    Get Geometry Dimension
+    Get Geometry Dimension, table will always be False, False
     """
-    return feature_class.has_z, feature_class.has_m
+    has_z = getattr(element, HAS_Z_KEY, False)
+    has_m = getattr(element, HAS_M_KEY, False)
+    return has_z, has_m
 # End get_geometry_zm function
 
 
@@ -118,11 +127,10 @@ def check_dimension(a: int, name_a: str, b: int, name_b: str,
         op = ge
     if op(b, a):
         return
-    dim_type = {0: ShapeType.point,
-                1: ShapeType.linestring,
-                2: ShapeType.polygon}
+    dim_type = {0: ShapeType.point, 1: ShapeType.linestring,
+                2: ShapeType.polygon, -1: 'TABLE'}
     raise GeometryDimensionError(
-        f'Geometry dimension mismatch, cannot overlay '
+        f'Geometry dimension mismatch, cannot process '
         f'{name_a} {dim_type[a]} with {name_b} {dim_type[b]}')
 # End check_dimension function
 
@@ -149,13 +157,13 @@ def get_validated_geometries(feature_class: 'FeatureClass', select_sql: str,
     Get Validated Geometries forced to 2D
     """
     shape_type = feature_class.shape_type
-    if shape_type in (ShapeType.point, ShapeType.multi_point):
+    if shape_type in GEOM_TYPE_POINTS:
         checker = check_point
-    elif shape_type in (ShapeType.linestring, ShapeType.multi_linestring):
+    elif shape_type in GEOM_TYPE_LINES:
         checker = check_linestring
-    elif shape_type in (ShapeType.polygon, ShapeType.multi_polygon):
+    elif shape_type in GEOM_TYPE_POLYGONS:
         checker = check_polygon
-    else:
+    else:  # pragma: no cover
         checker = nada
     return _get_validated_geoms(
         feature_class, select_sql=select_sql,
@@ -190,7 +198,7 @@ def _check_geometries(geometries: 'ndarray', checker: Callable,
     """
     for geometry in geometries:
         for geom in get_geoms_iter(geometry):
-            if checker(geom) is None:
+            if checker(geom) is None:  # pragma: no cover
                 continue
             geoms.append(geom)
 # End _check_geometries function

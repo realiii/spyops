@@ -7,6 +7,16 @@ Enumerations
 from enum import IntFlag, STRICT, StrEnum, auto
 
 
+class PlacementOption(StrEnum):
+    """
+    Placement Option
+    """
+    DISTANCE = auto()
+    PERCENTAGE = auto()
+    FIELD = auto()
+# End PlacementOption class
+
+
 class LineTypeOption(StrEnum):
     """
     Line Type Options
@@ -23,6 +33,24 @@ class BufferTypeOption(StrEnum):
     GEODESIC = auto()
     PLANAR = auto()
 # End BufferTypeOption class
+
+
+class DistanceTypeOption(StrEnum):
+    """
+    Distance Type Options
+    """
+    GEODESIC = auto()
+    PLANAR = auto()
+# End DistanceTypeOption class
+
+
+class SearchRadiusOption(StrEnum):
+    """
+    Search Radius Options
+    """
+    GEODESIC = auto()
+    PLANAR = auto()
+# End SearchRadiusOption class
 
 
 class SideOption(StrEnum):
@@ -380,6 +408,26 @@ class StandardDeviationOptions(StrEnum):
     THIRD = auto()
     QUARTER = auto()
 # End StandardDeviationOptions class
+
+
+class FieldCompareOption(StrEnum):
+    """
+    Field Compare Option
+    """
+    STRICT = auto()
+    SIMPLE = auto()
+    COMPATIBLE = auto()
+# End FieldCompareOption class
+
+
+class FieldMatchOption(StrEnum):
+    """
+    Field Match Option
+    """
+    TEST = auto()
+    NO_TEST = auto()
+    TEST_AND_SKIP = auto()
+# End FieldMatchOption class
 
 
 DEFAULT_GEOM_CHECKS: GeometryCheck = (

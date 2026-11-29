@@ -20,10 +20,12 @@ from shapely.linear import line_merge
 from spyops.geometry.convert import GEOMETRY_CAST
 from spyops.geometry.lookup import (
     FUDGEO_GEOMETRY_LOOKUP, SHAPELY_GEOMETRY_LOOKUP)
-from spyops.geometry.util import get_geoms, nada
-from spyops.geometry.wa import USE_WORKAROUNDS
+from spyops.geometry.util import get_geoms
+from spyops.geometry.wa.uwa import USE_WORKAROUNDS
 from spyops.shared.constant import SRS_ID_WKB
 from spyops.shared.keywords import GEOMS_ATTR, HAS_M_KEY, HAS_Z_KEY, SRS_ID_KEY
+from spyops.shared.util import nada
+
 
 if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass
@@ -43,7 +45,8 @@ class GeometryConfig(NamedTuple):
 # End GeometryConfig class
 
 
-def geometry_config(target: 'FeatureClass', cast_geom: bool) -> GeometryConfig:
+def geometry_config(target: 'FeatureClass', cast_geom: bool,
+                    directed: bool = True) -> GeometryConfig:
     """
     Geometry Configuration
     """
@@ -52,7 +55,7 @@ def geometry_config(target: 'FeatureClass', cast_geom: bool) -> GeometryConfig:
     shape_type = target.shape_type
     cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][has_z, has_m]
     filter_types = SHAPELY_GEOMETRY_LOOKUP[shape_type]
-    combiner = _get_combiner(shape_type, has_m=has_m)
+    combiner = get_combiner(shape_type, has_m=has_m, directed=directed)
     srs_id = target.spatial_reference_system.srs_id
     if cast_geom:
         caster = GEOMETRY_CAST[target.shape_type]
@@ -67,19 +70,20 @@ def geometry_config(target: 'FeatureClass', cast_geom: bool) -> GeometryConfig:
 # End geometry_config function
 
 
-def _combine_lines(geom: Union[LineString, MultiLineString]) \
-        -> Union[LineString, MultiLineString]:
+def _combine_lines(geom: Union[LineString, MultiLineString],
+                   directed: bool = True) -> Union[LineString, MultiLineString]:
     """
     Combine Lines using Directed Line Merge
     """
     if hasattr(geom, GEOMS_ATTR):
-        # noinspection PyTypeChecker
-        return line_merge(geom, directed=True)
+        # noinspection bad-return
+        return line_merge(geom, directed=directed)
     return geom
 # End _combine_lines function
 
 
-def _combine_lines_workaround(geom: Union[LineString, MultiLineString]) \
+def _combine_lines_workaround(geom: Union[LineString, MultiLineString],
+                              directed: bool = True) \
         -> Union[LineString, MultiLineString]:
     """
     Combine Lines using Directed Line Merge, this will only be applied when a
@@ -87,7 +91,7 @@ def _combine_lines_workaround(geom: Union[LineString, MultiLineString]) \
     """
     if not hasattr(geom, GEOMS_ATTR) or geom.is_empty:
         return geom
-    result = line_merge(geom, directed=True)
+    result = line_merge(geom, directed=directed)
     if result.is_empty:
         return geom
     measures = defaultdict(list)
@@ -98,7 +102,7 @@ def _combine_lines_workaround(geom: Union[LineString, MultiLineString]) \
     for *key, m in get_coordinates(geom, include_z=has_z, include_m=True):
         measures[tuple(key)].append(m)
     if isinstance(result, LineString):
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return from_wkb(_make_measured_line(
             result, has_z=has_z, cls=cls, measures=measures))
     else:
@@ -126,17 +130,18 @@ def _make_measured_line(geom: LineString, has_z: bool,
 # End _make_measured_line function
 
 
-def _get_combiner(shape_type: str, has_m: bool) -> Callable:
+def get_combiner(shape_type: str, *, has_m: bool,
+                 directed: bool = True) -> Callable:
     """
     Get Combiner Function
     """
     if ShapeType.linestring in shape_type:
         if has_m and USE_WORKAROUNDS.line_merge:
-            return _combine_lines_workaround
+            return partial(_combine_lines_workaround, directed=directed)
         else:
-            return _combine_lines
+            return partial(_combine_lines, directed=directed)
     return nada
-# End _get_combiner function
+# End get_combiner function
 
 
 if __name__ == '__main__':  # pragma: no cover

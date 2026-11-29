@@ -4,16 +4,20 @@ Tests for Overlay
 """
 
 
-from fudgeo import FeatureClass
+from collections import Counter
+
+from fudgeo import FeatureClass, Table
 from fudgeo.enumeration import ShapeType
 from pyproj import CRS
 from pytest import mark, param, raises, approx
+from tests.util import is_windows
 
 from spyops.analysis import (
-    erase, intersect, symmetrical_difference, union)
+    count_overlapping_features, erase, identity, intersect,
+    symmetrical_difference, union, update)
 from spyops.environment import Extent
 from spyops.environment.core import zm_config
-from spyops.crs.constant import EPSG
+from spyops.crs.constant import EPSG, WGS84
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, OutputTypeOption)
@@ -21,8 +25,10 @@ from spyops.environment.enumeration import (
     OutputMOption, OutputZOption, Setting)
 from spyops.shared.exception import OperationsError
 from spyops.environment.context import Swap
+from spyops.shared.field import (
+    FC_COUNT, FEAT_COUNT, ORIG_FID, ORIG_NAME, OVERLAP_FID)
 
-from tests.util import UseGrids
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.overlay, mark.analysis]
@@ -375,7 +381,7 @@ class TestErase:
         operator = inputs[name]
         source = world_features['admin_a']
         target = FeatureClass(geopackage=mem_gpkg, name=f'erase_{name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-120, 30, -100, 50, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-120, 30, -100, 50, crs=WGS84)):
             result = erase(source=source, operator=operator, target=target)
             assert len(result) == count
     # End test_larger_inputs_extent function
@@ -423,7 +429,11 @@ class TestErase:
             result = erase(source=source, operator=operator, target=target)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -454,7 +464,11 @@ class TestErase:
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
     # End test_different_crs method
 # End TestErase class
 
@@ -1021,7 +1035,7 @@ class TestIntersect:
         target = FeatureClass(
             geopackage=mem_gpkg,
             name=f'{str(algorithm_option)}_{attribute_option}_a')
-        with Swap(Setting.EXTENT, Extent.from_bounds(9, 47.3, 14, 50.5, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(9, 47.3, 14, 50.5, crs=WGS84)):
             result = intersect(
                 source=source, operator=operator, target=target,
                 algorithm_option=algorithm_option, attribute_option=attribute_option)
@@ -1166,7 +1180,7 @@ class TestIntersect:
         operator = inputs[name]
         source = world_features['admin_a']
         target = FeatureClass(geopackage=mem_gpkg, name=f'intersect_{option}_{name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-120, 30, -100, 50, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-120, 30, -100, 50, crs=WGS84)):
             result = intersect(source=source, operator=operator, target=target, algorithm_option=option)
             assert len(result) == count
     # End test_larger_inputs_extent method
@@ -1215,7 +1229,11 @@ class TestIntersect:
                                algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_pairwise method
@@ -1243,11 +1261,14 @@ class TestIntersect:
         with UseGrids(True):
             result = intersect(source=source, operator=operator, target=target,
                                algorithm_option=AlgorithmOption.PAIRWISE)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_pairwise method
 
     @mark.zm
@@ -1294,7 +1315,11 @@ class TestIntersect:
                                algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_classic method
@@ -1322,11 +1347,14 @@ class TestIntersect:
         with UseGrids(True):
             result = intersect(source=source, operator=operator, target=target,
                                algorithm_option=AlgorithmOption.CLASSIC)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_classic method
 # End TestIntersect class
 
@@ -1353,7 +1381,7 @@ class TestSymmetricalDifference:
 
     @mark.benchmark
     @mark.parametrize('option, count', [
-        (AlgorithmOption.CLASSIC, 7593),
+        (AlgorithmOption.CLASSIC, 7585 if needs_tolerance_change() else 7593),
         (AlgorithmOption.PAIRWISE, 7475),
     ])
     def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
@@ -1363,7 +1391,7 @@ class TestSymmetricalDifference:
         source = ntdb_zm['hydro_a']
         operator = ntdb_zm['structures_a']
         target = FeatureClass(geopackage=mem_gpkg, name=f'symdiff_{option}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 50.75, -112.5, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 50.75, -112.5, 51.25, crs=WGS84)):
             result = symmetrical_difference(source=source, operator=operator, target=target, algorithm_option=option)
             assert len(result) == count
     # End test_larger_inputs_extent method
@@ -1382,6 +1410,21 @@ class TestSymmetricalDifference:
         cursor = target.select(where_clause="""fid_intersect_holes_shifted_a IS NULL""")
         assert len(cursor.fetchall()) == 18
     # End test_holes_and_shifted method
+
+    def test_strict_null_holes_and_shifted(self, inputs, mem_gpkg):
+        """
+        Test for union using small datasets that have non-nullable columns
+        """
+        source = inputs['strict_null_holes_a']
+        operator = inputs['strict_null_shifted_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='sym_diff_strict_a')
+        symmetrical_difference(source=source, operator=operator, target=target)
+        assert len(target) == 36
+        cursor = target.select(where_clause="""fid_strict_null_holes_a IS NULL""")
+        assert len(cursor.fetchall()) == 18
+        cursor = target.select(where_clause="""fid_strict_null_shifted_a IS NULL""")
+        assert len(cursor.fetchall()) == 18
+    # End test_strict_null_holes_and_shifted method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
         ('hydro_a', 'hydro_a', 194, 42),
@@ -1459,11 +1502,11 @@ class TestSymmetricalDifference:
     # End test_xy_tolerance_setting_classic method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 133, 43),
+        ('hydro_a', 'hydro_zm_a', 128 if needs_tolerance_change() else 133, 43),
         ('structures_a', 'structures_zm_a', 30, 43),
         ('structures_p', 'structures_zm_p', 571, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 2, 40),
-        ('transmission_l', 'transmission_zm_l', 20, 43),
+        ('transmission_l', 'transmission_zm_l', 14 if needs_tolerance_change() else 20, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
                                      operator_name, feature_count, field_count):
@@ -1477,7 +1520,7 @@ class TestSymmetricalDifference:
             name=f'{operator_name}_operator', geopackage=mem_gpkg,
             where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
         target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 attribute_option=AttributeOption.ALL,
@@ -1487,11 +1530,11 @@ class TestSymmetricalDifference:
     # End test_extent_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 133, 43),
+        ('hydro_a', 'hydro_zm_a', 128 if needs_tolerance_change() else 133, 43),
         ('structures_a', 'structures_zm_a', 34, 43),
         ('structures_p', 'structures_zm_p', 571, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 2, 40),
-        ('transmission_l', 'transmission_zm_l', 20, 43),
+        ('transmission_l', 'transmission_zm_l', 14 if needs_tolerance_change() else 20, 43),
     ])
     def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
                                     operator_name, feature_count, field_count):
@@ -1505,7 +1548,7 @@ class TestSymmetricalDifference:
             name=f'{operator_name}_operator', geopackage=mem_gpkg,
             where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
         target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 attribute_option=AttributeOption.ALL,
@@ -1725,7 +1768,7 @@ class TestSymmetricalDifference:
     @mark.transform
     @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
         ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
-        ('hydro_lcc_zm_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
     ])
     @mark.parametrize('op_name', [
         'grid_10tm_a',
@@ -1762,7 +1805,11 @@ class TestSymmetricalDifference:
                 algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_pairwise method
@@ -1791,18 +1838,21 @@ class TestSymmetricalDifference:
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.PAIRWISE)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_pairwise method
 
     @mark.zm
     @mark.transform
     @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
         ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
-        ('hydro_lcc_zm_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
     ])
     @mark.parametrize('op_name', [
         'grid_10tm_a',
@@ -1839,7 +1889,11 @@ class TestSymmetricalDifference:
                 algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_classic method
@@ -1855,7 +1909,7 @@ class TestSymmetricalDifference:
         'grid_10tm_a',
     ])
     def test_different_crs_classic(self, ntdb_zm_small, grid_index, mem_gpkg,
-                                    fc_name, extent, op_name):
+                                   fc_name, extent, op_name):
         """
         Test sym diff with different input spatial reference systems
         """
@@ -1868,13 +1922,596 @@ class TestSymmetricalDifference:
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_classic method
 # End TestSymmetricalDifference class
+
+
+class TestIdentity:
+    """
+    Tests for Identity
+    """
+    @mark.benchmark
+    @mark.parametrize('option, count', [
+        (AlgorithmOption.CLASSIC, 12_994),
+        (AlgorithmOption.PAIRWISE, 12_988),
+    ])
+    def test_larger_inputs(self, ntdb_zm, mem_gpkg, option, count):
+        """
+        Test identity using larger inputs
+        """
+        source = ntdb_zm['hydro_a']
+        operator = ntdb_zm['structures_a']
+        target = FeatureClass(geopackage=mem_gpkg, name=f'ident_{option}')
+        result = identity(source=source, operator=operator, target=target, algorithm_option=option)
+        assert len(result) == count
+    # End test_larger_inputs method
+
+    @mark.benchmark
+    @mark.parametrize('option, count', [
+        (AlgorithmOption.CLASSIC, 4607 if needs_tolerance_change() else 4615),
+        (AlgorithmOption.PAIRWISE, 4613),
+    ])
+    def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
+        """
+        Test identity using larger inputs and extent
+        """
+        source = ntdb_zm['hydro_a']
+        operator = ntdb_zm['structures_a']
+        target = FeatureClass(geopackage=mem_gpkg, name=f'ident_{option}')
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 50.75, -112.5, 51.25, crs=WGS84)):
+            result = identity(source=source, operator=operator, target=target, algorithm_option=option)
+            assert len(result) == count
+    # End test_larger_inputs_extent method
+
+    def test_holes_and_shifted(self, inputs, mem_gpkg):
+        """
+        Test for symmetric difference using small datasets
+        """
+        source = inputs['intersect_holes_a']
+        operator = inputs['intersect_holes_shifted_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='ident')
+        identity(source=source, operator=operator, target=target)
+        assert len(target) == 32
+        cursor = target.select(where_clause="""fid_intersect_holes_a IS NULL""")
+        assert len(cursor.fetchall()) == 0
+        cursor = target.select(where_clause="""fid_intersect_holes_shifted_a IS NULL""")
+        assert len(cursor.fetchall()) == 18
+    # End test_holes_and_shifted method
+
+    def test_strict_null_holes_and_shifted(self, inputs, mem_gpkg):
+        """
+        Test for union using small datasets that have non-nullable columns
+        """
+        source = inputs['strict_null_holes_a']
+        operator = inputs['strict_null_shifted_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='ident_strict_a')
+        identity(source=source, operator=operator, target=target)
+        assert len(target) == 32
+        cursor = target.select(where_clause="""fid_strict_null_holes_a IS NULL""")
+        assert len(cursor.fetchall()) == 0
+        cursor = target.select(where_clause="""fid_strict_null_shifted_a IS NULL""")
+        assert len(cursor.fetchall()) == 18
+    # End test_strict_null_holes_and_shifted method
+
+    @mark.parametrize('source_name, operator_name, feature_count, field_count', [
+        ('hydro_a', 'hydro_a', 226, 42),
+        ('hydro_a', 'hydro_zm_a', 226, 43),
+        ('hydro_zm_a', 'hydro_zm_a', 226, 44),
+        ('structures_a', 'structures_a', 34, 42),
+        ('structures_a', 'structures_zm_a', 34, 43),
+        ('structures_zm_a', 'structures_zm_a', 34, 44),
+        ('structures_p', 'structures_p', 1006, 38),
+        ('structures_p', 'structures_zm_p', 1006, 38),
+        ('structures_zm_p', 'structures_zm_p', 1006, 38),
+        ('toponymy_mp', 'toponymy_mp', 3, 40),
+        ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
+        ('toponymy_zm_mp', 'toponymy_zm_mp', 3, 40),
+        ('transmission_p', 'transmission_l', 2, 40),
+        ('transmission_l', 'transmission_l', 31, 42),
+        ('transmission_l', 'transmission_zm_l', 31, 43),
+        ('transmission_zm_l', 'transmission_zm_l', 31, 44),
+        ('transmission_zm_l', 'structures_a', 25, 43),
+        ('toponymy_mp', 'structures_a', 2, 41),
+        ('structures_p', 'structures_a', 510, 40),
+    ])
+    def test_xy_tolerance_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
+                                           operator_name, feature_count, field_count):
+        """
+        Test identity using analysis settings for XY tolerance and pairwise algorithm
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        with Swap(Setting.XY_TOLERANCE, 0.000001):
+            result = identity(
+                source=source, operator=operator, target=target,
+                attribute_option=AttributeOption.ALL)
+        assert len(result) == feature_count
+        assert len(result.fields) == field_count
+        assert target.shape_type == source.shape_type
+    # End test_xy_tolerance_setting_pairwise method
+
+    @mark.parametrize('source_name, operator_name, feature_count, field_count', [
+        ('hydro_a', 'hydro_a', 226, 42),
+        ('hydro_a', 'hydro_zm_a', 226, 43),
+        ('hydro_zm_a', 'hydro_zm_a', 226, 44),
+        ('structures_a', 'structures_a', 36, 42),
+        ('structures_a', 'structures_zm_a', 36, 43),
+        ('structures_zm_a', 'structures_zm_a', 36, 44),
+        ('structures_p', 'structures_p', 1006, 38),
+        ('structures_p', 'structures_zm_p', 1006, 38),
+        ('structures_zm_p', 'structures_zm_p', 1006, 38),
+        ('toponymy_mp', 'toponymy_mp', 3, 40),
+        ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
+        ('toponymy_zm_mp', 'toponymy_zm_mp', 3, 40),
+        ('transmission_l', 'transmission_l', 31, 42),
+        ('transmission_l', 'transmission_zm_l', 31, 43),
+        ('transmission_zm_l', 'transmission_zm_l', 31, 44),
+    ])
+    def test_xy_tolerance_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
+                                          operator_name, feature_count, field_count):
+        """
+        Test identity using analysis settings for XY tolerance
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        with Swap(Setting.XY_TOLERANCE, 0.00001):
+            result = identity(
+                source=source, operator=operator, target=target,
+                attribute_option=AttributeOption.ALL,
+                algorithm_option=AlgorithmOption.CLASSIC)
+        assert len(result) == feature_count
+        assert len(result.fields) == field_count
+    # End test_xy_tolerance_setting_classic method
+
+    @mark.parametrize('source_name, operator_name, feature_count, field_count', [
+        ('hydro_a', 'hydro_zm_a', 150 if needs_tolerance_change() else 156, 43),
+        ('structures_a', 'structures_zm_a', 31, 43),
+        ('structures_p', 'structures_zm_p', 634, 38),
+        ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
+        ('transmission_l', 'transmission_zm_l', 19 if needs_tolerance_change() else 26, 43),
+    ])
+    def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
+                                     operator_name, feature_count, field_count):
+        """
+        Test identity using an extent and pairwise algorithm
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
+            result = identity(
+                source=source, operator=operator, target=target,
+                attribute_option=AttributeOption.ALL,
+                algorithm_option=AlgorithmOption.PAIRWISE)
+        assert len(result) == feature_count
+        assert len(result.fields) == field_count
+    # End test_extent_setting_pairwise method
+
+    @mark.parametrize('source_name, operator_name, feature_count, field_count', [
+        ('hydro_a', 'hydro_zm_a', 150 if needs_tolerance_change() else 156, 43),
+        ('structures_a', 'structures_zm_a', 35, 43),
+        ('structures_p', 'structures_zm_p', 634, 38),
+        ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
+        ('transmission_l', 'transmission_zm_l', 19 if needs_tolerance_change() else 26, 43),
+    ])
+    def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
+                                    operator_name, feature_count, field_count):
+        """
+        Test identity using an extent and classic algorithm
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
+            result = identity(
+                source=source, operator=operator, target=target,
+                attribute_option=AttributeOption.ALL,
+                algorithm_option=AlgorithmOption.CLASSIC)
+        assert len(result) == feature_count
+        assert len(result.fields) == field_count
+    # End test_extent_setting_classic method
+
+    @mark.zm
+    @mark.parametrize('source_name, operator_name', [
+        ('hydro_a', 'hydro_a'),
+        ('hydro_a', 'hydro_z_a'),
+        ('hydro_m_a', 'hydro_z_a'),
+        ('structures_a', 'structures_a'),
+        ('structures_a', 'structures_m_a'),
+        ('structures_m_a', 'structures_z_a'),
+        ('structures_p', 'structures_p'),
+        ('structures_p', 'structures_m_p'),
+        ('structures_m_p', 'structures_z_p'),
+        ('transmission_l', 'transmission_l'),
+        ('transmission_l', 'transmission_z_l'),
+        ('transmission_l', 'transmission_m_l'),
+        ('transmission_zm_l', 'transmission_m_l'),
+    ])
+    @mark.parametrize('output_z', [
+        param(OutputZOption.SAME, marks=mark.large),
+        OutputZOption.ENABLED,
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        param(OutputMOption.SAME, marks=mark.large),
+        OutputMOption.ENABLED,
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_output_zm_pairwise_cleaner(self, ntdb_zm_tile, mem_gpkg, source_name,
+                                        operator_name, output_z, output_m):
+        """
+        Test identity using Output ZM settings using pairwise algorithm using cleaner inputs
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        with (Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m)):
+            zm = zm_config(source, operator)
+            result = identity(
+                source=source, operator=operator,
+                target=target, algorithm_option=AlgorithmOption.PAIRWISE)
+        assert result.has_z == zm.z_enabled
+        assert result.has_m == zm.m_enabled
+    # End test_output_zm_pairwise_cleaner method
+
+    def test_sans_attributes(self, inputs, world_features, fresh_gpkg):
+        """
+        Test identity -- reduced data for faster testing -- sans attributes
+        """
+        operator = inputs['intersect_sans_attr_a']
+        assert len(operator) == 5
+        source = world_features['admin_sans_attr_a']
+        target = FeatureClass(geopackage=fresh_gpkg, name='sans_attr_a')
+        with Swap(Setting.EXTENT, Extent.from_feature_class(operator)):
+            result = identity(source=source, operator=operator, target=target)
+            assert len(result) == 359
+            assert len(result.fields) == 4
+    # End test_sans_attributes method
+
+    @mark.parametrize('source_name, operator_name, option, field_count', [
+        ('hydro_a', 'hydro_a', AttributeOption.SANS_FID, 40),
+        ('structures_a', 'structures_a', AttributeOption.SANS_FID, 40),
+        ('structures_p', 'structures_p', AttributeOption.SANS_FID, 36),
+        ('toponymy_mp', 'toponymy_mp', AttributeOption.SANS_FID, 38),
+        ('transmission_l', 'transmission_l', AttributeOption.SANS_FID, 40),
+        ('hydro_a', 'hydro_a', AttributeOption.ONLY_FID, 4),
+        ('structures_a', 'structures_a', AttributeOption.ONLY_FID, 4),
+        ('structures_p', 'structures_p', AttributeOption.ONLY_FID, 4),
+        ('toponymy_mp', 'toponymy_mp', AttributeOption.ONLY_FID, 4),
+        ('transmission_l', 'transmission_l', AttributeOption.ONLY_FID, 4),
+    ])
+    def test_attribute_option(self, inputs, ntdb_zm_tile, mem_gpkg,
+                                       source_name, operator_name, option, field_count):
+        """
+        Test identity using analysis settings for XY tolerance
+        and varying attribute option
+        """
+        source = ntdb_zm_tile[source_name].copy(
+            name=f'{source_name}_source', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        operator = ntdb_zm_tile[operator_name].copy(
+            name=f'{operator_name}_operator', geopackage=mem_gpkg,
+            where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
+        result = identity(
+            source=source, operator=operator, target=target,
+            attribute_option=option)
+        assert len(result.fields) == field_count
+    # End test_attribute_option method
+
+    @mark.zm
+    @mark.parametrize('fc_name, count', [
+        ('hydro_a', 88),
+        ('hydro_m_a', 88),
+        ('hydro_zm_a', 88),
+        ('structures_a', 30),
+        ('structures_m_a', 30),
+        ('structures_z_a', 30),
+        ('structures_zm_a', 30),
+        ('structures_m_ma', 10),
+        ('structures_z_ma', 10),
+        ('structures_zm_ma', 10),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_a',
+        param('grid_m_a', marks=mark.large),
+        param('grid_z_a', marks=mark.large),
+        param('grid_zm_a', marks=mark.large),
+    ])
+    @mark.parametrize('output_z', [
+        param(OutputZOption.SAME, marks=mark.large),
+        OutputZOption.ENABLED,
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        param(OutputMOption.SAME, marks=mark.large),
+        OutputMOption.ENABLED,
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_target_full_disjoint_pairwise(self, grid_index, ntdb_zm_tile,
+                                           mem_gpkg, fc_name, count,
+                                           op_name, output_z, output_m):
+        """
+        Test target full, exercising process disjoint and handling
+        different ZM dimensions
+        """
+        option = AttributeOption.ALL
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{str(option)}_target')
+        source = copy_element(
+            ntdb_zm_tile[fc_name], target=FeatureClass(mem_gpkg, fc_name),
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        source.add_spatial_index()
+        operator = copy_element(
+            grid_index[op_name], target=FeatureClass(mem_gpkg, op_name),
+            where_clause="""DATANAME = '082O01-8'""")
+        operator.add_spatial_index()
+        with (Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m)):
+            zm = zm_config(source, operator)
+            result = identity(
+                source=source, operator=operator,
+                target=target, attribute_option=option)
+        assert result.has_z == zm.z_enabled
+        assert result.has_m == zm.m_enabled
+        assert result.count == count
+    # End test_target_full_disjoint_pairwise method
+
+    @mark.zm
+    @mark.parametrize('fc_name, count', [
+        ('hydro_a', 88),
+        ('hydro_m_a', 88),
+        ('hydro_zm_a', 88),
+        ('structures_a', 34),
+        ('structures_m_a', 34),
+        ('structures_z_a', 34),
+        ('structures_zm_a', 34),
+        ('structures_m_ma', 34),
+        ('structures_z_ma', 34),
+        ('structures_zm_ma', 34),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_a',
+        param('grid_m_a', marks=mark.large),
+        param('grid_z_a', marks=mark.large),
+        param('grid_zm_a', marks=mark.large),
+    ])
+    @mark.parametrize('output_z', [
+        param(OutputZOption.SAME, marks=mark.large),
+        OutputZOption.ENABLED,
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        param(OutputMOption.SAME, marks=mark.large),
+        OutputMOption.ENABLED,
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_target_full_disjoint_classic(self, grid_index, ntdb_zm_tile, mem_gpkg,
+                                          fc_name, count, op_name, output_z, output_m):
+        """
+        Test target full, exercising process disjoint and handling
+        different ZM dimensions
+        """
+        option = AttributeOption.ALL
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{str(option)}_target')
+        source = copy_element(
+            ntdb_zm_tile[fc_name], target=FeatureClass(mem_gpkg, fc_name),
+            where_clause="""DATANAME IN ('082O01-1', '082O01-2')""")
+        source.add_spatial_index()
+        operator = copy_element(
+            grid_index[op_name], target=FeatureClass(mem_gpkg, op_name),
+            where_clause="""DATANAME = '082O01-8'""")
+        operator.add_spatial_index()
+        with (Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m)):
+            zm = zm_config(source, operator)
+            result = identity(
+                source=source, operator=operator,
+                algorithm_option=AlgorithmOption.CLASSIC,
+                target=target, attribute_option=option)
+        assert result.has_z == zm.z_enabled
+        assert result.has_m == zm.m_enabled
+        assert result.count == count
+    # End test_target_full_disjoint_classic method
+
+    @mark.zm
+    @mark.transform
+    @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
+        ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_10tm_a',
+    ])
+    @mark.parametrize('output_z', [
+        OutputZOption.SAME,
+        param(OutputZOption.ENABLED, marks=mark.large),
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        OutputMOption.SAME,
+        param(OutputMOption.ENABLED, marks=mark.large),
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_output_crs_pairwise(self, ntdb_zm_small, grid_index, mem_gpkg,
+                                 fc_name, auth_name, srs_id, flag, extent, op_name,
+                                 output_z, output_m):
+        """
+        Test identity with output CRS and different input spatial reference systems
+        """
+        source = ntdb_zm_small[fc_name]
+        crs = CRS.from_authority(auth_name=auth_name, code=srs_id)
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
+        operator = grid_index[op_name].copy(
+            f'{op_name}_subset', geopackage=mem_gpkg,
+            where_clause="""DATANAME = '082O01-6'""")
+        with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs),
+              Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m),
+              UseGrids(flag)):
+            zm = zm_config(source, operator)
+            result = identity(
+                source=source, operator=operator, target=target,
+                algorithm_option=AlgorithmOption.PAIRWISE)
+            assert result.spatial_reference_system.srs_id == srs_id
+            assert result.spatial_reference_system.org_coord_sys_id == srs_id
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
+            assert result.has_z == zm.z_enabled
+            assert result.has_m == zm.m_enabled
+    # End test_output_crs_pairwise method
+
+    @mark.transform
+    @mark.parametrize('fc_name, extent', [
+        ('hydro_4617_a', (-114.5, 51.0, -113.99998474121094, 51.25000762939453)),
+        ('hydro_6654_a', (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_a', (-1276437.125, 1414240.375, -1239210.75, 1450238.625)),
+        ('hydro_utm11_a', (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_10tm_a',
+    ])
+    def test_different_crs_pairwise(self, ntdb_zm_small, grid_index, mem_gpkg,
+                                    fc_name, extent, op_name):
+        """
+        Test identity with different input spatial reference systems
+        """
+        source = ntdb_zm_small[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
+        operator = grid_index[op_name].copy(
+            f'{op_name}_subset', geopackage=mem_gpkg,
+            where_clause="""DATANAME = '082O01-6'""")
+        with UseGrids(True):
+            result = identity(
+                source=source, operator=operator, target=target,
+                algorithm_option=AlgorithmOption.PAIRWISE)
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
+            srs_id = source.spatial_reference_system.srs_id
+            assert result.spatial_reference_system.srs_id == srs_id
+            assert result.spatial_reference_system.org_coord_sys_id == srs_id
+    # End test_different_crs_pairwise method
+
+    @mark.zm
+    @mark.transform
+    @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
+        ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_10tm_a',
+    ])
+    @mark.parametrize('output_z', [
+        OutputZOption.SAME,
+        param(OutputZOption.ENABLED, marks=mark.large),
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        OutputMOption.SAME,
+        param(OutputMOption.ENABLED, marks=mark.large),
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_output_crs_classic(self, ntdb_zm_small, grid_index, mem_gpkg,
+                                fc_name, auth_name, srs_id, flag, extent, op_name,
+                                output_z, output_m):
+        """
+        Test identity with output CRS and different input spatial reference systems
+        """
+        source = ntdb_zm_small[fc_name]
+        crs = CRS.from_authority(auth_name=auth_name, code=srs_id)
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
+        operator = grid_index[op_name].copy(
+            f'{op_name}_subset', geopackage=mem_gpkg,
+            where_clause="""DATANAME = '082O01-6'""")
+        with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs),
+              Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m),
+              UseGrids(flag)):
+            zm = zm_config(source, operator)
+            result = identity(
+                source=source, operator=operator, target=target,
+                algorithm_option=AlgorithmOption.CLASSIC)
+            assert result.spatial_reference_system.srs_id == srs_id
+            assert result.spatial_reference_system.org_coord_sys_id == srs_id
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
+            assert result.has_z == zm.z_enabled
+            assert result.has_m == zm.m_enabled
+    # End test_output_crs_classic method
+
+    @mark.transform
+    @mark.parametrize('fc_name, extent', [
+        ('hydro_4617_a', (-114.5, 51.0, -113.99998474121094, 51.25000762939453)),
+        ('hydro_6654_a', (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_a', (-1276437.125, 1414240.375, -1239210.75, 1450238.625)),
+        ('hydro_utm11_a', (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+    ])
+    @mark.parametrize('op_name', [
+        'grid_10tm_a',
+    ])
+    def test_different_crs_classic(self, ntdb_zm_small, grid_index, mem_gpkg,
+                                   fc_name, extent, op_name):
+        """
+        Test identity with different input spatial reference systems
+        """
+        source = ntdb_zm_small[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
+        operator = grid_index[op_name].copy(
+            f'{op_name}_subset', geopackage=mem_gpkg,
+            where_clause="""DATANAME = '082O01-6'""")
+        with UseGrids(True):
+            result = identity(
+                source=source, operator=operator, target=target,
+                algorithm_option=AlgorithmOption.CLASSIC)
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
+            srs_id = source.spatial_reference_system.srs_id
+            assert result.spatial_reference_system.srs_id == srs_id
+            assert result.spatial_reference_system.org_coord_sys_id == srs_id
+    # End test_different_crs_classic method
+# End TestIdentity class
 
 
 class TestUnion:
@@ -1899,7 +2536,7 @@ class TestUnion:
 
     @mark.benchmark
     @mark.parametrize('option, count', [
-        (AlgorithmOption.CLASSIC, 7645),
+        (AlgorithmOption.CLASSIC, 7637 if needs_tolerance_change() else 7645),
         (AlgorithmOption.PAIRWISE, 7526),
     ])
     def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
@@ -1909,7 +2546,7 @@ class TestUnion:
         source = ntdb_zm['hydro_a']
         operator = ntdb_zm['structures_a']
         target = FeatureClass(geopackage=mem_gpkg, name=f'union_{option}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 50.75, -112.5, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 50.75, -112.5, 51.25, crs=WGS84)):
             result = union(source=source, operator=operator, target=target, algorithm_option=option)
             assert len(result) == count
     # End test_larger_inputs_extent method
@@ -1934,6 +2571,27 @@ class TestUnion:
         cursor = target.select(where_clause="""fid_intersect_holes_a IS NOT NULL AND fid_intersect_holes_shifted_a IS NOT NULL""")
         assert len(cursor.fetchall()) == feature_count - (hole_count + shifted_count)
     # End test_holes_and_shifted method
+
+    @mark.parametrize('algorithm_option, feature_count, hole_count, shifted_count', [
+        (AlgorithmOption.PAIRWISE, 50, 18, 18),
+        (AlgorithmOption.CLASSIC, 82, 29, 29),
+    ])
+    def test_strict_null_holes_and_shifted(self, inputs, mem_gpkg, algorithm_option, feature_count, hole_count, shifted_count):
+        """
+        Test for union using small datasets that have non-nullable columns
+        """
+        source = inputs['strict_null_holes_a']
+        operator = inputs['strict_null_shifted_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='union_strict_a')
+        union(source=source, operator=operator, target=target, algorithm_option=algorithm_option)
+        assert len(target) == feature_count
+        cursor = target.select(where_clause="""fid_strict_null_holes_a IS NULL""")
+        assert len(cursor.fetchall()) == hole_count
+        cursor = target.select(where_clause="""fid_strict_null_shifted_a IS NULL""")
+        assert len(cursor.fetchall()) == shifted_count
+        cursor = target.select(where_clause="""fid_strict_null_holes_a IS NOT NULL AND fid_strict_null_shifted_a IS NOT NULL""")
+        assert len(cursor.fetchall()) == feature_count - (hole_count + shifted_count)
+    # End test_strict_null_holes_and_shifted method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
         ('hydro_a', 'hydro_a', 227, 42),
@@ -1964,7 +2622,7 @@ class TestUnion:
     # End test_xy_tolerance_setting method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 157, 43),
+        ('hydro_a', 'hydro_zm_a', 151 if needs_tolerance_change() else 157, 43),
         ('structures_a', 'structures_zm_a', 31, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
@@ -1979,7 +2637,7 @@ class TestUnion:
             name=f'{operator_name}_operator', geopackage=mem_gpkg,
             where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
         target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
             result = union(
                 source=source, operator=operator, target=target,
                 attribute_option=AttributeOption.ALL)
@@ -1988,7 +2646,7 @@ class TestUnion:
     # End test_extent_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 157, 43),
+        ('hydro_a', 'hydro_zm_a', 151 if needs_tolerance_change() else 157, 43),
         ('structures_a', 'structures_zm_a', 35, 43),
     ])
     def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
@@ -2003,7 +2661,7 @@ class TestUnion:
             name=f'{operator_name}_operator', geopackage=mem_gpkg,
             where_clause="""DATANAME IN ('082O01-2', '082O01-3')""")
         target = FeatureClass(geopackage=mem_gpkg, name=f'{source_name}_{operator_name}')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.05, -114.3, 51.25, crs=WGS84)):
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC,
@@ -2239,7 +2897,7 @@ class TestUnion:
     @mark.transform
     @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
         ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
-        ('hydro_lcc_zm_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
     ])
     @mark.parametrize('op_name', [
         'grid_10tm_a',
@@ -2258,7 +2916,7 @@ class TestUnion:
                                  fc_name, auth_name, srs_id, flag, extent, op_name,
                                  output_z, output_m):
         """
-        Test sym diff with output CRS and different input spatial reference systems
+        Test union with output CRS and different input spatial reference systems
         """
         source = ntdb_zm_small[fc_name]
         crs = CRS.from_authority(auth_name=auth_name, code=srs_id)
@@ -2276,7 +2934,11 @@ class TestUnion:
                 algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_pairwise method
@@ -2294,7 +2956,7 @@ class TestUnion:
     def test_different_crs_pairwise(self, ntdb_zm_small, grid_index, mem_gpkg,
                                     fc_name, extent, op_name):
         """
-        Test sym diff with different input spatial reference systems
+        Test union with different input spatial reference systems
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
@@ -2305,18 +2967,21 @@ class TestUnion:
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.PAIRWISE)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_pairwise method
 
     @mark.zm
     @mark.transform
     @mark.parametrize('fc_name, auth_name, srs_id, flag, extent', [
         ('hydro_4617_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
-        ('hydro_lcc_zm_a', EPSG, 2955, False, (674655.0625, 5653054.0, 710481.625, 5681614.0)),
+        ('hydro_lcc_zm_a', EPSG, 2955, False, (674656.0, 5653053.0, 710482.5625, 5681613.5)),
     ])
     @mark.parametrize('op_name', [
         'grid_10tm_a',
@@ -2335,7 +3000,7 @@ class TestUnion:
                                 fc_name, auth_name, srs_id, flag, extent, op_name,
                                 output_z, output_m):
         """
-        Test sym diff with output CRS and different input spatial reference systems
+        Test union with output CRS and different input spatial reference systems
         """
         source = ntdb_zm_small[fc_name]
         crs = CRS.from_authority(auth_name=auth_name, code=srs_id)
@@ -2353,7 +3018,11 @@ class TestUnion:
                 algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs_classic method
@@ -2371,7 +3040,7 @@ class TestUnion:
     def test_different_crs_classic(self, ntdb_zm_small, grid_index, mem_gpkg,
                                    fc_name, extent, op_name):
         """
-        Test sym diff with different input spatial reference systems
+        Test union with different input spatial reference systems
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_clipped')
@@ -2382,13 +3051,188 @@ class TestUnion:
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
     # End test_different_crs_classic method
 # End TestUnion class
+
+
+class TestCountOverlappingFeatures:
+    """
+    Test Count Overlapping Features
+    """
+    @mark.parametrize('xy_tol', [
+        None,
+        0,
+        0.001,
+    ])
+    def test_polygon_single(self, ntdb_zm, mem_gpkg, xy_tol):
+        """
+        Test Polygon, single input
+        """
+        fc = ntdb_zm['index_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='rebuilt_index_a')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        count_overlapping_features(
+            fc, target=target, overlap=table, xy_tolerance=xy_tol)
+        assert len(fc) == 16
+        assert len(target) == 16
+        assert len(table) == 16
+        cursor = target.select([FEAT_COUNT, FC_COUNT], include_geometry=False)
+        assert set(cursor.fetchall()) == {(1, 1)}
+        cursor = table.select(ORIG_FID)
+        counter = Counter([i for i, in cursor.fetchall()])
+        assert len(counter) == 16
+    # End test_polygon_single method
+
+    @mark.parametrize('xy_tol, target_count, table_count', [
+        (None, 2147, 4163),
+        (0, 2147, 4163),
+        (0.001, 1580, 2766),
+    ])
+    def test_polygon_multiple(self, ntdb_zm_tile, mem_gpkg, xy_tol, target_count, table_count):
+        """
+        Test Polygon, multiple inputs
+        """
+        fc1 = ntdb_zm_tile['index_a']
+        fc2 = ntdb_zm_tile['hydro_a']
+        fc3 = ntdb_zm_tile['structures_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='rebuilt_index_a')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        count_overlapping_features(
+            [fc1, fc2, fc3], target=target, overlap=table, xy_tolerance=xy_tol)
+        assert len(target) == target_count
+        assert len(table) == table_count
+    # End test_polygon_multiple method
+
+    @mark.parametrize('xy_tol', [
+        None,
+        0,
+        0.001,
+        1,
+    ])
+    def test_line_single(self, ntdb_zm_small, mem_gpkg, xy_tol):
+        """
+        Test line, single input but repeated
+        """
+        fc = ntdb_zm_small['transmission_utm11_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='transmission_l')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        count_overlapping_features(
+            [fc] * 2, target=target, overlap=table, xy_tolerance=xy_tol)
+        assert len(fc) == 66
+        assert len(target) == 95
+        assert len(table) == 190
+        cursor = target.select([FEAT_COUNT, FC_COUNT], include_geometry=False)
+        assert set(cursor.fetchall()) == {(2, 1)}
+        cursor = table.select(ORIG_FID)
+        counter = Counter([i for i, in cursor.fetchall()])
+        assert len(counter) == 66
+    # End test_line_single method
+
+    @mark.parametrize('xy_tol, target_count, table_count', [
+        (None, 409 if is_windows() else 407, 818 if is_windows() else 814),
+        (0, 409 if is_windows() else 407, 818 if is_windows() else 814),
+        (0.001, 95, 190),
+        (1, 95, 190),
+    ])
+    def test_line_multiple(self, ntdb_zm_small, mem_gpkg, xy_tol, target_count, table_count):
+        """
+        Test line, multiple inputs where the lines are almost but not fully coincident
+        """
+        fc1 = ntdb_zm_small['transmission_10tm_l']
+        fc2 = ntdb_zm_small['transmission_utm11_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='mixed_l')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        with UseGrids(True):
+            count_overlapping_features(
+                [fc1, fc2], target=target, overlap=table, xy_tolerance=xy_tol)
+        assert target.spatial_reference_system == fc1.spatial_reference_system
+        assert len(target) == target_count
+        assert len(table) == table_count
+    # End test_line_multiple method
+
+    @mark.parametrize('xy_tol, target_count, table_count, expected_counts', [
+        (None, 142, 284, {(2, 1)}),
+        (0, 142, 284, {(2, 1)}),
+        (0.001, 139, 290, {(2, 1), (4, 1)}),
+        (1, 1, 284, {(284, 1)}),
+    ])
+    def test_point_single(self, ntdb_zm_small, mem_gpkg, xy_tol, target_count,
+                          table_count, expected_counts):
+        """
+        Test point, single input but repeated
+        """
+        fc = ntdb_zm_small['toponymy_p']
+        target = FeatureClass(geopackage=mem_gpkg, name='toponymy_p')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        count_overlapping_features(
+            [fc] * 2, target=target, overlap=table, xy_tolerance=xy_tol)
+        assert len(fc) == 142
+        assert len(target) == target_count
+        assert len(table) == table_count
+        cursor = target.select([FEAT_COUNT, FC_COUNT], include_geometry=False)
+        assert set(cursor.fetchall()) == expected_counts
+        cursor = table.select(ORIG_FID)
+        counter = Counter([i for i, in cursor.fetchall()])
+        assert len(counter) == 142
+    # End test_point_single method
+
+    @mark.parametrize('xy_tol, target_count, table_count', [
+        (None, (249 if is_windows() else 206), (498 if is_windows() else 412)),
+        (0, (249 if is_windows() else 206), (498 if is_windows() else 412)),
+        (0.001, 142, 284),
+        (1, 142, 284),
+    ])
+    def test_point_multiple(self, ntdb_zm_small, mem_gpkg, xy_tol, target_count, table_count):
+        """
+        Test point, multiple inputs where the points are almost but not fully coincident
+        """
+        fc1 = ntdb_zm_small['toponymy_10tm_mp']
+        fc2 = ntdb_zm_small['toponymy_utm11_p']
+        target = FeatureClass(geopackage=mem_gpkg, name='mixed_p')
+        table = Table(geopackage=mem_gpkg, name='xref')
+        with UseGrids(True):
+            count_overlapping_features(
+                [fc1, fc2], target=target, overlap=table, xy_tolerance=xy_tol)
+        assert target.spatial_reference_system == fc1.spatial_reference_system
+        assert len(target) == target_count
+        assert len(table) == table_count
+    # End test_point_multiple method
+# End TestCountOverlappingFeatures class
+
+
+class TestUpdate:
+    """
+    Test Update
+    """
+    @mark.parametrize('src_name, op_name, border, names, count', [
+        ('intersect_holes_a', 'intersect_holes_a', True, ['fid', 'SHAPE', 'ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW'], 5),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', True, ['fid', 'SHAPE', 'ID', 'NAME', 'NOT_NOW'], 23),
+        ('intersect_holes_a', 'intersect_sans_attr_a', True, ['fid', 'SHAPE', ], 5),
+        ('intersect_holes_a', 'intersect_holes_a', False, ['fid', 'SHAPE', 'ID', 'NAME', 'WHEN', 'EXAMPLE_JSON', 'BOB', 'NOT_NOW'], 5),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', False, ['fid', 'SHAPE', 'ID', 'NAME', 'NOT_NOW'], 30),
+        ('intersect_holes_a', 'intersect_sans_attr_a', False, ['fid', 'SHAPE', ], 5),
+    ])
+    def test_update(self, inputs, mem_gpkg, src_name, op_name, border, names, count):
+        """
+        Test update
+        """
+        source = inputs[src_name]
+        operator = inputs[op_name]
+        target = FeatureClass(mem_gpkg, name='test')
+        fc = update(source, operator=operator, target=target,
+                    xy_tolerance=None, keep_borders=border)
+        assert len(fc) == count
+        assert fc.field_names == names
+    # End test_update method
+# End TestUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover

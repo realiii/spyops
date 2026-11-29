@@ -6,6 +6,7 @@ Test for Planarization
 from pyproj import CRS
 from pytest import mark
 
+from spyops.crs.constant import WGS84
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import Extent
 from spyops.environment.context import Swap
@@ -131,7 +132,7 @@ class TestPlanarizePolygon:
         ps = cls(
             source=source, operator=operator,
             use_full_extent=use_full_extent, xy_tolerance=None)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in ps.select
             assert ' 52.0 ' in ps.select
     # End test_extent method
@@ -157,7 +158,7 @@ class TestPlanarizeLineString:
             fc, fid_fld = ps()
         assert fid_fld.name == 'fid'
         assert fc.field_names == ['fid', 'SHAPE', 'fid_road_seg_dis_l', 'L_STNAME_C', 'L_PLACENAM']
-        assert len(fc) == 1474
+        assert len(fc) == 1509
     # End test_source method
 
     def test_source_zm(self, grid_index, planar):
@@ -217,7 +218,7 @@ class TestPlanarizePoint:
         ps = PlanarizePointSource(
             source=source, operator=operator,
             use_full_extent=use_full_extent, xy_tolerance=None)
-        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in ps.select
             assert ' 52.0 ' in ps.select
     # End test_extent method

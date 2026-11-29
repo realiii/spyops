@@ -17,7 +17,7 @@ from shapely.constructive import (
     normalize)
 from shapely.coordinates import get_coordinates
 
-from spyops.geometry.util import find_slice_indexes
+from spyops.geometry.util import get_coords_and_slices
 from spyops.shared.enumeration import MinimumGeometryOption
 
 
@@ -29,9 +29,9 @@ def _minimum_rotated_rectangle_width(geometry, **kwargs) -> Polygon | None:
     """
     Minimum Bounding Rectangle based on Minimum Width
     """
-    if geometry is None:
+    if geometry is None:  # pragma: no cover
         return None
-    if geometry.is_empty:
+    if geometry.is_empty:  # pragma: no cover
         return Polygon()
     hull = geometry.convex_hull
     if not hasattr(hull, 'exterior'):
@@ -46,8 +46,7 @@ def _minimum_rotated_rectangle_width(geometry, **kwargs) -> Polygon | None:
     vxs, vys = -uys, uxs
     rects = envelope([affine_transform(hull, (*params, 0, 0))
                       for params in zip(uxs, uys, vxs, vys)])
-    coords, indexes = get_coordinates(rects, return_index=True)
-    ids = find_slice_indexes(indexes)
+    coords, ids = get_coords_and_slices(rects, include_z=False, include_m=False)
     widths = []
     for begin, end in zip(ids[:-1], ids[1:]):
         (x1, y1), (x2, y2), (x3, y3), *_ = coords[begin:end]
@@ -70,8 +69,7 @@ def _rectangle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
     the Length (longer side).
     """
     wlo = []
-    coords, indexes = get_coordinates(geoms, return_index=True)
-    ids = find_slice_indexes(indexes)
+    coords, ids = get_coords_and_slices(geoms, include_z=False, include_m=False)
     for begin, end in zip(ids[:-1], ids[1:]):
         try:
             pt1, pt2, pt3, *_ = coords[begin:end]
@@ -110,8 +108,8 @@ def _convex_hull_attributes(geoms: 'ndarray') \
     measured clockwise from north along the Length (longer side).
     """
     wlo = []
-    coords, indexes = get_coordinates(normalize(geoms), return_index=True)
-    ids = find_slice_indexes(indexes)
+    coords, ids = get_coords_and_slices(
+        normalize(geoms), include_z=False, include_m=False)
     for begin, end in zip(ids[:-1], ids[1:]):
         subset = coords[begin:end]
         pairs = _antipodal_pairs(subset)
@@ -119,7 +117,7 @@ def _convex_hull_attributes(geoms: 'ndarray') \
             wlo.append((0., 0., 0.))
             continue
         distances = _distance_and_points(subset, pairs)
-        if not distances:
+        if not distances:  # pragma: no cover
             wlo.append((0., 0., 0.))
             continue
         width = min(distances)
@@ -139,20 +137,21 @@ def _angle_continuous(x_coord: float, y_coord: float) -> float:
     try:
         angle = abs(degrees(atan(float(y_coord) / float(x_coord))))
     except ZeroDivisionError:
-        if y_coord < 0:
+        if y_coord < 0:  # pragma: no cover
             return 180.
         else:
             return 0.
     else:
         if x_coord > 0 <= y_coord:
             return 90. - angle
-        elif x_coord > 0 > y_coord:
+        elif x_coord > 0 > y_coord:  # pragma: no cover
             return angle + 90.
-        elif x_coord < 0 > y_coord:
+        elif x_coord < 0 > y_coord:  # pragma: no cover
             return 270. - angle
         elif x_coord < 0 <= y_coord:
             return 270. + angle
-        return angle
+        else:  # pragma: no cover
+            return angle
 # End _angle_continuous function
 
 
@@ -192,7 +191,7 @@ def _antipodal_pairs(coords: 'ndarray') -> set[tuple[int, int]]:
             q = q_next
             if p != q:
                 pairs.add((p, q))
-        if (p, q) == (p0, q0):
+        if (p, q) == (p0, q0):  # pragma: no cover
             break
     return pairs
 # End _antipodal_pairs function
@@ -208,7 +207,7 @@ def _distance_and_points(coords: 'ndarray', pairs: set[tuple[int, int]]) \
     for begin, end in pairs:
         bx, by = coords[begin]
         ex, ey = coords[end]
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         distance: float = hypot(bx - ex, by - ey)
         data[distance] = ((bx, by), (ex, ey))
     return data

@@ -13,25 +13,30 @@ from spyops.management.features import (
     feature_envelope_to_polygon, feature_to_line, feature_to_point,
     feature_to_polygon, feature_vertices_to_points, minimum_bounding_geometry,
     multipart_to_singlepart, points_to_line, polygon_to_line, repair_geometry,
-    split_line_at_vertices, xy_table_to_line, xy_table_to_point, xy_to_line)
+    split_line_at_point, split_line_at_vertices, unsplit_line, xy_table_to_line,
+    xy_table_to_point, xy_to_line)
 from spyops.management.fields import (
     add_field, add_gps_metadata_fields, alter_field, calculate_end_time,
     calculate_field, delete_field, field_statistics_to_table, reclassify_field,
     standardize_field, transform_field)
 from spyops.management.general import (
-    copy, delete, delete_identical, find_identical, rename, sort)
+    append, copy, delete, delete_identical, find_identical, rename, sort)
 from spyops.management.generalization import dissolve
 from spyops.management.indexes import (
     add_attribute_index, add_spatial_index, remove_attribute_index,
     remove_spatial_index)
 from spyops.management.projections import define_projection, project
+from spyops.management.sampling import (
+    generate_points_along_lines, generate_rectangles_along_lines,
+    generate_transects_along_lines)
 from spyops.management.table import (
     copy_rows, create_table, delete_rows, get_count, truncate_table)
 from spyops.management.workspace import (
     create_folder, create_geopackage, create_sqlite_database)
 from spyops.shared.enumeration import (
-    AttributeSource, FieldProperty, GeometryAttribute, GeometryCheck,
-    GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
+    AttributeSource, DistanceTypeOption, FieldCompareOption, FieldMatchOption,
+    FieldProperty, GeometryAttribute, GeometryCheck, GroupOption,
+    LineTypeOption, MinimumGeometryOption, PlacementOption, PointTypeOption,
     SpatialSortOption, StandardDeviationOptions, StandardizationMethod,
     StatisticOutputOption, TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
@@ -69,7 +74,9 @@ __all__ = [
     'points_to_line',
     'polygon_to_line',
     'repair_geometry',
+    'split_line_at_point',
     'split_line_at_vertices',
+    'unsplit_line',
     'xy_table_to_line',
     'xy_table_to_point',
     'xy_to_line',
@@ -85,6 +92,7 @@ __all__ = [
     'standardize_field',
     'transform_field',
 
+    'append',
     'copy',
     'delete',
     'delete_identical',
@@ -102,6 +110,10 @@ __all__ = [
     'define_projection',
     'project',
 
+    'generate_points_along_lines',
+    'generate_rectangles_along_lines',
+    'generate_transects_along_lines',
+
     'copy_rows',
     'create_table',
     'delete_rows',
@@ -114,6 +126,9 @@ __all__ = [
 
     'AreaUnit',
     'AttributeSource',
+    'DistanceTypeOption',
+    'FieldCompareOption',
+    'FieldMatchOption',
     'FieldProperty',
     'GeometryAttribute',
     'GeometryCheck',
@@ -121,6 +136,7 @@ __all__ = [
     'LengthUnit',
     'LineTypeOption',
     'MinimumGeometryOption',
+    'PlacementOption',
     'PointTypeOption',
     'SpatialSortOption',
     'StandardDeviationOptions',

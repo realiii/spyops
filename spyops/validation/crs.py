@@ -47,10 +47,11 @@ class ValidateSupportedCRS(AbstractValidate):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
-            first, *others = self._check_spatial_reference(kwargs)
-            self._check_same_crs(first, others)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
+            # NOTE CRS list is empty when input elements are all tables
+            if crses := self._check_spatial_reference(kwargs):
+                first, *others = crses
+                self._check_same_crs(first, others)
             return func(**kwargs)
         # End wrapper function
         return wrapper
@@ -106,8 +107,7 @@ class ValidateCoordinateSystem(AbstractValidateType):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
             crs = self._get_object(kwargs)
             if not isinstance(crs, self._types):
                 raise TypeError(
@@ -138,8 +138,7 @@ class ValidateTransform(AbstractValidateType):
             """
             Handler for the arguments and keyword arguments.
             """
-            kwargs = self._get_arguments(
-                func=func, args=args, kwargs=kwargs)
+            kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
             crs = self._get_object(kwargs)
             if not isinstance(crs, self._types):
                 raise TypeError(

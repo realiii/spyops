@@ -22,7 +22,7 @@ from spyops.crs.util import crs_from_srs, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.core import HasZM, ZMConfig
 from spyops.geometry.util import (
-    filter_features, find_slice_indexes, get_geoms_iter, to_shapely)
+    filter_features, get_coords_and_slices, get_geoms_iter, to_shapely)
 from spyops.gpx.export import GPX, Track, TrackPoint, Waypoint
 from spyops.gpx.parse import (
     get_trackpoints, get_tracks, get_root, get_waypoints)
@@ -49,7 +49,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         """
         Initialize the AbstractQueryFeaturesToGPX class
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         super().__init__(source, target=None, where_clause=where_clause)
         self._fields: tuple[OPT_FIELD, ...] = (
             name_field, description_field, z_field, date_field)
@@ -168,9 +168,8 @@ class QueryFeaturesToGPXLineString(AbstractQueryFeaturesToGPX):
         Build Records
         """
         tracks = []
-        coords, indexes = get_coordinates(
-            geometries, include_z=True, return_index=True)
-        ids = find_slice_indexes(indexes)
+        coords, ids = get_coords_and_slices(
+            geometries, include_z=True, include_m=False)
         for begin, end, attrs in zip(ids[:-1], ids[1:], attributes):
             coordinates = coords[begin:end]
             mask = isfinite(coordinates[:, 0]) & isfinite(coordinates[:, 1])
@@ -206,7 +205,7 @@ class QueryFeaturesToGPXMultiLineString(QueryFeaturesToGPXLineString):
         tracks = []
         for geom in geometries:
             geoms = get_geoms_iter(geom)
-            # noinspection PyTypeChecker
+            # noinspection bad-argument-type
             tracks.extend(super()._build_records(geoms, attributes))
         return tracks
     # End _build_records method
@@ -259,7 +258,7 @@ class QueryFeaturesToGPXMultiPoint(QueryFeaturesToGPXPoint):
         for geom, attrs in zip(geometries, attributes):
             geoms = get_geoms_iter(geom)
             attrs = [attrs] * len(geoms)
-            # noinspection PyTypeChecker
+            # noinspection bad-argument-type
             waypoints.extend(super()._build_records(geoms, attrs))
         return waypoints
     # End _build_records method
@@ -274,7 +273,7 @@ class AbstractQueryGPXToFeatures(AbstractSourceQuery):
         """
         Initialize the AbstractQueryGPXToFeatures class
         """
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         super().__init__(source=None, target=target)
     # End init built-in
 

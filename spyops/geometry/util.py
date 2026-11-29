@@ -5,33 +5,29 @@ Utility Functions
 
 
 from math import nan
-from typing import Any, Callable, Optional, TYPE_CHECKING, Union
+from typing import Callable, Optional, TYPE_CHECKING, Union
 
 from bottleneck import nanmean, nansum
-from numpy import array, copysign, cross, diff, isfinite, ndarray, nonzero, ones
+from numpy import (
+    array, copysign, cross, cumsum, diff, hypot, interp, isfinite,
+    ones, ones_like, zeros_like)
 from numpy.linalg import norm
 from shapely import force_2d, force_3d
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
-from shapely.linear import line_interpolate_point
 from shapely.predicates import is_empty, is_valid
 
 from spyops.geometry.enumeration import DimensionOption
+from spyops.shared.hint import VALUES
 from spyops.shared.keywords import GEOMS_ATTR
+from spyops.shared.util import find_slice_indexes, make_none_mask
 
 
 if TYPE_CHECKING:  # pragma: no cover
+    from numpy import ndarray
     from shapely import LinearRing, Polygon
     from shapely.geometry.base import (
         BaseMultipartGeometry, BaseGeometry, GeometrySequence)
-
-
-def nada(value: Any) -> Any:
-    """
-    Nada
-    """
-    return value
-# End nada function
 
 
 def get_geoms(geom: 'BaseMultipartGeometry') -> 'GeometrySequence':
@@ -59,16 +55,18 @@ def filter_features(features: list[tuple]) -> list[tuple]:
 # End filter_features function
 
 
-def find_slice_indexes(indexes: 'ndarray') -> tuple[int, ...]:
+def get_coords_and_slices(geoms: Union['ndarray', 'GeometrySequence', list], *,
+                          include_z: bool, include_m: bool) \
+        -> tuple['ndarray', tuple[int, ...]]:
     """
-    Find Slice Indexes, include the final index to allow for easier striding
+    Get Coordinates and Slice Indexes
     """
-    if not len(indexes):
-        return ()
-    ids, = nonzero(diff(indexes))
-    ids += 1
-    return 0, *[int(i) for i in ids], len(indexes)
-# End find_slice_indexes function
+    # noinspection bad-argument-type
+    coordinates, indexes = get_coordinates(
+        geoms, include_z=include_z, include_m=include_m, return_index=True)
+    ids = find_slice_indexes(indexes)
+    return coordinates, ids
+# End get_coords_and_slices method
 
 
 def to_shapely(features: list[tuple], transformer: Callable | None,
@@ -87,7 +85,7 @@ def to_shapely(features: list[tuple], transformer: Callable | None,
     coordinate reference system as the geometries e.g., the coordinate system
     prior to transformation.
     """
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     geometries: 'ndarray' = from_wkb(
         [g.wkb for g, *_ in features], on_invalid=on_invalid)
     if extent:
@@ -131,15 +129,6 @@ def get_validity(geoms: 'ndarray', transformer: Callable | None) -> 'ndarray':
 # End get_validity function
 
 
-def make_none_mask(values: 'ndarray') -> 'ndarray':
-    """
-    Create a mask of None values for the given array.
-    """
-    # NOTE this is the way
-    return values == None
-# End make_none_mask function
-
-
 def ring_area_and_centroid(ring: 'LinearRing', has_z: bool, has_m: bool,
                            use_xy_length: bool) -> tuple[float, 'ndarray']:
     """
@@ -149,7 +138,7 @@ def ring_area_and_centroid(ring: 'LinearRing', has_z: bool, has_m: bool,
     if use_xy_length or not has_z or (
             has_z and not isfinite(coords[:, 2]).all()):
         coords[:, 2] = 0
-    if not ring.is_closed:
+    if not ring.is_closed:  # pragma: no cover
         coords = array([*coords, coords[0]], dtype=float)
     origin = coords[0]
     firsts = coords[1:-1]
@@ -188,12 +177,36 @@ def _get_weighted_dimension(coords: 'ndarray', areas: 'ndarray',
 # End _get_weighted_dimension function
 
 
-def get_midpoints(lines: Union['ndarray', list]) -> 'ndarray':
+def calculate_segment_lengths(a: VALUES, b: VALUES) -> 'ndarray':
     """
-    Get Line Midpoints
+    Calculate Segment Lengths
     """
-    return line_interpolate_point(lines, distance=0.5, normalized=True)
-# End get_midpoints function
+    lengths = zeros_like(a, dtype=float)
+    lengths[1:] = cumsum(hypot(diff(a), diff(b)))
+    return lengths
+# End calculate_segment_lengths method
+
+
+def interpolate_zs(*, xs: VALUES, ys: VALUES, zs: VALUES, value: float = 0.,
+                   matcher: Callable[[VALUES], 'ndarray'] | None = None) \
+        -> VALUES:
+    """
+    Interpolate Z values
+    """
+    if not matcher:
+        mask = ~isfinite(zs)
+    else:
+        mask = matcher(zs)
+    if not mask.any():
+        return zs
+    elif mask.all():
+        return ones_like(zs, dtype=float) * value
+    elif mask.any():
+        zs = array(zs, dtype=float)
+        lengths = calculate_segment_lengths(xs, ys)
+        zs[mask] = interp(lengths[mask], lengths[~mask], zs[~mask])
+    return zs
+# End interpolate_zs method
 
 
 if __name__ == '__main__':  # pragma: no cover

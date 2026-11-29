@@ -7,17 +7,18 @@ Build Multi Geometry
 from typing import Callable
 
 from fudgeo import FeatureClass
-from fudgeo.enumeration import ShapeType
 from numpy import asarray, ndarray
 from shapely import MultiLineString, MultiPoint, MultiPolygon, force_2d
-from shapely.constructive import normalize
 from shapely.creation import prepare
-from shapely.set_operations import union_all
 
+from spyops.geometry.compare import remove_repeats
+from spyops.geometry.planar import planarize
 from spyops.geometry.util import get_geoms_iter, get_validity
 from spyops.geometry.validate import (
     _check_geometries, _get_validated_geoms, check_linestring, check_point,
     check_polygon)
+from spyops.shared.field import (
+    GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import GRID_SIZE
 from spyops.shared.keywords import GEOMS_ATTR
 
@@ -29,7 +30,7 @@ def build_multi(features: FeatureClass | ndarray | None, select_sql: str | None,
     Build MultiPoint, MultiLineString, or MultiPolygon from a Feature Class or
     collection of geometries.
     """
-    if features is None or not len(features):
+    if features is None or not len(features):  # pragma: no cover
         return None
     if isinstance(features, FeatureClass):
         shape_type = features.shape_type
@@ -40,13 +41,13 @@ def build_multi(features: FeatureClass | ndarray | None, select_sql: str | None,
         if transformer:
             features = transformer(features)
             features = features[get_validity(features, transformer=transformer)]
-    if shape_type in (ShapeType.point, ShapeType.multi_point):
+    if shape_type in GEOM_TYPE_POINTS:
         return _multi_point(
             features, select_sql=select_sql, transformer=transformer)
-    elif shape_type in (ShapeType.linestring, ShapeType.multi_linestring):
+    elif shape_type in GEOM_TYPE_LINES:
         return _multi_linestring(
             features, select_sql=select_sql, transformer=transformer)
-    elif shape_type in (ShapeType.polygon, ShapeType.multi_polygon):
+    elif shape_type in GEOM_TYPE_POLYGONS:
         return _multi_polygon(
             features, select_sql=select_sql, transformer=transformer)
     else:  # pragma: no cover
@@ -60,15 +61,15 @@ def build_dissolved(geoms: ndarray, shape_type: str,
     """
     Build MultiPoint, MultiLineString, or MultiPolygon from geometries.
     """
-    if shape_type in (ShapeType.point, ShapeType.multi_point):
+    if shape_type in GEOM_TYPE_POINTS:
         checker = check_point
         cls = MultiPoint
         dissolver = _dissolve_point
-    elif shape_type in (ShapeType.linestring, ShapeType.multi_linestring):
+    elif shape_type in GEOM_TYPE_LINES:
         checker = check_linestring
         cls = MultiLineString
         dissolver = _dissolve_linestring
-    elif shape_type in (ShapeType.polygon, ShapeType.multi_polygon):
+    elif shape_type in GEOM_TYPE_POLYGONS:
         checker = check_polygon
         cls = MultiPolygon
         dissolver = _dissolve_polygon
@@ -98,12 +99,12 @@ def _multi_polygon(features: FeatureClass | ndarray, select_sql: str | None,
         geoms = asarray(geoms, dtype=object)
     if not len(geoms):
         return MultiPolygon()
-    multi = union_all(normalize(geoms))
+    multi = planarize(geoms)
     if not hasattr(multi, GEOMS_ATTR):
-        # noinspection PyTypeChecker
+        # noinspection bad-argument-type
         multi = MultiPolygon([multi])
     prepare(multi)
-    # noinspection PyTypeChecker
+    # noinspection bad-return
     return multi
 # End _multi_polygon function
 
@@ -153,10 +154,10 @@ def _dissolve_point(geoms: ndarray | list, grid_size: GRID_SIZE) -> MultiPoint:
     """
     Dissolve Points
     """
-    points = union_all(geoms, grid_size=grid_size)
+    points = planarize(geoms, grid_size=grid_size)
     if isinstance(points, MultiPoint):
         return points
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     return MultiPoint(get_geoms_iter(points))
 # End _dissolve_point function
 
@@ -164,15 +165,34 @@ def _dissolve_point(geoms: ndarray | list, grid_size: GRID_SIZE) -> MultiPoint:
 def _dissolve_linestring(geoms: ndarray | list,
                          grid_size: GRID_SIZE) -> MultiLineString:
     """
-    Dissolve LineStrings (combining done during extend_records via the
-    geometry configuration combiner)
+    Dissolve LineStrings
+
+    This is merely the preparation step since combining is done during
+    extend_records via the geometry configuration combiner.
     """
-    lines = union_all(geoms, grid_size=grid_size)
+    lines = planarize(geoms, grid_size=grid_size)
     if isinstance(lines, MultiLineString):
         return lines
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     return MultiLineString(get_geoms_iter(lines))
 # End _dissolve_linestring function
+
+
+def join_linestring(geoms: ndarray | list,
+                    grid_size: GRID_SIZE) -> MultiLineString:
+    """
+    Join LineStrings at end points. Use remove_repeats to apply the grid size
+    and reduce processing by dropping repeated geometries.
+
+    This is merely the preparation step since combining is done during
+    extend_records via the geometry configuration combiner.
+    """
+    lines = []
+    geoms = remove_repeats(geoms, grid_size=grid_size)
+    for geom in geoms:
+        lines.extend(get_geoms_iter(geom))
+    return MultiLineString(lines)
+# End join_linestring function
 
 
 def _dissolve_polygon(geoms: ndarray | list,
@@ -180,10 +200,10 @@ def _dissolve_polygon(geoms: ndarray | list,
     """
     Dissolve Polygons
     """
-    polys = union_all(normalize(geoms), grid_size=grid_size)
+    polys = planarize(geoms, grid_size=grid_size)
     if isinstance(polys, MultiPolygon):
         return polys
-    # noinspection PyTypeChecker
+    # noinspection bad-argument-type
     return MultiPolygon(get_geoms_iter(polys))
 # End _dissolve_polygon function
 

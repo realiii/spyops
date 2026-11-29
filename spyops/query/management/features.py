@@ -8,21 +8,20 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from functools import cache, cached_property, partial
 from operator import itemgetter
-from typing import Callable, Generator, Optional, TYPE_CHECKING, Union
+from typing import Callable, Generator, TYPE_CHECKING, Union
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage, SpatialReferenceSystem
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE, SHAPE
 from fudgeo.enumeration import FieldType, ShapeType
 from fudgeo.geometry import Point
-from numpy import array
+from numpy import array, arange
 from pyproj import CRS
 from shapely import (
-    GeometryCollection, LineString, Point as ShapelyPoint, Polygon,
-    get_num_coordinates, get_num_geometries)
-from shapely.constructive import boundary
+    GeometryCollection, LineString, MultiLineString, MultiPoint,
+    Point as ShapelyPoint, Polygon, get_num_coordinates, get_num_geometries)
+# noinspection unresolved-references,protected-member
+from shapely.constructive import split
 from shapely.coordinates import get_coordinates
-from shapely.geometry.multilinestring import MultiLineString
-from shapely.set_operations import union_all
 from shapely.strtree import STRtree
 
 from spyops.crs.enumeration import AreaUnit, LengthUnit
@@ -31,25 +30,31 @@ from spyops.crs.util import get_crs_from_source, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
+from spyops.environment.util import get_grid_size
 from spyops.geometry.adjust import GEOMETRY_ADJUST_Z
 from spyops.geometry.attribute import (
     area_geodesic, area_planar, get_hole_count, get_inside_xy, length_geodesic,
     length_planar, line_azimuth, line_end, line_start)
 from spyops.geometry.centroid import GEOMETRY_CENTROID
+from spyops.geometry.config import get_combiner
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.extent import (
     extent_from_geometry, extent_from_parts, extent_maximum, extent_minimum)
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.minimum import GEOMETRY_MINIMUM, GEOMETRY_MINIMUM_ATTRS
+from spyops.geometry.multi import build_multi, join_linestring
 from spyops.geometry.segment import GEOMETRY_SEGMENT
 from spyops.geometry.util import filter_features, get_geoms_iter, to_shapely
 from spyops.geometry.vertex import (
     GEOMETRY_VERTICES_ALL, GEOMETRY_VERTICES_BOTH_ENDS, GEOMETRY_VERTICES_END,
     GEOMETRY_VERTICES_MIDDLE, GEOMETRY_VERTICES_START)
-from spyops.geometry.wa import polygonize
+from spyops.geometry.wa.sp import set_precision
 from spyops.query.base import (
-    AbstractQueryGroup, AbstractSourceQuery, AbstractSourceUpdateQuery,
-    BaseQuerySelect)
+    AbstractQueryFeatureClassesPolygon, AbstractQueryGroup, AbstractSourceQuery,
+    AbstractSourceUpdateQuery, AbstractQueryFeatureClasses,
+    AbstractSpatialQuery, BaseQuerySelect, QueryFeatureIntermediate)
+from spyops.query.management.shared import AbstractQueryDissolveStatistics
+from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.constant import DRID, EMPTY
 from spyops.shared.enumeration import (
     GeometryAttribute, MinimumGeometryOption, PointTypeOption, WeightOption)
@@ -61,7 +66,6 @@ from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, POINT_TYPE,
     SORT_FIELDS, XY_TOL)
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY, SRS_ID_KEY
-from spyops.shared.records import select_transform_insert
 from spyops.shared.sql import SQL_ALL_ID
 
 
@@ -79,7 +83,7 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
         """
         Initialize the QueryMultiPartToSinglePart class
         """
-        super().__init__(source, target=target, xy_tolerance=None)
+        super().__init__(source, target=target)
     # End init built-in
 
     def _get_target_shape_type(self) -> str:
@@ -172,6 +176,7 @@ class QueryCheckGeometry(BaseQuerySelect):
         return self._xy_tolerance
     # End grid_size property
 
+    # noinspection method-overriding
     @property
     def target(self) -> 'Table':
         """
@@ -180,6 +185,7 @@ class QueryCheckGeometry(BaseQuerySelect):
         return self.target_empty
     # End target property
 
+    # noinspection method-overriding
     @cached_property
     def target_empty(self) -> 'Table':
         """
@@ -193,7 +199,7 @@ class QueryCheckGeometry(BaseQuerySelect):
 # End QueryCheckGeometry class
 
 
-class QueryRepairGeometry(AbstractSourceUpdateQuery):
+class QueryRepairGeometry(AbstractSourceUpdateQuery, DropEmptyMixin):
     """
     Query for Repair Geometry
     """
@@ -229,59 +235,6 @@ class QueryRepairGeometry(AbstractSourceUpdateQuery):
         _, geom = self._intermediate_fields
         return [geom.escaped_name]
     # End _get_field_names method
-
-    @property
-    def drop_empty(self) -> str:
-        """
-        Drop Empty Features from Source Feature Class
-        """
-        name = self._intermediate_table
-        orig_fid, _ = self._intermediate_fields
-        # noinspection PyUnresolvedReferences
-        key_name = self.source.primary_key_field.escaped_name
-        return f"""
-            DELETE FROM {self.source.escaped_name} 
-            WHERE {key_name} IN (SELECT {orig_fid.name} FROM {name})
-        """
-    # End drop_empty property
-
-    @property
-    def truncate(self) -> str:
-        """
-        Truncate Query for Intermediate Table
-        """
-        name = self._intermediate_table
-        # noinspection SqlWithoutWhere
-        return f"""DELETE FROM {name}"""
-    # End truncate method
-
-    @property
-    def insert_identifiers(self) -> str:
-        """
-        Insert Query for Identifiers
-        """
-        orig_fid, _ = self._intermediate_fields
-        fields = [orig_fid]
-        return self._make_insert(
-            self._intermediate_table,
-            field_names=make_field_names(fields), field_count=len(fields))
-    # End insert_identifiers property
-
-    @property
-    def update(self) -> str:
-        """
-        Update Query
-        """
-        field_names = self._get_field_names()
-        key_name, *from_field_names = [
-            f.escaped_name for f in self._intermediate_fields]
-        # noinspection PyUnresolvedReferences
-        target_key_name = self.target.primary_key_field.escaped_name
-        return self._make_update_from(
-            element_name=self.target.escaped_name, key_name=target_key_name,
-            field_names=field_names, from_name=self._intermediate_table,
-            from_key_name=key_name, from_field_names=from_field_names)
-    # End update property
 # End QueryRepairGeometry class
 
 
@@ -575,8 +528,8 @@ class QueryXYTablePoint(AbstractSourceQuery):
         """
         Initialize the QueryXYTablePoint class
         """
-        # noinspection PyTypeChecker
-        super().__init__(source, target=target, xy_tolerance=None)
+        # noinspection bad-argument-type
+        super().__init__(source, target=target)
         self._fields: tuple[Field | None, ...] = fields
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
@@ -1026,8 +979,6 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         steps, remainder = divmod(self.group_count, size)
         steps += bool(remainder)
         sql = self.select_geometry
-        bounder = self._bounding_function
-        attributer = self._attribute_function
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -1182,7 +1133,7 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         Selection Query
         """
         elm = self.source
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         if self.add_attributes:
             index = 4
@@ -1208,7 +1159,7 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         elm = self.source
         geom = get_geometry_column_name(elm, include_geom_type=True)
         index_where = self._spatial_index_where(elm)
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         geom_and_fid = self._concatenate(geom, name)
         return f"""
@@ -1521,177 +1472,18 @@ class QueryPolygonToLine(BaseQuerySelect):
 # End QueryPolygonToLine class
 
 
-class QueryFeatureToPrepare(BaseQuerySelect):
-    """
-    Query for each input to Feature to Polygon / Feature to Line
-    """
-    def __init__(self, source: FeatureClass, target: Optional[FeatureClass],
-                 xy_tolerance: XY_TOL = None) -> None:
-        """
-        Initialize the QueryFeatureToPrepare class
-        """
-        # noinspection PyTypeChecker
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
-    # End init built-in
-
-    @cache
-    def _field_names_and_count(self, element: FeatureClass) -> tuple[int, str, str]:
-        """
-        Limit fields to just geometry
-        """
-        insert_names = get_geometry_column_name(element)
-        select_names = get_geometry_column_name(element, include_geom_type=True)
-        return 1, insert_names, select_names
-    # End _field_names_and_count method
-
-    def _get_unique_fields(self) -> FIELDS:
-        """
-        Limit fields to just geometry, sans attributes
-        """
-        return []
-    # End _get_unique_fields method
-# End QueryFeatureToPrepare class
-
-
-class BaseQueryFeatureTo(AbstractSourceQuery):
-    """
-    Base Query Feature To
-    """
-    def __init__(self, source: FEATURE_CLASSES, target: FeatureClass,
-                 xy_tolerance: XY_TOL) -> None:
-        """
-        Initialize the BaseQueryFeatureTo class
-        """
-        src, *_ = source
-        super().__init__(src, target=target, xy_tolerance=xy_tolerance)
-        self._source: FEATURE_CLASSES = source
-    # End init built-in
-
-    @cached_property
-    def spatial_reference_system(self) -> Optional['SpatialReferenceSystem']:
-        """
-        Spatial Reference System, the output coordinate system of the query
-        which is determined by the output coordinate system of the analysis
-        environment and if not set, the spatial reference system of the first
-        feature class in the source.
-        """
-        crs = ANALYSIS_SETTINGS.output_coordinate_system
-        if isinstance(crs, CRS):
-            return srs_from_crs(crs)
-        source, *_ = self._source
-        return source.spatial_reference_system
-    # End spatial_reference_system property
-
-    @cached_property
-    def zm_config(self) -> 'ZMConfig':
-        """
-        ZM Configuration
-        """
-        return zm_config(*self._source)
-    # End zm_config property
-
-    @property
-    def insert(self) -> str:
-        """
-        Insert SQL
-        """
-        elm = self.target
-        fields = self._get_unique_fields()
-        insert_field_names = make_field_names(fields)
-        insert_field_names = self._concatenate(
-            get_geometry_column_name(elm), insert_field_names)
-        return self._make_insert(
-            elm.escaped_name, field_names=insert_field_names,
-            field_count=len(fields) + 1)
-    # End insert property
-
-    @property
-    def _has_zm(self) -> HasZM:
-        """
-        Has ZM
-        """
-        has_z = any(source.has_z for source in self._source)
-        has_m = any(source.has_m for source in self._source)
-        return HasZM(has_z=has_z, has_m=has_m)
-    # End _has_zm property
-
-    def _get_lines(self, scratch: MemoryGeoPackage) \
-            -> tuple[list, list[QueryFeatureToPrepare], GRID_SIZE]:
-        """
-        Get lines from the input feature classes, the lines will be
-        in the Output Coordinate System and planarized.
-        """
-        sizes = []
-        lines = []
-        queries = []
-        xy_tol = self._xy_tolerance
-        srs = self.spatial_reference_system
-        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, srs):
-            for i, source in enumerate(self._source):
-                query = QueryFeatureToPrepare(
-                    source, target=FeatureClass(scratch, name=f'fc_{i}'),
-                    xy_tolerance=xy_tol)
-                queries.append(query)
-                fc = select_transform_insert(query)
-                if not len(fc):
-                    continue
-                self._fetch_lines_sizes(query, lines=lines, sizes=sizes)
-        if not lines:
-            return lines, queries, None
-        grid_size = max([s for s in sizes if s is not None], default=None)
-        lines = get_geoms_iter(union_all(lines, grid_size=grid_size))
-        # noinspection PyTypeChecker
-        return lines, queries, grid_size
-    # End _get_lines method
-
-    @staticmethod
-    def _fetch_lines_sizes(query: QueryFeatureToPrepare,
-                           lines: list[LineString],
-                           sizes: list[GRID_SIZE]) -> None:
-        """
-        Fetch Lines from memory feature classes and grid sizes from query
-        """
-        fc = query.target
-        cursor = fc.select(include_primary=True)
-        is_polygon = ShapeType.polygon in fc.shape_type
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            _, geoms = to_shapely(features, transformer=None)
-            if is_polygon:
-                geoms = boundary(geoms)
-            lines.extend(geoms)
-            sizes.append(query.grid_size)
-    # End _fetch_lines_sizes method
-
-    def _get_null_record(self) -> tuple:
-        """
-        Get Null Record
-        """
-        return tuple([None] * len(self._get_unique_fields()))
-    # End _get_null_record method
-# End BaseQueryFeatureTo class
-
-
-class QueryFeatureToPolygon(BaseQueryFeatureTo):
+class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
     """
     Query Feature to Polygon
     """
     def __init__(self, source: FEATURE_CLASSES, target: FeatureClass,
-                 label: Optional[FeatureClass], xy_tolerance: XY_TOL) -> None:
+                 label: FeatureClass | None, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryFeatureToPolygon class
         """
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
-        self._label: Optional[FeatureClass] = label
+        self._label: FeatureClass | None = label
     # End init built-in
-
-    def _get_target_shape_type(self) -> str:
-        """
-        Get Target Shape Type
-        """
-        return ShapeType.polygon
-    # End _get_target_shape_type method
 
     def _get_unique_fields(self) -> FIELDS:
         """
@@ -1703,34 +1495,21 @@ class QueryFeatureToPolygon(BaseQueryFeatureTo):
         return validate_fields(label, fields=label.fields)
     # End _get_unique_fields method
 
-    def build_features(self) -> list[tuple[Polygon, tuple]]:
-        """
-        Polygonized Features
-        """
-        scratch = MemoryGeoPackage.create()
-        lines, _, _ = self._get_lines(scratch)
-        if conn := scratch.connection:
-            conn.close()
-        if not len(lines):
-            return []
-        if not (polygons := self._build_polygons(lines)):
-            return []
-        return self._add_attributes(polygons)
-    # End build_features method
-
-    def _add_attributes(self, polygons: list[Polygon]) \
-            -> list[tuple[Polygon, tuple]]:
+    def _add_attributes(self, geometries: list[Polygon],
+                        queries: list[QueryFeatureIntermediate],
+                        grid_size: GRID_SIZE) -> list[tuple[Polygon, tuple]]:
         """
         Add Attributes, keeping all matches between label points and planarized
         """
         nulls = self._get_null_record()
-        points, attributes = self._get_points_attributes()
+        points, attributes = self._get_geoms_attributes(self._label)
         if not attributes:
-            return [(polygon, nulls) for polygon in polygons]
-        if not (grouper := self._index_overlay(points, polygons)):
-            return [(polygon, nulls) for polygon in polygons]
+            return [(polygon, nulls) for polygon in geometries]
+        tree = STRtree(geometries)
+        if not (grouper := self._index_overlay(tree, points, grid_size)):
+            return [(polygon, nulls) for polygon in geometries]
         results = []
-        for i, polygon in enumerate(polygons):
+        for i, polygon in enumerate(geometries):
             if i in grouper:
                 results.extend(
                     [(polygon, attributes[idx]) for idx in grouper[i]])
@@ -1739,20 +1518,21 @@ class QueryFeatureToPolygon(BaseQueryFeatureTo):
         return results
     # End _add_attributes method
 
-    def _get_points_attributes(self) -> tuple[list[ShapelyPoint], list[tuple]]:
+    def _get_geoms_attributes(self, feature_class: FeatureClass | None) \
+            -> tuple[list[ShapelyPoint], list[tuple]]:
         """
-        Get Points and Attributes
+        Get Geometries and Attributes
         """
         points = []
         attributes = []
-        if self._label is None or not self._get_unique_fields():
+        if feature_class is None or not self._get_unique_fields():
             return points, attributes
-        # noinspection PyTypeChecker
-        query = QueryCopyFeatures(self._label, target=None)
+        # noinspection bad-argument-type
+        query = QueryCopyFeatures(feature_class, target=None)
         transformer = query.source_transformer
         srs = self.spatial_reference_system
         with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, srs),
-              self._label.geopackage.connection as cin):
+              feature_class.geopackage.connection as cin):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
                 if not (features := filter_features(features)):
@@ -1765,47 +1545,18 @@ class QueryFeatureToPolygon(BaseQueryFeatureTo):
                 points.extend(geoms)
                 attributes.extend([feature[1:] for feature in features])
         return points, attributes
-    # End _get_points_attributes method
-
-    @staticmethod
-    def _index_overlay(points: list[ShapelyPoint], polygons: list[Polygon]) \
-            -> defaultdict[int, list[int]]:
-        """
-        Build cross-reference between label planarized polygons and label points
-        for use in assigning attributes to polygons
-        """
-        tree = STRtree(polygons)
-        intersects = tree.query(points, predicate='intersects')
-        grouper = defaultdict(list)
-        for pnt_idx, poly_idx in intersects.T.tolist():
-            grouper[poly_idx].append(pnt_idx)
-        return grouper
-    # End _index_overlay method
-
-    @staticmethod
-    def _build_polygons(lines: list[LineString]) -> list[Polygon]:
-        """
-        Build Polygons
-        """
-        collections = polygonize(lines)
-        if isinstance(collections, GeometryCollection):
-            collections = [collections]
-        planarized = []
-        for collection in collections:
-            planarized.extend(get_geoms_iter(collection))
-        return planarized
-    # End _build_polygons method
+    # End _get_geoms_attributes method
 # End QueryFeatureToPolygon class
 
 
-class QueryFeatureToLine(BaseQueryFeatureTo):
+class QueryFeatureToLine(AbstractQueryFeatureClasses):
     """
     Query Feature To Line
     """
     def __init__(self, source: FEATURE_CLASSES, target: FeatureClass,
                  xy_tolerance: XY_TOL) -> None:
         """
-        Initialize the QueryFeatureToPolygon class
+        Initialize the QueryFeatureToLine class
         """
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
     # End init built-in
@@ -1828,13 +1579,13 @@ class QueryFeatureToLine(BaseQueryFeatureTo):
         """
         LineString Features
         """
-        scratch = MemoryGeoPackage.create()
-        lines, *_ = self._get_lines(scratch)
-        if conn := scratch.connection:
-            conn.close()
-        combiner = self.geometry_config.combiner
+        with MemoryGeoPackage.create() as scratch:
+            lines, *_ = self._get_geoms(scratch)
+        _, has_m = self._has_zm
+        combiner = get_combiner(
+            ShapeType.linestring, has_m=has_m, directed=False)
         lines = get_geoms_iter(combiner(MultiLineString(lines)))
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return [(line, ()) for line in lines]
     # End build_features method
 # End QueryFeatureToLine class
@@ -1929,7 +1680,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         features = []
         cls = self._line_class
         coords = self._get_coordinates(points)
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         srs_id = self.spatial_reference_system.srs_id
         attributes = self._get_segment_attrs(attributes)
         for id_, coords in coords.items():
@@ -1940,6 +1691,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
                 for start, end, attrs in
                 zip(coords[:-1], coords[1:], attributes[id_])])
         features, geoms = to_shapely(features, transformer=None)
+        # noinspection bad-return
         return [(g, attrs) for g, (_, *attrs) in zip(geoms, features)]
     # End _build_segments method
 
@@ -1952,15 +1704,16 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         features = []
         cls = self._line_class
         coords = self._get_coordinates(points)
-        # noinspection PyUnresolvedReferences
+        # noinspection unresolved-references
         srs_id = self.spatial_reference_system.srs_id
         attributes = self._get_line_attrs(attributes)
         for id_, coords in coords.items():
             if id_ not in attributes:
                 continue
-            # noinspection PyTypeChecker
+            # noinspection bad-argument-type
             features.append((cls(coords, srs_id=srs_id), *attributes[id_]))
         features, geoms = to_shapely(features, transformer=None)
+        # noinspection bad-return
         return [(g, attrs) for g, (_, *attrs) in zip(geoms, features)]
     # End _build_lines method
 
@@ -2054,7 +1807,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
 
 class QueryPointsToLineNone(AbstractQueryPointsToLine):
     """
-    Query Points to Line -- No Atttributes (besides group fields)
+    Query Points to Line -- No Attributes (besides group fields)
     """
     def _get_unique_fields(self) -> FIELDS:
         """
@@ -2095,7 +1848,7 @@ class QueryPointsToLineNone(AbstractQueryPointsToLine):
 
 class QueryPointsToLineBoth(AbstractQueryPointsToLine):
     """
-    Query Points to Line -- Both Start and End Atttributes
+    Query Points to Line -- Both Start and End Attributes
     """
     def _get_unique_fields(self) -> FIELDS:
         """
@@ -2146,7 +1899,7 @@ class QueryPointsToLineBoth(AbstractQueryPointsToLine):
 
 class QueryPointsToLineStart(AbstractQueryPointsToLine):
     """
-    Query Points to Line -- Start Atttributes
+    Query Points to Line -- Start Attributes
     """
     def _get_segment_attrs(self, attributes: defaultdict[int, list[tuple]]) \
             -> dict[int, list[tuple]]:
@@ -2155,7 +1908,7 @@ class QueryPointsToLineStart(AbstractQueryPointsToLine):
         """
         self._close_segment_attrs(attributes)
         for id_ in attributes:
-            # noinspection PyArgumentEqualDefault
+            # noinspection argument-equal-default
             attributes[id_].pop(-1)
         return attributes
     # End _get_segment_attrs method
@@ -2172,7 +1925,7 @@ class QueryPointsToLineStart(AbstractQueryPointsToLine):
 
 class QueryPointsToLineEnd(AbstractQueryPointsToLine):
     """
-    Query Points to Line -- End Atttributes
+    Query Points to Line -- End Attributes
     """
     def _get_segment_attrs(self, attributes: defaultdict[int, list[tuple]]) \
             -> dict[int, list[tuple]]:
@@ -2248,6 +2001,171 @@ class QueryAdjust3DZ(AbstractSourceUpdateQuery):
         return partial(adjust_z, adjuster=self._adjuster)
     # End z_adjuster property
 # End QueryAdjust3DZ class
+
+
+class QueryUnsplitLine(AbstractQueryDissolveStatistics):
+    """
+    Queries for Unsplit Line
+    """
+    def _get_builder(self, shape_type: str) -> Callable:
+        """
+        Get Builder
+        """
+        return partial(join_linestring, grid_size=self.grid_size)
+    # End _get_builder method
+# End QueryUnsplitLine class
+
+
+class QuerySplitLineAtPoint(AbstractSpatialQuery):
+    """
+    Query Split Line at Point
+    """
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 operator: FeatureClass, *, distance: float | None,
+                 xy_tolerance: XY_TOL, where_clause: str) -> None:
+        """
+        Initialize the QuerySplitLineAtPoint class
+        """
+        super().__init__(source, operator=operator, target=target,
+                         xy_tolerance=xy_tolerance, where_clause=where_clause)
+        self._distance: float | None = distance
+    # End init built-in
+
+    @cached_property
+    def _max_distance(self) -> float | None:
+        """
+        Max Distance
+        """
+        return get_grid_size(
+            source=self.source, xy_tolerance=self._distance,
+            target_srs=self.spatial_reference_system)
+    # End _max_distance property
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields and add ORIG_FID and ORIG_SEQ
+        """
+        fields = validate_fields(self.source, fields=self.source.fields)
+        return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
+    # End _get_unique_fields method
+
+    def _get_target_shape_type(self) -> str:
+        """
+        Get Target Shape Type
+        """
+        return ShapeType.linestring
+    # End _get_target_shape_type method
+
+    def split_lines(self, features: list[tuple]) -> list[tuple]:
+        """
+        Split Lines
+        """
+        features, geoms = to_shapely(
+            features, transformer=self.source_transformer)
+        if self.grid_size is not None:
+            geoms = set_precision(geoms, grid_size=self.grid_size)
+        line_points = self._build_points_lookup(geoms)
+        return self._split_lines(features, geoms, line_points)
+    # End split_lines method
+
+    @staticmethod
+    def _split_lines(features: list[tuple], geoms: 'ndarray',
+                     line_points: dict[int, list[ShapelyPoint]]) -> list[tuple]:
+        """
+        Split Lines
+        """
+        results = []
+        for idx, points in line_points.items():
+            line = geoms[idx]
+            _, *(fid, *attrs) = features[idx]
+            if not points:
+                results.append((line, (fid, 1, *attrs)))
+                continue
+            collection = split(
+                line, MultiPoint(line.interpolate(line.project(points))))
+            for i, geom in enumerate(get_geoms_iter(collection), 1):
+                results.append((geom, (fid, i, *attrs)))
+        return results
+    # End _split_lines method
+
+    def _build_points_lookup(self, geoms: 'ndarray') \
+            -> dict[int, list[ShapelyPoint]]:
+        """
+        Build Points Lookup for each line, key is the line geometry index
+        """
+        if self._max_distance is None:
+            point_indexes = self._tree.nearest(geoms)
+            points = self._tree.geometries[point_indexes]
+            line_points = {idx: [pt] for idx, pt in enumerate(points)}
+        else:
+            # noinspection bad-argument-type
+            line_indexes, point_indexes = self._tree.query(
+                geoms, predicate='dwithin', distance=self._max_distance)
+            points = self._tree.geometries[point_indexes]
+            line_points = defaultdict(list)
+            for idx, pt in zip(line_indexes, points):
+                line_points[idx].append(pt)
+            for idx in (set(arange(len(geoms))) - set(line_indexes)):
+                line_points[idx].extend([])
+        return line_points
+    # End split_lines method
+
+    @cached_property
+    def zm_config(self) -> 'ZMConfig':
+        """
+        ZM Configuration
+        """
+        return zm_config(self.source)
+    # End zm_config property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        return HasZM(has_z=self.source.has_z, has_m=self.source.has_m)
+    # End _has_zm property
+
+    @property
+    def select(self) -> str:
+        """
+        Select Statement
+        """
+        return self.select_with_fid
+    # End select property
+
+    @cached_property
+    def _tree(self) -> STRtree:
+        """
+        Tree using input operator points
+        """
+        # noinspection bad-argument-type
+        return STRtree(get_geoms_iter(self.geometry))
+    # End _tree property
+
+    @cached_property
+    def geometry(self) -> MultiPoint | None:
+        """
+        Multi-Part Geometry of the Operator Feature Class
+        """
+        # noinspection bad-return
+        return build_multi(
+            self.operator, select_sql=self.select_operator,
+            transformer=self.operator_transformer)
+    # End geometry property
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert Query
+        """
+        elm = self.target
+        field_count, insert_field_names, _ = self._field_names_and_count(elm)
+        return self._make_insert(
+            elm.escaped_name, field_names=insert_field_names,
+            field_count=field_count)
+    # End insert property
+# End QuerySplitLineAtPoint class
 
 
 if __name__ == '__main__':  # pragma: no cover

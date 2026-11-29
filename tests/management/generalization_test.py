@@ -8,13 +8,14 @@ from fudgeo import FeatureClass
 from pyproj import CRS
 from pytest import mark, param, approx
 
-from spyops.crs.constant import EPSG, ESRI
+from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.management import dissolve
 from spyops.shared.stats import Average, Concatenate, First, Last, Mode
-from tests.util import UseGrids
+from tests.util import UseGrids, needs_tolerance_change
+
 
 pytestmark = [mark.management, mark.generalization]
 
@@ -65,7 +66,7 @@ class TestDissolve:
         fields = 'CONTINENT', 'COUNTRY', 'DISPUTED'
         stats = (First('LAND_TYPE'), Last('LAND_TYPE'), Mode('LAND_RANK'),
                  Concatenate('LAND_RANK'))
-        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=WGS84)):
             result = dissolve(
                 source, target=target, group_fields=fields, statistics=stats,
                 as_multi_part=as_multi_part, xy_tolerance=xy_tolerance)
@@ -116,7 +117,7 @@ class TestDissolve:
         target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
         fields = 'ISO_CC',
         stats = Average(source.primary_key_field),
-        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=WGS84)):
             result = dissolve(
                 source, target=target, group_fields=fields, statistics=stats,
                 as_multi_part=as_multi_part, xy_tolerance=xy_tolerance)
@@ -127,7 +128,7 @@ class TestDissolve:
     @mark.slow
     @mark.parametrize('fc_name, as_multi_part, count', [
         ('roads_l', True, 198),
-        ('roads_l', False, 126_339),
+        ('roads_l', False, 106_132),
         ('roads_mp_l', True, 198),
         ('roads_mp_l', False, 106_132),
     ])
@@ -153,11 +154,11 @@ class TestDissolve:
         ('road_seg_l', ('PAVSTATUS',), True, 2),
         ('road_seg_l', ('REVDATE',), True, 159),
         ('road_seg_l', ('PAVSTATUS', 'TRAFFICDIR'), True, 8),
-        ('road_seg_l', ('NID',), False, 342_741),
-        ('road_seg_l', ('TRAFFICDIR',), False, 290_000),
-        ('road_seg_l', ('PAVSTATUS',), False, 357_193),
-        ('road_seg_l', ('REVDATE',), False, 289_853),
-        ('road_seg_l', ('PAVSTATUS', 'TRAFFICDIR'), False, 305_827),
+        ('road_seg_l', ('NID',), False, 336_588),
+        ('road_seg_l', ('TRAFFICDIR',), False, 273_533),
+        ('road_seg_l', ('PAVSTATUS',), False, 351_384),
+        ('road_seg_l', ('REVDATE',), False, 266_528),
+        ('road_seg_l', ('PAVSTATUS', 'TRAFFICDIR'), False, 290_489),
     ])
     def test_line_nrn(self, nrn_geopackage, mem_gpkg, fc_name, fields, as_multi_part, count):
         """
@@ -194,7 +195,7 @@ class TestDissolve:
 
     @mark.parametrize('fc_name, as_multi_part, count', [
         ('roads_l', True, 18),
-        ('roads_l', False, 1335),
+        ('roads_l', False, 1109),
         param('roads_mp_l', True, 23, marks=mark.slow),
         param('roads_mp_l', False, 28_236, marks=mark.slow),
     ])
@@ -209,7 +210,7 @@ class TestDissolve:
         target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
         fields = 'ISO_CC',
         stats = Average(source.primary_key_field),
-        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=WGS84)):
             result = dissolve(
                 source, target=target, group_fields=fields, statistics=stats,
                 as_multi_part=as_multi_part, xy_tolerance=xy_tolerance)
@@ -270,7 +271,11 @@ class TestDissolve:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == count
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method

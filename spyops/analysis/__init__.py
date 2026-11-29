@@ -8,11 +8,14 @@ from spyops.analysis.extract import (
     clip, extract_features, extract_rows,
     select, split, split_by_attributes, table_select)
 from spyops.analysis.overlay import (
-    erase, intersect, symmetrical_difference, union)
+    count_overlapping_features, erase, identity, intersect,
+    symmetrical_difference, union, update)
 from spyops.analysis.proximity import (
-    buffer, create_thiessen_polygons, multiple_buffer)
-from spyops.analysis.statistics import frequency, statistics
-from spyops.crs.enumeration import DistanceUnit
+    buffer, create_thiessen_polygons, generate_near_table,
+    generate_origin_destination_links, multiple_buffer, near)
+from spyops.analysis.statistics import (
+    frequency, statistics, summarize_within, tabulate_intersection)
+from spyops.crs.enumeration import AreaUnit, DistanceUnit, LengthUnit
 from spyops.crs.unit import (
     DecimalDegrees, Degrees, Feet, FeetInternational, FeetUS, Kilometers,
     Kilometres, Meters, Metres, Miles, MilesInternational, MilesUS,
@@ -21,7 +24,7 @@ from spyops.crs.unit import (
     YardsInternational, YardsUS)
 from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, BufferTypeOption, DissolveOption,
-    EndOption, OutputTypeOption, SideOption)
+    EndOption, OutputTypeOption, SearchRadiusOption, SideOption)
 from spyops.shared.stats import (
     Average, Avg, CV, CoefficientOfVariation, Concat, Concatenate, Count,
     CountNonNull, CountNull, CountOutlier, First, FirstQuartile, IQR,
@@ -40,17 +43,25 @@ __all__ = [
     'split_by_attributes',
     'table_select',
 
+    'count_overlapping_features',
     'erase',
+    'identity',
     'intersect',
     'symmetrical_difference',
     'union',
+    'update',
 
     'buffer',
     'create_thiessen_polygons',
+    'generate_near_table',
+    'generate_origin_destination_links',
     'multiple_buffer',
+    'near',
 
     'frequency',
     'statistics',
+    'summarize_within',
+    'tabulate_intersection',
 
     'AlgorithmOption',
     'AttributeOption',
@@ -58,9 +69,12 @@ __all__ = [
     'DissolveOption',
     'EndOption',
     'OutputTypeOption',
+    'SearchRadiusOption',
     'SideOption',
 
+    'AreaUnit',
     'DistanceUnit',
+    'LengthUnit',
 
     'DecimalDegrees',
     'Degrees',

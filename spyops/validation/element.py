@@ -7,9 +7,10 @@ Validation for Feature Classes, Tables, and GeoPackages
 from functools import wraps
 from typing import Any, Callable, ClassVar
 
-from fudgeo import FeatureClass, MemoryGeoPackage, Table
+from fudgeo import FeatureClass, Table
 
-from spyops.shared.constant import PADDED_PIPE
+from spyops.shared.constant import EMPTY, MULTI, PADDED_PIPE
+from spyops.shared.database import check_same_element
 from spyops.shared.exception import OverwriteError
 from spyops.shared.hint import ELEMENT, GPKG, NAMES
 from spyops.validation.base import AbstractValidate, AbstractValidateTypeExists
@@ -204,6 +205,21 @@ class ValidateFeatureClasses(ValidateFeatureClass):
     """
     Validate Feature Classes
     """
+    def __init__(self, name: str, *, exists: bool = True,
+                 is_optional: bool = False, has_content: bool = True,
+                 is_output: bool = False, geometry_types: NAMES = (),
+                 has_z: bool = False, has_m: bool = False,
+                 add_index: bool = True, same_type: bool = False) -> None:
+        """
+        Initialize the ValidateFeatureClasses class
+        """
+        super().__init__(name=name, exists=exists, is_optional=is_optional,
+                         is_output=is_output, has_content=has_content,
+                         geometry_types=geometry_types, has_z=has_z,
+                         has_m=has_m, add_index=add_index)
+        self._same_type: bool = same_type
+    # End init built-in
+
     def _get_object(self, kwargs: dict[str, Any]) -> Any:
         """
         Get Object from kwargs and optionally perform some checks
@@ -240,7 +256,22 @@ class ValidateFeatureClasses(ValidateFeatureClass):
         """
         for o in obj:
             super()._validation(o)
+        self._validate_same_type(obj)
     # End _validation method
+
+    def _validate_same_type(self, obj: Any) -> None:
+        """
+        Validate Same Type
+        """
+        if not self._same_type:
+            return
+        types = {o.shape_type.replace(MULTI, EMPTY) for o in obj}
+        if len(types) == 1:
+            return
+        types = PADDED_PIPE.join(types)
+        raise ValueError(
+            f'{self._name} must have the same geometry type, got {types}')
+    # End _validate_same_type method
 # End ValidateFeatureClasses class
 
 
@@ -270,7 +301,9 @@ class ValidateOverwriteInput(AbstractValidate):
             """
             kwargs = self._get_arguments(
                 func=func, args=args, kwargs=kwargs)
-            target: ELEMENT = kwargs[self._target]
+            target: ELEMENT | None = kwargs[self._target]
+            if target is None:
+                return func(**kwargs)
             for name in self._inputs:
                 others = self._make_iterable(kwargs[name])
                 for other in others:
@@ -286,33 +319,12 @@ class ValidateOverwriteInput(AbstractValidate):
         """
         Check Target Same as Input
         """
-        if target.name.casefold() != other.name.casefold():
-            return
-        if not self._check_same_geopackage(target, other):
+        if not check_same_element(target, other):
             return
         raise OverwriteError(
             f'Value for output argument {self._target} is same as value '
             f'for input argument {name}')
     # End _check_same method
-
-    @staticmethod
-    def _check_same_geopackage(target: ELEMENT, other: ELEMENT) -> bool:
-        """
-        Check Same GeoPackage
-        """
-        if target.geopackage is other.geopackage:
-            return True
-        if not isinstance(target.geopackage, other.geopackage.__class__):
-            return False
-        if isinstance(target.geopackage, MemoryGeoPackage):
-            # NOTE if get here identity check has failed, we assume two
-            #  different MemoryGeoPackages, which is true unless someone has
-            #  taken control over the connection string for MemoryGeoPackage
-            #  or done some other changes to the internals
-            return True
-        else:
-            return target.geopackage.path.samefile(other.geopackage.path)
-    # End _check_same_geopackage method
 # End ValidateOverwriteInput class
 
 

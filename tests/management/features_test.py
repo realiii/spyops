@@ -20,23 +20,22 @@ from spyops.environment.core import zm_config
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.management import (
     add_xy_coordinates, adjust_3d_z, calculate_geometry_attributes,
-    copy_features,
-    delete_features, feature_envelope_to_polygon, feature_to_line,
-    feature_to_point,
-    feature_vertices_to_points, multipart_to_singlepart, points_to_line,
-    polygon_to_line,
-    split_line_at_vertices, xy_to_line, check_geometry,
+    copy_features, delete_features, feature_envelope_to_polygon,
+    feature_to_line, feature_to_point, feature_vertices_to_points,
+    multipart_to_singlepart, points_to_line, polygon_to_line,
+    split_line_at_vertices, unsplit_line, xy_to_line, check_geometry,
     minimum_bounding_geometry, repair_geometry, xy_table_to_point)
-from spyops.crs.constant import EPSG, ESRI
-from spyops.management.features import feature_to_polygon
+from spyops.crs.constant import EPSG, ESRI, WGS84
+from spyops.management.features import feature_to_polygon, split_line_at_point
 from spyops.shared.enumeration import (
     AttributeSource, GeometryAttribute, GeometryCheck, GroupOption,
-    LineTypeOption,
-    MinimumGeometryOption, PointTypeOption, WeightOption)
+    LineTypeOption, MinimumGeometryOption, PointTypeOption, WeightOption)
 from spyops.shared.field import ORIG_FID, POINT_M, POINT_X, POINT_Y, POINT_Z
 from spyops.shared.sort import Ascending
+from spyops.shared.stats import Average
 
-from tests.util import UseGrids
+
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.management, mark.features]
@@ -127,7 +126,11 @@ class TestMultiPartToSinglePart:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) > len(source)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -154,7 +157,7 @@ class TestMultiPartToSinglePart:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
-        crs = CRS(4326)
+        crs = WGS84
         assert len(source) == pre_count
         with Swap(Setting.EXTENT, Extent.from_bounds(-114.2, 51.05, -114.05, 51.15, crs)):
             result = multipart_to_singlepart(source=source, target=target)
@@ -228,7 +231,7 @@ class TestCopyFeatures:
         """
         source = world_features[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
-        with Swap(Setting.EXTENT, Extent.from_bounds(0, -20, 45, 30, CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(0, -20, 45, 30, WGS84)):
             result = copy_features(source=source, target=target, where_clause=where_clause)
             assert len(result) == count
     # End test_extent method
@@ -343,7 +346,11 @@ class TestCopyFeatures:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == len(source)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -408,7 +415,7 @@ class TestAddXYCoordinates:
         """
         source = ntdb_zm_small[fc_name].copy(name=fc_name, geopackage=mem_gpkg)
         sql = f"""SELECT COUNT(1) AS CNT FROM {source.escaped_name} WHERE POINT_X IS NULL"""
-        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.15, -114.375, 51.25, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51.15, -114.375, 51.25, crs=WGS84)):
             add_xy_coordinates(source)
         with source.geopackage.connection as cin:
             cursor = cin.execute(sql)
@@ -511,6 +518,8 @@ class TestCalculateGeometryAttributes:
         (GeometryAttribute.POINT_Y, 1436251.88, 51.15),
         (GeometryAttribute.POINT_Z, 1244.70, 1244.70),
         (GeometryAttribute.POINT_M, 210530.83, 210530.83),
+        (GeometryAttribute.POINT_COUNT, 1, 1),
+        (GeometryAttribute.PART_COUNT, 1, 1),
     ])
     def test_point(self, ntdb_zm_small, mem_gpkg, attribute, average_lcc, average_dd):
         """
@@ -526,13 +535,13 @@ class TestCalculateGeometryAttributes:
                   FROM {source.escaped_name} 
                   WHERE {name} IS NOT NULL"""
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
                 cursor = cin.execute(sql)
                 assert approx(cursor.fetchone()[0], abs=0.1) == average_lcc
-            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
                 calculate_geometry_attributes(
                     source, field=field, geometry_attribute=attribute)
                 with source.geopackage.connection as cin:
@@ -578,13 +587,13 @@ class TestCalculateGeometryAttributes:
                   FROM {source.escaped_name} 
                   WHERE {name} IS NOT NULL"""
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
                 cursor = cin.execute(sql)
                 assert approx(cursor.fetchone()[0], abs=0.1) == average
-            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
                 calculate_geometry_attributes(
                     source, field=field, geometry_attribute=attribute)
                 with source.geopackage.connection as cin:
@@ -617,7 +626,7 @@ class TestCalculateGeometryAttributes:
         with source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             assert cursor.fetchone()[0] == count
-        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
@@ -650,7 +659,7 @@ class TestCalculateGeometryAttributes:
         with source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             assert cursor.fetchone()[0] == count
-        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
@@ -680,7 +689,7 @@ class TestCalculateGeometryAttributes:
         with source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             assert cursor.fetchone()[0] == count
-        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
@@ -756,13 +765,13 @@ class TestCalculateGeometryAttributes:
                   FROM {source.escaped_name} 
                   WHERE {name} IS NOT NULL"""
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
                 cursor = cin.execute(sql)
                 assert approx(cursor.fetchone()[0], abs=0.1) == average
-            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
                 calculate_geometry_attributes(
                     source, field=field, geometry_attribute=attribute)
                 with source.geopackage.connection as cin:
@@ -789,13 +798,13 @@ class TestCalculateGeometryAttributes:
                   FROM {source.escaped_name} 
                   WHERE {name} IS NOT NULL"""
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
                 cursor = cin.execute(sql)
                 assert approx(cursor.fetchone()[0], abs=0.1) == average
-            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
                 calculate_geometry_attributes(
                     source, field=field, geometry_attribute=attribute)
                 with source.geopackage.connection as cin:
@@ -830,13 +839,13 @@ class TestCalculateGeometryAttributes:
                   FROM {source.escaped_name} 
                   WHERE {name} IS NOT NULL"""
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             calculate_geometry_attributes(
                 source, field=field, geometry_attribute=attribute)
             with source.geopackage.connection as cin:
                 cursor = cin.execute(sql)
                 assert approx(cursor.fetchone()[0], abs=0.1) == average
-            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(4326)):
+            with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
                 calculate_geometry_attributes(
                     source, field=field, geometry_attribute=attribute)
                 with source.geopackage.connection as cin:
@@ -873,8 +882,8 @@ class TestCalculateGeometryAttributes:
         ('hydro_lcc_a', None, GeometryAttribute.AREA_GEODESIC, 507.1, 3_229_035.7, AreaUnit.SQUARE_METERS),
         ('hydro_lcc_a', 4326, GeometryAttribute.AREA, 507.1, 3_229_035.7, AreaUnit.SQUARE_METERS),
         ('hydro_lcc_a', 4326, GeometryAttribute.AREA_GEODESIC, 507.1, 3_229_035.7, AreaUnit.SQUARE_METERS),
-        ('hydro_lcc_a', 2955, GeometryAttribute.AREA, 507.2, 3_229_175.4, AreaUnit.SQUARE_METERS),
-        ('hydro_lcc_a', 2955, GeometryAttribute.AREA_GEODESIC, 507.1, 3_229_035.7, AreaUnit.SQUARE_METERS),
+        ('hydro_lcc_a', 2955, GeometryAttribute.AREA, 507.2, 3_229_175.06, AreaUnit.SQUARE_METERS),
+        ('hydro_lcc_a', 2955, GeometryAttribute.AREA_GEODESIC, 507.1, 3_229_035.28, AreaUnit.SQUARE_METERS),
     ])
     def test_area_and_length(self, ntdb_zm_small, mem_gpkg, fc_name, code, attribute, min_value, max_value, unit):
         """
@@ -1222,7 +1231,7 @@ class TestXYTableToPoint:
     ])
     @mark.parametrize('extent, count', [
         (None, 12_950),
-        (Extent.from_bounds(-114, 51, -114.1, 51.15, CRS(4326)), 35),
+        (Extent.from_bounds(-114, 51, -114.1, 51.15, WGS84), 35),
     ])
     def test_extent(self, inputs, mem_gpkg, fields, extent, count):
         """
@@ -1473,7 +1482,7 @@ class TestFeatureEnvelopeToPolygon:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
-        crs = CRS(4326)
+        crs = WGS84
         assert len(source) == pre_count
         with Swap(Setting.EXTENT, Extent.from_bounds(-114.2, 51.05, -114.05, 51.15, crs)):
             result = feature_envelope_to_polygon(source=source, target=target)
@@ -1510,7 +1519,7 @@ class TestMinimumBoundingGeometry:
         fields = 'COUNTRY', 'ADMINTYPE', 'LAND_RANK'
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, geometry_type=geometry_type,
                 add_geometric_attributes=add_attributes,
@@ -1529,7 +1538,7 @@ class TestMinimumBoundingGeometry:
         source = buffering['admin_sans_attr_a']
         target = FeatureClass(geopackage=mem_gpkg, name='sans_all_mbg')
         additional = 3 if add_attributes else 0
-        extent = Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))
+        extent = Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)
         with Swap(Setting.EXTENT, extent):
             result = minimum_bounding_geometry(
                 source, target=target, group_option=GroupOption.ALL,
@@ -1562,7 +1571,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=WGS84)),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
               Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
               Swap(Setting.Z_VALUE, 123.456),
@@ -1595,7 +1604,7 @@ class TestMinimumBoundingGeometry:
         fields = 'ISO_CC', 'RANK'
         source = buffering['roads_l']
         target = FeatureClass(geopackage=mem_gpkg, name='roads_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, geometry_type=geometry_type,
                 add_geometric_attributes=add_attributes,
@@ -1630,7 +1639,7 @@ class TestMinimumBoundingGeometry:
             fields = 'ISO_CC', 'IATA'
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, geometry_type=geometry_type,
                 add_geometric_attributes=add_attributes,
@@ -1661,7 +1670,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, geometry_type=geometry_type,
                 add_geometric_attributes=add_attributes,
@@ -1686,7 +1695,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering['roads_l']
         target = FeatureClass(geopackage=mem_gpkg, name='roads_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(27, 45, 56, 70, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(27, 45, 56, 70, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, add_geometric_attributes=add_attributes,
                 geometry_type=geometry_type, group_option=GroupOption.ALL)
@@ -1716,7 +1725,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, add_geometric_attributes=add_attributes,
                 geometry_type=geometry_type, group_option=GroupOption.ALL)
@@ -1746,7 +1755,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(-145, 45, -90, 85, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, add_geometric_attributes=add_attributes,
                 geometry_type=geometry_type, group_option=GroupOption.NONE)
@@ -1770,7 +1779,7 @@ class TestMinimumBoundingGeometry:
         """
         source = buffering['roads_l']
         target = FeatureClass(geopackage=mem_gpkg, name='roads_mbg')
-        with Swap(Setting.EXTENT, Extent.from_bounds(27, 45, 56, 70, crs=CRS(4326))):
+        with Swap(Setting.EXTENT, Extent.from_bounds(27, 45, 56, 70, crs=WGS84)):
             result = minimum_bounding_geometry(
                 source, target=target, add_geometric_attributes=add_attributes,
                 geometry_type=geometry_type, group_option=GroupOption.NONE)
@@ -1804,7 +1813,7 @@ class TestFeatureToPoint:
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_p')
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             fc = feature_to_point(source=source, target=target, inside=inside)
             assert approx(fc.extent, abs=1) == extent
     # End test_inside method
@@ -1824,7 +1833,7 @@ class TestFeatureToPoint:
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_p')
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             fc = feature_to_point(source=source, target=target, inside=inside)
             assert approx(fc.extent, abs=0.001) == extent
     # End test_inside_multi method
@@ -1842,7 +1851,7 @@ class TestFeatureToPoint:
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_p')
         with Swap(Setting.EXTENT, Extent.from_bounds(
-                -114.3169, 51.1955, -114.2277, 51.1282, crs=CRS(4326))):
+                -114.3169, 51.1955, -114.2277, 51.1282, crs=WGS84)):
             fc = feature_to_point(source=source, target=target, inside=False,
                                   weight_option=WeightOption.THREE_D)
             assert approx(fc.extent, abs=1) == extent
@@ -1860,7 +1869,7 @@ class TestFeatureToPoint:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_p')
-        crs = CRS(4326)
+        crs = WGS84
         with (Swap(Setting.EXTENT, Extent.from_bounds(-114.3169, 51.1955, -114.2277, 51.1282, crs=crs)),
               Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
@@ -2053,7 +2062,7 @@ class TestFeatureVerticesToPoints:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_p')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=WGS84)),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
               Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
               Swap(Setting.Z_VALUE, 123.456),
@@ -2097,7 +2106,7 @@ class TestSplitLineAtVertices:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_l')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=WGS84)),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
               Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
               Swap(Setting.Z_VALUE, 123.456),
@@ -2132,7 +2141,7 @@ class TestPolygonToLine:
         """
         source = ntdb_zm_small[fc_name]
         target = FeatureClass(geopackage=mem_gpkg, name=f'{fc_name}_l')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-116, 48, -110, 54, crs=WGS84)),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
               Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
               Swap(Setting.Z_VALUE, 123.456),
@@ -2198,7 +2207,7 @@ class TestFeatureToPolygon:
         label = feature_to_point(index, target, inside=False)
         source = [index] * 2
         target = FeatureClass(geopackage=mem_gpkg, name='ftp')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-115.1, 50.8, -113.6, 51.5, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-115.1, 50.8, -113.6, 51.5, crs=WGS84)),
               Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(code))):
             fc = feature_to_polygon(source, target, label=label)
             assert len(fc) == 9
@@ -2259,7 +2268,7 @@ class TestFeatureToLine:
         index = ntdb_zm['index_a']
         source = [index] * 2
         target = FeatureClass(geopackage=mem_gpkg, name='ftp')
-        with (Swap(Setting.EXTENT, Extent.from_bounds(-115.1, 50.8, -113.6, 51.5, crs=CRS(4326))),
+        with (Swap(Setting.EXTENT, Extent.from_bounds(-115.1, 50.8, -113.6, 51.5, crs=WGS84)),
               Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS(code))):
             fc = feature_to_line(source, target)
             assert len(fc) == 20
@@ -2361,7 +2370,7 @@ class TestPointsToLine:
         crs = CRS.from_authority('ESRI', code)
         with (Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
               Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
-              Swap(Setting.EXTENT, Extent.from_bounds(-180, 0, 0, 90, crs=CRS(4326))),
+              Swap(Setting.EXTENT, Extent.from_bounds(-180, 0, 0, 90, crs=WGS84)),
               Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs)):
             fc = points_to_line(
                 source, target=target, group_fields=fields, sort_fields=sorts,
@@ -2404,6 +2413,165 @@ class TestAdjust3DZ:
         assert len(source) == count
     # End test_adder method
 # End TestAdjust3DZ class
+
+
+class TestUnsplitLine:
+    """
+    Test Unsplit Line
+    """
+    @mark.slow
+    @mark.parametrize('fc_name, as_multi_part, count', [
+        ('roads_l', True, 198),
+        ('roads_l', False, 43_564),
+        ('roads_mp_l', True, 198),
+        ('roads_mp_l', False, 106_116),
+    ])
+    def test_line(self, world_features, mem_gpkg, fc_name, as_multi_part, count):
+        """
+        Test unsplit line
+        """
+        source = world_features[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
+        fields = 'ISO_CC',
+        stats = Average(source.primary_key_field),
+        result = unsplit_line(
+            source, target=target, group_fields=fields, statistics=stats,
+            as_multi_part=as_multi_part)
+        assert result.is_multi_part is as_multi_part
+        assert len(result) == count
+    # End test_line method
+
+    @mark.slow
+    @mark.parametrize('fc_name, fields, as_multi_part, count', [
+        ('road_seg_l', ('NID',), True, 336_572),
+        ('road_seg_l', ('TRAFFICDIR',), True, 4),
+        ('road_seg_l', ('PAVSTATUS',), True, 2),
+        ('road_seg_l', ('REVDATE',), True, 159),
+        ('road_seg_l', ('PAVSTATUS', 'TRAFFICDIR'), True, 8),
+        ('road_seg_l', ('NID',), False, 336_572),
+        ('road_seg_l', ('TRAFFICDIR',), False, 272_051),
+        ('road_seg_l', ('PAVSTATUS',), False, 348_159),
+        ('road_seg_l', ('REVDATE',), False, 264_118),
+        ('road_seg_l', ('PAVSTATUS', 'TRAFFICDIR'), False, 289_031),
+    ])
+    def test_line_nrn(self, nrn_geopackage, mem_gpkg, fc_name, fields, as_multi_part, count):
+        """
+        Test unsplit line
+        """
+        source = nrn_geopackage[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
+        result = unsplit_line(
+            source, target=target, group_fields=fields, statistics=[],
+            as_multi_part=as_multi_part)
+        assert result.is_multi_part is as_multi_part
+        assert len(result) == count
+    # End test_line_nrn method
+
+    @mark.parametrize('fc_name, as_multi_part, count', [
+        ('roads_l', True, 18),
+        ('roads_l', False, 625),
+        param('roads_mp_l', True, 23, marks=mark.slow),
+        param('roads_mp_l', False, 28_231, marks=mark.slow),
+    ])
+    @mark.parametrize('xy_tolerance', [
+        0.000_001,
+    ])
+    def test_line_extent(self, world_features, mem_gpkg, fc_name, as_multi_part, count, xy_tolerance):
+        """
+        Test unsplit line with Extent
+        """
+        source = world_features[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
+        fields = 'ISO_CC',
+        stats = Average(source.primary_key_field),
+        with Swap(Setting.EXTENT, Extent.from_bounds(-12.5, 7, 15, 27, crs=WGS84)):
+            result = unsplit_line(
+                source, target=target, group_fields=fields, statistics=stats,
+                as_multi_part=as_multi_part, xy_tolerance=xy_tolerance)
+        assert result.is_multi_part is as_multi_part
+        assert len(result) == count
+    # End test_line_extent method
+
+    @mark.zm
+    @mark.transform
+    @mark.parametrize('fc_name, auth_name, srs_id, flag, extent, count', [
+        ('transmission_4617_m_l', EPSG, 2955, False, (674555.1875, 5652839.5, 710282.9375, 5681615.5), 4),
+        ('transmission_4617_z_l', EPSG, 2955, False, (674555.1875, 5652839.5, 710282.9375, 5681615.5), 4),
+        ('transmission_4617_m_l', ESRI, 102179, False, (34973.9453125, 5647476.0, 70037.765625, 5675522.0), 4),
+        ('transmission_4617_z_l', ESRI, 102179, False, (34973.9453125, 5647476.0, 70037.765625, 5675522.0), 4),
+        ('transmission_4617_m_l', ESRI, 102179, True, (34970.6953125, 5647467.0, 70035.03125, 5675514.0), 4),
+        ('transmission_4617_z_l', ESRI, 102179, True, (34970.6953125, 5647467.0, 70035.03125, 5675514.0), 4),
+    ])
+    @mark.parametrize('output_z', [
+        OutputZOption.SAME,
+        param(OutputZOption.ENABLED, marks=mark.large),
+        param(OutputZOption.DISABLED, marks=mark.large),
+    ])
+    @mark.parametrize('output_m', [
+        OutputMOption.SAME,
+        param(OutputMOption.ENABLED, marks=mark.large),
+        param(OutputMOption.DISABLED, marks=mark.large),
+    ])
+    def test_output_crs(self, ntdb_zm_small, mem_gpkg, fc_name, auth_name,
+                        srs_id, flag, extent, count, output_z, output_m):
+        """
+        Test select with output CRS and different input spatial reference systems
+        """
+        source = ntdb_zm_small[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=fc_name)
+        fields = 'ENTITY', 'ENTITY_NAME', 'DATANAME'
+        stats = Average('ACCURACY'),
+        crs = CRS.from_authority(auth_name=auth_name, code=srs_id)
+        with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs),
+              Swap(Setting.OUTPUT_Z_OPTION, output_z),
+              Swap(Setting.OUTPUT_M_OPTION, output_m),
+              Swap(Setting.Z_VALUE, 123.456),
+              UseGrids(flag)):
+            zm = zm_config(source)
+            result = unsplit_line(
+                source, target=target, group_fields=fields, statistics=stats)
+            assert result.spatial_reference_system.srs_id == srs_id
+            assert result.spatial_reference_system.org_coord_sys_id == srs_id
+            assert len(result) == count
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
+            assert result.has_z == zm.z_enabled
+            assert result.has_m == zm.m_enabled
+    # End test_output_crs method
+# End TestUnsplitLine class
+
+
+class TestSplitLineAtPoint:
+    """
+    Test Split Line at Point
+    """
+    @mark.parametrize('source_name, operator_name, distance, count', [
+        ('transmission_10tm_l', 'toponymy_10tm_p', None, 66),
+        ('transmission_10tm_l', 'toponymy_10tm_p', 0, 66),
+        ('transmission_10tm_l', 'toponymy_10tm_p', 2000, 73),
+        ('transmission_10tm_l', 'toponymy_10tm_p', 10_000, 105),
+        ('transmission_10tm_l', 'toponymy_10tm_mp', None, 66),
+        ('transmission_10tm_l', 'toponymy_10tm_mp', 2000, 73),
+    ])
+    def test_point_no_distance(self, ntdb_zm_small, mem_gpkg, source_name, operator_name, distance, count):
+        """
+        Test splitting with points and no distance
+        """
+        source = ntdb_zm_small[source_name]
+        operator = ntdb_zm_small[operator_name]
+        target = FeatureClass(geopackage=mem_gpkg, name=source_name)
+        crs = CRS(6654)
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs):
+            result = split_line_at_point(
+                source, target=target, operator=operator, distance=distance)
+            assert result.has_z == source.has_z
+            assert result.has_m == source.has_m
+            assert len(result) == count
+    # End test_point_no_distance method
+# End TestSplitLineAtPoint class
 
 
 if __name__ == '__main__':  # pragma: no cover

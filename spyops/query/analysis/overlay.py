@@ -3,27 +3,44 @@
 Query Classes for analysis.overlay module
 """
 
+
+from abc import abstractmethod
+from collections import defaultdict
 from functools import cache, cached_property
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
+from fudgeo import MemoryGeoPackage
 from fudgeo.enumeration import ShapeType
+from shapely import MultiPoint
+from shapely.constructive import point_on_surface
+from shapely.strtree import STRtree
 
+from spyops.environment.base import FeatureClassProxy
+from spyops.environment.util import tolerance_scale_factor
 from spyops.geometry.config import geometry_config
+from spyops.geometry.extent import is_degenerate
+from spyops.geometry.vertex import get_midpoints
 from spyops.query.analysis.extract import QueryClip
-from spyops.query.base import AbstractSpatialAttribute
+from spyops.query.base import (
+    AbstractQueryFeatureClasses, AbstractQueryFeatureClassesPolygon,
+    AbstractSpatialAttribute, AbstractSpatialQuery)
+from spyops.query.mixin import CountOverlapMixin
 from spyops.query.planar import planarize_factory
 from spyops.shared.base import QueryConfig
 from spyops.shared.constant import EMPTY
-from spyops.shared.enumeration import AttributeOption, OutputTypeOption
+from spyops.shared.enumeration import (
+    AttributeOption, FieldCompareOption, OutputTypeOption)
 from spyops.shared.field import (
-    get_geometry_column_name, make_field_names, make_unique_fields,
-    validate_fields)
-from spyops.shared.hint import ELEMENT, FIELDS, XY_TOL
+    common_fields, get_geometry_column_name, make_field_names,
+    make_fields_nullable, make_unique_fields, validate_fields)
+from spyops.shared.hint import (
+    ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, XY_TOL)
 from spyops.shared.records import process_disjoint
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass, Field
+    from fudgeo import FeatureClass, Field, Table
+    from shapely.geometry.base import BaseGeometry
 
 
 class QueryErase(QueryClip):
@@ -47,7 +64,7 @@ class ClassicMixin:
     """
     Mixin for Shared Classic Capabilities
     """
-    # noinspection PyUnresolvedReferences
+    # noinspection unresolved-references
     def _get_unique_fields(self) -> FIELDS:
         """
         Get Unique Fields and Rename Primary Key Columns if included
@@ -56,17 +73,18 @@ class ClassicMixin:
             src_fields = self._get_fields(self.source)[1:]
             op_fields = self._get_fields(self.operator)[1:]
             op_fields = make_unique_fields(src_fields, op_fields)
-            return [*src_fields, *op_fields]
+            fields = [*src_fields, *op_fields]
         elif self._attr_option == AttributeOption.ONLY_FID:
-            return self.output_fid_source, self.output_fid_operator
+            fields = [self.output_fid_source, self.output_fid_operator]
         else:
             src_fields = self._get_fields(self.source)[1:]
             op_fields = self._get_fields(self.operator)[1:]
             op_fields = make_unique_fields(src_fields, op_fields)
-            return [*src_fields, *op_fields]
+            fields = [*src_fields, *op_fields]
+        return self._make_fields_nullable(fields)
     # End _get_unique_fields method
 
-    # noinspection PyUnresolvedReferences
+    # noinspection unresolved-references
     @cache
     def _field_names_and_count(self, element: ELEMENT) -> tuple[int, str, str]:
         """
@@ -79,7 +97,7 @@ class ClassicMixin:
         return 0, EMPTY, self._concatenate(geom_type, select_names)
     # End _field_names_and_count method
 
-    # noinspection PyUnresolvedReferences
+    # noinspection unresolved-references
     def _get_fields(self, element: ELEMENT) -> FIELDS:
         """
         Get Fields from Element based on Attribute Option
@@ -93,11 +111,11 @@ class ClassicMixin:
                 fields = [self.output_fid_operator]
         if self._attr_option in (AttributeOption.ALL, AttributeOption.ONLY_FID):
             fields = [element.primary_key_field, *fields]
-        # noinspection PyTypeChecker
+        # noinspection bad-return
         return fields
     # End _get_fields method
 
-    # noinspection PyUnresolvedReferences
+    # noinspection unresolved-references
     @property
     def input_fid_source(self) -> 'Field':
         """
@@ -106,7 +124,7 @@ class ClassicMixin:
         return self._input_fid_source
     # End input_fid_source property
 
-    # noinspection PyUnresolvedReferences
+    # noinspection unresolved-references
     @property
     def input_fid_operator(self) -> 'Field':
         """
@@ -195,6 +213,13 @@ class QueryUnionPairwise(QueryIntersectPairwise):
             output_type_option=OutputTypeOption.SAME)
     # End init built-in
 
+    def _make_fields_nullable(self, fields: FIELDS) -> FIELDS:
+        """
+        Make Fields Nullable
+        """
+        return make_fields_nullable(fields, in_place=False)
+    # End _make_fields_nullable method
+
     @property
     def target(self) -> 'FeatureClass':
         """
@@ -266,6 +291,13 @@ class BaseQuerySymmetricalDifference(AbstractSpatialAttribute):
         """
         return self._make_disjoint_select(self.operator)
     # End _disjoint_operator property
+
+    def _make_fields_nullable(self, fields: FIELDS) -> FIELDS:
+        """
+        Make Fields Nullable
+        """
+        return make_fields_nullable(fields, in_place=False)
+    # End _make_fields_nullable method
 
     def _get_insert_fields(self, element: 'FeatureClass') -> FIELDS:
         """
@@ -398,6 +430,174 @@ class QuerySymmetricalDifferenceClassic(
         return fields[1:]
     # End _get_insert_fields method
 # End QuerySymmetricalDifferenceClassic class
+
+
+class QueryCountOverlappingFeaturesPolygon(
+        CountOverlapMixin, AbstractQueryFeatureClassesPolygon):
+    """
+    Query Count Overlapping Features - Polygon
+    """
+    def __init__(self, source: FEATURE_CLASSES, target: 'FeatureClass',
+                 min_count: int, overlap: Optional['Table'],
+                 xy_tolerance: XY_TOL) -> None:
+        """
+        Initialize the QueryCountOverlappingFeaturesPolygon class
+        """
+        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        self._min_count: int = min_count
+        self._overlap: Optional['Table'] = overlap
+    # End init built-in
+
+    @staticmethod
+    def _make_tree(planarized: list) -> STRtree:
+        """
+        Make Tree from Planarized geometries
+        """
+        return STRtree(point_on_surface(planarized))
+    # End _make_tree method
+# End QueryCountOverlappingFeaturesPolygon class
+
+
+class AbstractQueryFeatureClassesGeneral(
+        CountOverlapMixin, AbstractQueryFeatureClasses):
+    """
+    Abstract Query Feature Classes General
+    """
+    def __init__(self, source: FEATURE_CLASSES, target: 'FeatureClass',
+                 min_count: int, overlap: Optional['Table'],
+                 xy_tolerance: XY_TOL) -> None:
+        """
+        Initialize the AbstractQueryFeatureClassesGeneral class
+        """
+        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        self._min_count: int = min_count
+        self._overlap: Optional['Table'] = overlap
+    # End init built-in
+    
+    @staticmethod
+    @abstractmethod
+    def _make_tree(planarized: list) -> STRtree:
+        """
+        Make Tree from Planarized geometries
+        """
+        pass
+    # End _make_tree method
+
+    def build_features(self) -> list[tuple['BaseGeometry', tuple]]:
+        """
+        Planarized Features - Lines
+        """
+        with MemoryGeoPackage.create() as scratch:
+            geoms, queries, grid_size = self._get_geoms(scratch)
+            if not len(geoms):
+                return []
+            if not (planarized := self._build_features(geoms)):
+                return []
+            results = self._add_attributes(planarized, queries, grid_size)
+        return results
+    # End build_features method
+
+    def _index_overlay(self, tree: STRtree, geoms: list,
+                       grid_size: GRID_SIZE) -> defaultdict[int, list[int]]:
+        """
+        Build cross-reference between planarized and other geometries
+        """
+        distance = self._get_within_distance(tree, grid_size)
+        intersects = tree.query(geoms, predicate='dwithin', distance=distance)
+        grouper = defaultdict(list)
+        for geom_idx, poly_idx in intersects.T.tolist():
+            grouper[poly_idx].append(geom_idx)
+        return grouper
+    # End _index_overlay method
+
+    def _get_within_distance(self, tree: STRtree,
+                             grid_size: GRID_SIZE) -> float:
+        """
+        Get Search Distance based on Grid Size when set otherwise derive
+        from the geometry and spatial reference system.
+        """
+        if grid_size:
+            return grid_size
+        milli = 10 ** -3
+        extent = MultiPoint(tree.geometries).bounds
+        srs = self.spatial_reference_system
+        if is_degenerate(extent) or srs is None:
+            return milli
+        fc = FeatureClassProxy(
+            extent=extent, spatial_reference_system=srs)
+        return tolerance_scale_factor(fc) * milli
+    # End _get_within_distance method
+
+    def _build_features(self, geoms: list['BaseGeometry']) \
+            -> list['BaseGeometry']:
+        """
+        Build Features
+        """
+        return list(geoms)
+    # End _build_features method
+# End AbstractQueryFeatureClassesGeneral class
+
+
+class QueryCountOverlappingFeaturesLine(AbstractQueryFeatureClassesGeneral):
+    """
+    Query Count Overlapping Features - Line
+    """
+    @staticmethod
+    def _make_tree(planarized: list) -> STRtree:
+        """
+        Make Tree from Planarized geometries
+        """
+        return STRtree(get_midpoints(planarized))
+    # End _make_tree method
+# End QueryCountOverlappingFeaturesLine class
+
+
+class QueryCountOverlappingFeaturesPoint(AbstractQueryFeatureClassesGeneral):
+    """
+    Query Count Overlapping Features - Point
+    """
+    @staticmethod
+    def _make_tree(planarized: list) -> STRtree:
+        """
+        Make Tree from Planarized geometries
+        """
+        return STRtree(planarized)
+    # End _make_tree method
+# End QueryCountOverlappingFeaturesPoint class
+
+
+class QueryUpdate(AbstractSpatialQuery):
+    """
+    Query Update
+    """
+    def _get_element_fields(self, element: ELEMENT) -> FIELDS:
+        """
+        Get Element Fields
+        """
+        return self._get_unique_fields()
+    # End _get_element_fields method
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        fields = common_fields(self.source, self.operator,
+                               option=FieldCompareOption.COMPATIBLE)
+        return make_fields_nullable(fields)
+    # End _get_unique_fields method
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert
+        """
+        elm = self.target
+        field_count, insert_field_names, _ = self._field_names_and_count(elm)
+        return self._make_insert(
+            elm.escaped_name, field_names=insert_field_names,
+            field_count=field_count)
+    # End insert property
+# End QueryUpdate class
 
 
 if __name__ == '__main__':  # pragma: no cover
