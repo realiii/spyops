@@ -28,7 +28,7 @@ from spyops.environment.context import Swap
 from spyops.shared.field import (
     FC_COUNT, FEAT_COUNT, ORIG_FID, ORIG_NAME, OVERLAP_FID)
 
-from tests.util import UseGrids, is_312_windows
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.overlay, mark.analysis]
@@ -429,7 +429,7 @@ class TestErase:
             result = erase(source=source, operator=operator, target=target)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -464,7 +464,7 @@ class TestErase:
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1229,7 +1229,7 @@ class TestIntersect:
                                algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1261,7 +1261,7 @@ class TestIntersect:
         with UseGrids(True):
             result = intersect(source=source, operator=operator, target=target,
                                algorithm_option=AlgorithmOption.PAIRWISE)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1315,7 +1315,7 @@ class TestIntersect:
                                algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1347,7 +1347,7 @@ class TestIntersect:
         with UseGrids(True):
             result = intersect(source=source, operator=operator, target=target,
                                algorithm_option=AlgorithmOption.CLASSIC)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1381,7 +1381,7 @@ class TestSymmetricalDifference:
 
     @mark.benchmark
     @mark.parametrize('option, count', [
-        (AlgorithmOption.CLASSIC, 7585 if is_312_windows() else 7593),
+        (AlgorithmOption.CLASSIC, 7585 if needs_tolerance_change() else 7593),
         (AlgorithmOption.PAIRWISE, 7475),
     ])
     def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
@@ -1502,11 +1502,11 @@ class TestSymmetricalDifference:
     # End test_xy_tolerance_setting_classic method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 128 if is_312_windows() else 133, 43),
+        ('hydro_a', 'hydro_zm_a', 128 if needs_tolerance_change() else 133, 43),
         ('structures_a', 'structures_zm_a', 30, 43),
         ('structures_p', 'structures_zm_p', 571, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 2, 40),
-        ('transmission_l', 'transmission_zm_l', 14 if is_312_windows() else 20, 43),
+        ('transmission_l', 'transmission_zm_l', 14 if needs_tolerance_change() else 20, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
                                      operator_name, feature_count, field_count):
@@ -1530,11 +1530,11 @@ class TestSymmetricalDifference:
     # End test_extent_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 128 if is_312_windows() else 133, 43),
+        ('hydro_a', 'hydro_zm_a', 128 if needs_tolerance_change() else 133, 43),
         ('structures_a', 'structures_zm_a', 34, 43),
         ('structures_p', 'structures_zm_p', 571, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 2, 40),
-        ('transmission_l', 'transmission_zm_l', 14 if is_312_windows() else 20, 43),
+        ('transmission_l', 'transmission_zm_l', 14 if needs_tolerance_change() else 20, 43),
     ])
     def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
                                     operator_name, feature_count, field_count):
@@ -1805,7 +1805,7 @@ class TestSymmetricalDifference:
                 algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1838,7 +1838,7 @@ class TestSymmetricalDifference:
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.PAIRWISE)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1889,7 +1889,7 @@ class TestSymmetricalDifference:
                 algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1922,7 +1922,7 @@ class TestSymmetricalDifference:
             result = symmetrical_difference(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1956,7 +1956,7 @@ class TestIdentity:
 
     @mark.benchmark
     @mark.parametrize('option, count', [
-        (AlgorithmOption.CLASSIC, 4607 if is_312_windows() else 4615),
+        (AlgorithmOption.CLASSIC, 4607 if needs_tolerance_change() else 4615),
         (AlgorithmOption.PAIRWISE, 4613),
     ])
     def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
@@ -2082,11 +2082,11 @@ class TestIdentity:
     # End test_xy_tolerance_setting_classic method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 150 if is_312_windows() else 156, 43),
+        ('hydro_a', 'hydro_zm_a', 150 if needs_tolerance_change() else 156, 43),
         ('structures_a', 'structures_zm_a', 31, 43),
         ('structures_p', 'structures_zm_p', 634, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
-        ('transmission_l', 'transmission_zm_l', 19 if is_312_windows() else 26, 43),
+        ('transmission_l', 'transmission_zm_l', 19 if needs_tolerance_change() else 26, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
                                      operator_name, feature_count, field_count):
@@ -2110,11 +2110,11 @@ class TestIdentity:
     # End test_extent_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 150 if is_312_windows() else 156, 43),
+        ('hydro_a', 'hydro_zm_a', 150 if needs_tolerance_change() else 156, 43),
         ('structures_a', 'structures_zm_a', 35, 43),
         ('structures_p', 'structures_zm_p', 634, 38),
         ('toponymy_mp', 'toponymy_zm_mp', 3, 40),
-        ('transmission_l', 'transmission_zm_l', 19 if is_312_windows() else 26, 43),
+        ('transmission_l', 'transmission_zm_l', 19 if needs_tolerance_change() else 26, 43),
     ])
     def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
                                     operator_name, feature_count, field_count):
@@ -2385,7 +2385,7 @@ class TestIdentity:
                 algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2418,7 +2418,7 @@ class TestIdentity:
             result = identity(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.PAIRWISE)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2469,7 +2469,7 @@ class TestIdentity:
                 algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2502,7 +2502,7 @@ class TestIdentity:
             result = identity(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2536,7 +2536,7 @@ class TestUnion:
 
     @mark.benchmark
     @mark.parametrize('option, count', [
-        (AlgorithmOption.CLASSIC, 7637 if is_312_windows() else 7645),
+        (AlgorithmOption.CLASSIC, 7637 if needs_tolerance_change() else 7645),
         (AlgorithmOption.PAIRWISE, 7526),
     ])
     def test_larger_inputs_extent(self, ntdb_zm, mem_gpkg, option, count):
@@ -2622,7 +2622,7 @@ class TestUnion:
     # End test_xy_tolerance_setting method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 151 if is_312_windows() else 157, 43),
+        ('hydro_a', 'hydro_zm_a', 151 if needs_tolerance_change() else 157, 43),
         ('structures_a', 'structures_zm_a', 31, 43),
     ])
     def test_extent_setting_pairwise(self, ntdb_zm_tile, mem_gpkg, source_name,
@@ -2646,7 +2646,7 @@ class TestUnion:
     # End test_extent_setting_pairwise method
 
     @mark.parametrize('source_name, operator_name, feature_count, field_count', [
-        ('hydro_a', 'hydro_zm_a', 151 if is_312_windows() else 157, 43),
+        ('hydro_a', 'hydro_zm_a', 151 if needs_tolerance_change() else 157, 43),
         ('structures_a', 'structures_zm_a', 35, 43),
     ])
     def test_extent_setting_classic(self, ntdb_zm_tile, mem_gpkg, source_name,
@@ -2934,7 +2934,7 @@ class TestUnion:
                 algorithm_option=AlgorithmOption.PAIRWISE)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2967,7 +2967,7 @@ class TestUnion:
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.PAIRWISE)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -3018,7 +3018,7 @@ class TestUnion:
                 algorithm_option=AlgorithmOption.CLASSIC)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -3051,7 +3051,7 @@ class TestUnion:
             result = union(
                 source=source, operator=operator, target=target,
                 algorithm_option=AlgorithmOption.CLASSIC)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001

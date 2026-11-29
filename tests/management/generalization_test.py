@@ -14,7 +14,7 @@ from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.management import dissolve
 from spyops.shared.stats import Average, Concatenate, First, Last, Mode
-from tests.util import UseGrids, is_312_windows
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.management, mark.generalization]
@@ -271,7 +271,7 @@ class TestDissolve:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == count
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001

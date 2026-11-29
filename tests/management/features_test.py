@@ -35,7 +35,7 @@ from spyops.shared.sort import Ascending
 from spyops.shared.stats import Average
 
 
-from tests.util import UseGrids, is_312_windows
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.management, mark.features]
@@ -126,7 +126,7 @@ class TestMultiPartToSinglePart:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) > len(source)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -346,7 +346,7 @@ class TestCopyFeatures:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == len(source)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -2533,7 +2533,7 @@ class TestUnsplitLine:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == count
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001

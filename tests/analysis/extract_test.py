@@ -12,7 +12,7 @@ from fudgeo.enumeration import ShapeType, FieldType
 from numpy import array, isnan
 from pyproj import CRS
 from pytest import approx, mark, param, raises
-from tests.util import is_312_windows
+from tests.util import needs_tolerance_change
 
 from spyops.analysis import (
     clip, select, split, split_by_attributes, table_select)
@@ -251,7 +251,7 @@ class TestSelect:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == len(source)
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -472,7 +472,7 @@ class TestSplitByAttributes:
             first, *_ = result
             assert first.spatial_reference_system.srs_id == srs_id
             assert first.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -909,7 +909,7 @@ class TestClip:
             result = clip(source=source, operator=operator, target=target)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -943,7 +943,7 @@ class TestClip:
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1311,7 +1311,7 @@ class TestSplit:
             first, *_ = result
             assert first.spatial_reference_system.srs_id == srs_id
             assert first.spatial_reference_system.org_coord_sys_id == srs_id
-            if is_312_windows():
+            if needs_tolerance_change():
                 tol = 1
             else:
                 tol = 0.001
@@ -1344,7 +1344,7 @@ class TestSplit:
         else:
             tol = 0.001
 
-        if is_312_windows():
+        if needs_tolerance_change():
             tol *= 1000
         with UseGrids(True):
             result, = split(source=source, operator=operator, field='DATANAME', geopackage=mem_gpkg)
