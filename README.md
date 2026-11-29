@@ -15,7 +15,7 @@ For a short introduction to the way in which GeoPackages are handled in `spyops`
 
 ## Python Compatibility
 
-The `spyops` library is compatible with Python 3.12 to 3.14.  Developed and 
+The `spyops` library is compatible with Python 3.12 to 3.15.  Developed and 
 tested on **macOS** and **Windows**, should be fine on **Linux** too.
 
 
@@ -25,7 +25,7 @@ MIT
 
 
 ## Capabilities
-- [3D - Features](https://github.com/realiii/spyops/wiki/3D#features) (v0.3.0)
+- [3D - Features](https://github.com/realiii/spyops/wiki/3D#features)
 - [Analysis - Extract](https://github.com/realiii/spyops/wiki/Analysis#extract)
 - [Analysis - Overlay](https://github.com/realiii/spyops/wiki/Analysis#overlay)
 - [Analysis - Proximity](https://github.com/realiii/spyops/wiki/Analysis#proximity)
@@ -43,14 +43,14 @@ MIT
 - [Management - Generalization](https://github.com/realiii/spyops/wiki/Data-Management#generalization)
 - [Management - Indexes](https://github.com/realiii/spyops/wiki/Data-Management#indexes)
 - [Management - Projections and Transformations](https://github.com/realiii/spyops/wiki/Data-Management#projections-and-transformations)
-- [Management - Sampling](https://github.com/realiii/spyops/wiki/Data-Management#sampling) (v0.3.0)
+- [Management - Sampling](https://github.com/realiii/spyops/wiki/Data-Management#sampling)
 - [Management - Table](https://github.com/realiii/spyops/wiki/Data-Management#table)
 - [Management - Workspace](https://github.com/realiii/spyops/wiki/Data-Management#workspace)
 - [Settings](https://github.com/realiii/spyops/wiki/Settings)
 
 
 ## Release History
-### v0.3.0 (wip)
+### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)
 - added `generate_transects_along_lines` (Management - Sampling)
 - added `generate_rectangles_along_lines` (Management - Sampling)

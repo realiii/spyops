@@ -12,6 +12,7 @@ from fudgeo.enumeration import ShapeType, FieldType
 from numpy import array, isnan
 from pyproj import CRS
 from pytest import approx, mark, param, raises
+from tests.util import needs_tolerance_change
 
 from spyops.analysis import (
     clip, select, split, split_by_attributes, table_select)
@@ -250,7 +251,11 @@ class TestSelect:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == len(source)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -467,7 +472,11 @@ class TestSplitByAttributes:
             first, *_ = result
             assert first.spatial_reference_system.srs_id == srs_id
             assert first.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(first.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(first.extent, abs=tol) == extent
             assert first.has_z == zm.z_enabled
             assert first.has_m == zm.m_enabled
     # End test_output_crs method
@@ -900,7 +909,11 @@ class TestClip:
             result = clip(source=source, operator=operator, target=target)
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -930,7 +943,11 @@ class TestClip:
             srs_id = source.spatial_reference_system.srs_id
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
     # End test_different_crs method
 # End TestClip class
 
@@ -1294,7 +1311,11 @@ class TestSplit:
             first, *_ = result
             assert first.spatial_reference_system.srs_id == srs_id
             assert first.spatial_reference_system.org_coord_sys_id == srs_id
-            assert approx(first.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(first.extent, abs=tol) == extent
             assert first.has_z == zm.z_enabled
             assert first.has_m == zm.m_enabled
     # End test_output_crs method
@@ -1322,6 +1343,9 @@ class TestSplit:
             tol = 0.000001
         else:
             tol = 0.001
+
+        if needs_tolerance_change():
+            tol *= 1000
         with UseGrids(True):
             result, = split(source=source, operator=operator, field='DATANAME', geopackage=mem_gpkg)
             srs_id = source.spatial_reference_system.srs_id

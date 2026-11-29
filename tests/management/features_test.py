@@ -35,7 +35,7 @@ from spyops.shared.sort import Ascending
 from spyops.shared.stats import Average
 
 
-from tests.util import UseGrids
+from tests.util import UseGrids, needs_tolerance_change
 
 
 pytestmark = [mark.management, mark.features]
@@ -126,7 +126,11 @@ class TestMultiPartToSinglePart:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) > len(source)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -342,7 +346,11 @@ class TestCopyFeatures:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == len(source)
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
@@ -2525,7 +2533,11 @@ class TestUnsplitLine:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == count
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method

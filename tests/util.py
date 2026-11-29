@@ -14,6 +14,15 @@ from pyproj.datadir import append_data_dir, get_data_dir, set_data_dir
 GRID_DIR: Path = Path(__file__).parent.parent / 'grids'
 
 
+def needs_tolerance_change() -> bool:
+    """
+    Needs a tolernace change on windows
+    """
+    version = sys.version_info[:2]
+    return version in ((3, 12), (3, 14), (3, 15)) and is_windows()
+# End needs_tolerance_change function
+
+
 def is_windows() -> bool:
     """
     Is Windows

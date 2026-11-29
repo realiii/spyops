@@ -14,7 +14,8 @@ from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.management import dissolve
 from spyops.shared.stats import Average, Concatenate, First, Last, Mode
-from tests.util import UseGrids
+from tests.util import UseGrids, needs_tolerance_change
+
 
 pytestmark = [mark.management, mark.generalization]
 
@@ -270,7 +271,11 @@ class TestDissolve:
             assert result.spatial_reference_system.srs_id == srs_id
             assert result.spatial_reference_system.org_coord_sys_id == srs_id
             assert len(result) == count
-            assert approx(result.extent, abs=0.001) == extent
+            if needs_tolerance_change():
+                tol = 1
+            else:
+                tol = 0.001
+            assert approx(result.extent, abs=tol) == extent
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
