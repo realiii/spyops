@@ -5,7 +5,7 @@ Internal functions for conversion package
 
 
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeAlias, Union
+from typing import TYPE_CHECKING, Union
 
 from fudgeo import FeatureClass
 from fudgeo.context import ExecuteMany
@@ -19,8 +19,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from spyops.query.conversion.json import AbstractQueryGeoJSONToFeatures
 
 
-QUERY: TypeAlias = Union[
-    'AbstractQueryGPXToFeatures', 'AbstractQueryGeoJSONToFeatures']
+type QUERY = Union[
+    AbstractQueryGPXToFeatures, AbstractQueryGeoJSONToFeatures]
 
 
 def _to_features(source: Path, query: QUERY) -> FeatureClass:

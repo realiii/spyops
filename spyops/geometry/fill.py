@@ -4,7 +4,7 @@ Fill Missing Z Values
 """
 
 
-from typing import Callable, TYPE_CHECKING, TypeAlias
+from typing import Callable, TYPE_CHECKING
 
 from fudgeo.enumeration import ShapeType
 from fudgeo.geometry import (
@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
 
 
-MATCHER: TypeAlias = Callable[[VALUES], 'ndarray']
+type MATCHER = Callable[[VALUES], ndarray]
 
 
 def _to_gpkg(features: list[tuple]) -> list[tuple[int, bytes]]:

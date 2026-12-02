@@ -4,7 +4,7 @@ Type Hints
 """
 
 
-from typing import Optional, TYPE_CHECKING, Type, TypeAlias, Union
+from typing import TYPE_CHECKING
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -26,61 +26,59 @@ if TYPE_CHECKING:  # pragma: no cover
     from spyops.shared.stats import AbstractStatisticField
 
 
-DISTANCE: TypeAlias = Union[
-    'LinearUnit', 'DecimalDegrees', 'Field', str, float, int]
-PLACEMENT: TypeAlias = Union['LinearUnit', 'DecimalDegrees', 'Field', float]
-UNIT: TypeAlias = Union['LinearUnit', 'DecimalDegrees']
-UNIT_INPUT = Union['LinearUnit', 'DecimalDegrees', str, float, int]
-RADIUS: TypeAlias = UNIT_INPUT
-UNIT_TOLERANCE: TypeAlias = UNIT_INPUT
-TRANSECT_LENGTH: TypeAlias = UNIT_INPUT
-RECT_LENGTH: TypeAlias = UNIT_INPUT
-RECT_WIDTH: TypeAlias = UNIT_INPUT
-VALUES: TypeAlias = Union[list[float], tuple[float, ...], 'ndarray']
+type NUMBER = float | int
+type UNIT = LinearUnit | DecimalDegrees
+type PLACEMENT = UNIT | Field | NUMBER
+type DISTANCE = PLACEMENT | str
+type UNIT_INPUT = UNIT | str | NUMBER
+type RADIUS = UNIT_INPUT
+type UNIT_TOLERANCE = UNIT_INPUT
+type TRANSECT_LENGTH = UNIT_INPUT
+type RECT_LENGTH = UNIT_INPUT
+type RECT_WIDTH = UNIT_INPUT
+type VALUES = list[NUMBER] | tuple[NUMBER, ...] | ndarray
 
-UPDATES_SHAPELY: TypeAlias = list[tuple[
-    int, Optional[Union['BaseGeometry', 'BaseMultipartGeometry']]]]
-UPDATES_FUDGEO: TypeAlias = list[tuple[int, 'AbstractGeometry']]
+type UPDATES_SHAPELY = list[tuple[int, BaseGeometry | BaseMultipartGeometry | None]]
+type UPDATES_FUDGEO = list[tuple[int, AbstractGeometry]]
 
-NAMES: TypeAlias = list[str] | tuple[str, ...]
-NUMBER: TypeAlias = float | int
-RECLASS_TABLE: TypeAlias = (list[tuple[NUMBER, NUMBER]] | tuple[tuple[NUMBER, NUMBER], ...])
-OPT_NUMBER: TypeAlias = NUMBER | None
+type NAMES = list[str] | tuple[str, ...]
+type RECLASS_TABLE = (list[tuple[NUMBER, NUMBER]] | tuple[tuple[NUMBER, NUMBER], ...])
+type OPT_NUMBER = NUMBER | None
 
-XY_TOL: TypeAlias = OPT_NUMBER
-Z_TOL: TypeAlias = OPT_NUMBER
-M_TOL: TypeAlias = OPT_NUMBER
-GRID_SIZE: TypeAlias = OPT_NUMBER
+type XY_TOL = OPT_NUMBER
+type Z_TOL = OPT_NUMBER
+type M_TOL = OPT_NUMBER
+type GRID_SIZE = OPT_NUMBER
 
-ELEMENT: TypeAlias = Union['Table', 'FeatureClass']
-ELEMENTS: TypeAlias = list[ELEMENT] | tuple[ELEMENT, ...]
-FEATURE_CLASSES: TypeAlias = list['FeatureClass'] | tuple['FeatureClass', ...]
-EXTENT: TypeAlias = tuple[NUMBER, NUMBER, NUMBER, NUMBER]
-FIELD_NAMES: TypeAlias = NAMES
-OPT_FIELD_STR: TypeAlias = Optional[Union['Field', str]]
-OPT_FIELD: TypeAlias = Optional['Field']
-FIELDS: TypeAlias = list['Field'] | tuple['Field', ...]
-STATS_FIELDS: TypeAlias = list['AbstractStatisticField'] | tuple['AbstractStatisticField', ...]
-SORT_FIELDS: TypeAlias = list['AbstractSortField'] | tuple['AbstractSortField', ...]
-GPKG: TypeAlias = Union['GeoPackage', 'MemoryGeoPackage']
+type ELEMENT = Table | FeatureClass
+type ELEMENTS = list[ELEMENT] | tuple[ELEMENT, ...]
+type FEATURE_CLASSES = list[FeatureClass] | tuple[FeatureClass, ...]
+type EXTENT = tuple[NUMBER, NUMBER, NUMBER, NUMBER]
+type FIELD_NAMES = NAMES
+type OPT_FIELD = Field | None
+type OPT_FIELD_STR = OPT_FIELD | None
+type FIELDS = list[Field] | tuple[Field, ...]
+type STATS_FIELDS = list[AbstractStatisticField] | tuple[AbstractStatisticField, ...]
+type SORT_FIELDS = list[AbstractSortField] | tuple[AbstractSortField, ...]
+type GPKG = GeoPackage | MemoryGeoPackage
 
 
-POLYGONS: TypeAlias = list['Polygon'] | list['MultiPolygon']
-LINES: TypeAlias = list['ShapelyLineString'] | list['MultiLineString']
-POINTS: TypeAlias = list['ShapelyPoint'] | list['MultiPoint']
+type POLYGONS = list[Polygon] | list[MultiPolygon]
+type LINES = list[ShapelyLineString] | list[MultiLineString]
+type POINTS = list[ShapelyPoint] | list[MultiPoint]
 
 
-FEATURES: TypeAlias = list[tuple['AbstractGeometry', int]]
-LINE: TypeAlias = Union['LineString', 'LineStringZ', 'LineStringM', 'LineStringZM']
-LINE_TYPE: TypeAlias = Union[Type['LineString'], Type['LineStringZ'], Type['LineStringM'], Type['LineStringZM']]
-MULTILINE: TypeAlias = Union['MultiLineString', 'MultiLineStringZ', 'MultiLineStringM', 'MultiLineStringZM']
-MULTILINE_TYPE: TypeAlias = Union[Type['MultiLineString'], Type['MultiLineStringZ'], Type['MultiLineStringM'], Type['MultiLineStringZM']]
-POINT: TypeAlias = Union['Point', 'PointZ', 'PointM', 'PointZM']
-POINT_TYPE: TypeAlias = Union[Type['Point'], Type['PointZ'], Type['PointM'], Type['PointZM']]
-POLY: TypeAlias = Union['Polygon', 'PolygonZ', 'PolygonM', 'PolygonZM']
-POLY_TYPE: TypeAlias = Union[Type['Polygon'], Type['PolygonZ'], Type['PolygonM'], Type['PolygonZM']]
-MULTIPOLY: TypeAlias = Union['MultiPolygon', 'MultiPolygonZ', 'MultiPolygonM', 'MultiPolygonZM']
-MULTIPOLY_TYPE: TypeAlias = Union[Type['MultiPolygon'], Type['MultiPolygonZ'], Type['MultiPolygonM'], Type['MultiPolygonZM']]
+type FEATURES = list[tuple[AbstractGeometry, int]]
+type LINE = LineString | LineStringZ | LineStringM | LineStringZM
+type LINE_TYPE = type[LineString] | type[LineStringZ] | type[LineStringM] | type[LineStringZM]
+type MULTILINE = MultiLineString | MultiLineStringZ | MultiLineStringM | MultiLineStringZM
+type MULTILINE_TYPE = type[MultiLineString] | type[MultiLineStringZ] | type[MultiLineStringM] | type[MultiLineStringZM]
+type POINT = Point | PointZ | PointM | PointZM
+type POINT_TYPE = type[Point] | type[PointZ] | type[PointM] | type[PointZM]
+type POLY = Polygon | PolygonZ | PolygonM | PolygonZM
+type POLY_TYPE = type[Polygon] | type[PolygonZ] | type[PolygonM] | type[PolygonZM]
+type MULTIPOLY = MultiPolygon | MultiPolygonZ | MultiPolygonM | MultiPolygonZM
+type MULTIPOLY_TYPE = type[MultiPolygon] | type[MultiPolygonZ] | type[MultiPolygonM] | type[MultiPolygonZM]
 
 
 if __name__ == '__main__':  # pragma: no cover

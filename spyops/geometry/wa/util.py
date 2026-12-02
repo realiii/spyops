@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from functools import cache
 from math import nan
 from operator import itemgetter
-from typing import Callable, TYPE_CHECKING, TypeAlias, Union
+from typing import Callable, TYPE_CHECKING, Union
 
 from bottleneck import nanmean
 from numpy import ndarray
@@ -25,8 +25,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from shapely.geometry.base import BaseGeometry, BaseMultipartGeometry
 
 
-GEOM: TypeAlias = Union[ndarray, list['BaseGeometry'],
-                        tuple['BaseGeometry', ...], 'BaseGeometry']
+type GEOM = Union[ndarray, list[BaseGeometry],
+                  tuple[BaseGeometry, ...], BaseGeometry]
 
 
 def ensure_iterable(geom: GEOM) -> tuple[bool, list]:
