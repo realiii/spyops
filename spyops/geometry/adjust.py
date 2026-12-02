@@ -4,7 +4,7 @@ Adjust Z
 """
 
 
-from typing import Callable, TYPE_CHECKING, TypeAlias
+from typing import Callable, TYPE_CHECKING
 
 from fudgeo.enumeration import ShapeType
 from fudgeo.geometry import (
@@ -18,7 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
 
 
-ADJUSTER: TypeAlias = Callable[['ndarray'], 'ndarray']
+type ADJUSTER = Callable[[ndarray], ndarray]
 
 
 def _to_gpkg(features: list[tuple]) -> list[tuple[int, bytes]]:

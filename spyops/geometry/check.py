@@ -5,7 +5,7 @@ Geometry Checks
 
 
 from collections import defaultdict
-from typing import Any, TYPE_CHECKING, TypeAlias, Union
+from typing import Any, TYPE_CHECKING, Union
 
 from bottleneck import allnan, anynan
 from fudgeo.constant import FETCH_SIZE
@@ -35,7 +35,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
 
 
-RECORDS: TypeAlias = list[tuple[int, str]]
+type RECORDS = list[tuple[int, str]]
 
 
 def _is_empty(geom: Any) -> bool:

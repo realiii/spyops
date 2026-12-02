@@ -4,7 +4,7 @@ Repair Geometry
 """
 
 
-from typing import Callable, Optional, TYPE_CHECKING, TypeAlias
+from typing import Callable, Optional, TYPE_CHECKING
 
 from fudgeo import FeatureClass
 from fudgeo.constant import FETCH_SIZE
@@ -29,9 +29,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
 
 
-IDENTIFIERS: TypeAlias = list[tuple[int]]
-DELETES: TypeAlias = list[int]
-EMPTIES: TypeAlias = list[int]
+type IDENTIFIERS = list[tuple[int]]
+type DELETES = list[int]
+type EMPTIES = list[int]
 
 
 def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \

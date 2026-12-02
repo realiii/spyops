@@ -5,7 +5,7 @@ Internal functions for analysis package
 
 
 from collections import defaultdict
-from typing import Callable, TYPE_CHECKING, TypeAlias, Union
+from typing import Callable, TYPE_CHECKING, Union
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage, Table
 from fudgeo.constant import FETCH_SIZE
@@ -53,8 +53,8 @@ if TYPE_CHECKING:  # pragma: no cover
         QueryIntersectClassic, QueryIntersectPairwise)
 
 
-QUERY_INT: TypeAlias = Union['QueryIntersectClassic', 'QueryIntersectPairwise']
-QUERY_SYM: TypeAlias = Union[
+type QUERY_INT = Union[QueryIntersectClassic, QueryIntersectPairwise]
+type QUERY_SYM = Union[
     QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise]
 
 
