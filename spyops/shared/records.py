@@ -198,7 +198,7 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             results = [(geom, attrs) for geom, (_, *attrs) in
                        zip(geometries, features)]
-            extend_features(results, records=records, config=query.config)
+            extend_records(results, records=records, config=query.config)
             executor(sql=insert_sql, data=records)
             records.clear()
 # End process_disjoint function
