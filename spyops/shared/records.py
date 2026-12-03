@@ -11,7 +11,7 @@ from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 from fudgeo.geometry import PointM, PointZM
 from fudgeo.geometry.point import MultiPointM, MultiPointZM
-from shapely import GeometryCollection
+from shapely import GeometryCollection, set_srid
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
 
@@ -87,8 +87,45 @@ def extend_records(results: list[tuple], records: list[tuple],
     """
     Extend Records
     """
-    srs_id = config.srs_id
-    cls = config.geometry_cls
+    if not (refined := _refine_results(results, config)):
+        return
+    if not (caster := config.caster):
+        srs_id = config.srs_id
+        cls = config.geometry_cls
+        refined = _extend_measures(refined, cls)
+        records.extend([(cls.from_wkb(geom.wkb, srs_id=srs_id), *attrs)
+                        for geom, attrs in refined])
+    else:
+        geoms, attributes = zip(*refined)
+        geoms = caster(geoms)
+        records.extend([(geom, *attrs)
+                        for geom, attrs in zip(geoms, attributes)])
+# End extend_records function
+
+
+def extend_features(results: list[tuple], records: list[tuple],
+                    config: 'GeometryConfig') -> None:
+    """
+    Extend features (fills records with shapely geometries)
+    """
+    if not (refined := _refine_results(results, config)):
+        return
+    if not (caster := config.caster):
+        refined = _extend_measures(refined, config.geometry_cls)
+        geoms, attributes = zip(*refined)
+    else:
+        geoms, attributes = zip(*refined)
+        geoms = caster(geoms)
+    geoms = set_srid(geoms, config.srs_id)
+    records.extend([(geom, *attrs) for geom, attrs in zip(geoms, attributes)])
+# End extend_features function
+
+
+def _refine_results(results: list[tuple], config: GeometryConfig) \
+        -> list[tuple['BaseGeomety', tuple]]:
+    """
+    Refine Results
+    """
     combiner = config.combiner
     is_multi = config.is_multi
     types = _, multi_cls = config.filter_types
@@ -108,18 +145,8 @@ def extend_records(results: list[tuple], records: list[tuple],
             refined.append((geom, attrs))
         else:
             refined.extend([(g, attrs) for g in get_geoms_iter(geom)])
-    if not refined:
-        return
-    if not config.caster:
-        refined = _extend_measures(refined, cls)
-        records.extend([(cls.from_wkb(geom.wkb, srs_id=srs_id), *attrs)
-                        for geom, attrs in refined])
-    else:
-        geoms, attributes = zip(*refined)
-        geoms = config.caster(geoms)
-        records.extend([(geom, *attrs)
-                        for geom, attrs in zip(geoms, attributes)])
-# End extend_records function
+    return refined
+# End _refine_results function
 
 
 def _extend_measures(refined: list, cls: Type['AbstractGeometry']) -> list:
@@ -171,7 +198,7 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             results = [(geom, attrs) for geom, (_, *attrs) in
                        zip(geometries, features)]
-            extend_records(results, records=records, config=query.config)
+            extend_features(results, records=records, config=query.config)
             executor(sql=insert_sql, data=records)
             records.clear()
 # End process_disjoint function
