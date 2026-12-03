@@ -5,8 +5,8 @@ Field
 
 
 from fudgeo import FeatureClass, Field
-from fudgeo.constant import COMMA_SPACE
-from fudgeo.enumeration import FieldType, ShapeType
+from fudgeo.constant import COMMA_SPACE, SHAPELY
+from fudgeo.enumeration import FieldType, OnInvalid, ShapeType
 
 from spyops.shared.enumeration import FieldCompareOption
 from spyops.shared.hint import ELEMENT, FIELDS, FLEX_FIELDS, NAMES
@@ -333,15 +333,20 @@ def add_key_fields(fields: list[Field], key_fields: FIELDS) -> FIELDS:
 # End add_key_fields function
 
 
-def get_geometry_column_name(feature_class: FeatureClass,
-                             include_geom_type: bool = False) -> str:
+def get_geometry_column_name(feature_class: FeatureClass, *,
+                             include_geom_type: bool = False,
+                             as_shapely: bool = False,
+                             on_invalid: OnInvalid = OnInvalid.raise_) -> str:
     """
     Get Geometry Column Name
     """
     name = feature_class.geometry_column_name
     if not include_geom_type:
         return name
-    return f'{name} "[{feature_class.geometry_type}]"'
+    geometry_type = feature_class.geometry_type
+    if as_shapely:
+        geometry_type = f'{SHAPELY}{geometry_type}{on_invalid.title()}'
+    return f'{name} "[{geometry_type}]"'
 # End get_geometry_column_name function
 
 
