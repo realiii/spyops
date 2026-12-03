@@ -8,7 +8,7 @@ from functools import cache, cached_property
 from typing import Generator, TYPE_CHECKING
 
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
-from numpy import array, isin
+from numpy import array, asarray, isin
 
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.query.base import AbstractElementGroupQuery, BaseQuerySelect
@@ -405,7 +405,7 @@ class QuerySummarizeWithinFeatureClass(BaseQuerySelect):
         if not features:
             return array([]), array([])
         geometries, fids = zip(*features)
-        return array(geometries, dtype=object), array(fids, dtype=int)
+        return asarray(geometries, dtype=object), array(fids, dtype=int)
     # End _get_source_data method
 
     @property
