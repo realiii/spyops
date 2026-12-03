@@ -378,7 +378,7 @@ class QuerySummarizeWithinFeatureClass(BaseQuerySelect):
             return
         visited = set()
         # NOTE select all fields except primary key
-        cursor = self._summary.select(self._summary.fields[1:])
+        cursor = self._summary.select(fields=self._summary.fields[1:])
         while records := cursor.fetchmany(FETCH_SIZE):
             orig_fids, *_ = zip(*records)
             visited.update(orig_fids)

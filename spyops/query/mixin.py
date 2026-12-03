@@ -959,7 +959,7 @@ class NearMixin:
         fids = []
         groups = []
         geometries = []
-        cursor = feature_class.select(fields)
+        cursor = feature_class.select(fields=fields)
         while features := cursor.fetchmany(FETCH_SIZE):
             if not (features := filter_features(features)):
                 continue
