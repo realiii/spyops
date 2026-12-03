@@ -161,5 +161,18 @@ def is_degenerate(extent: EXTENT) -> bool:
 # End is_degenerate function
 
 
+def extent_from_bounds(bounds: list[EXTENT]) -> EXTENT:
+    """
+    Extent from Bounds Tuples
+    """
+    if not bounds:
+        return nan, nan, nan, nan
+    min_xs, min_ys, max_xs, max_ys = zip(*bounds)
+    xs = *min_xs, *max_xs
+    ys = *min_ys, *max_ys
+    return nanmin(xs), nanmin(ys), nanmax(xs), nanmax(ys)
+# End extent_from_bounds function
+
+
 if __name__ == '__main__':  # pragma: no cover
     pass
