@@ -9,7 +9,7 @@ from fudgeo.constant import COMMA_SPACE
 from fudgeo.enumeration import FieldType, ShapeType
 
 from spyops.shared.enumeration import FieldCompareOption
-from spyops.shared.hint import ELEMENT, FIELDS, FIELD_NAMES, NAMES
+from spyops.shared.hint import ELEMENT, FIELDS, FLEX_FIELDS, NAMES
 from spyops.shared.util import make_unique_name, safe_float, safe_int
 
 
@@ -38,7 +38,7 @@ ALIAS_TYPE_LUT: dict[tuple[str, ...], str] = {
     ('int', FieldType.integer.casefold(), 'bigint', 'int2',
      'int4', 'int8'): FieldType.integer,
 }
-TYPE_ALIAS_LUT: dict[str, NAMES] = {
+TYPE_ALIAS_LUT: dict[str, tuple[str, ...]] = {
     v: k for k, v in ALIAS_TYPE_LUT.items()}
 
 
@@ -230,7 +230,7 @@ GNSS_POLY_LINE_FIELDS: FIELDS = (
 )
 
 
-def validate_fields(element: ELEMENT, fields: FIELDS | FIELD_NAMES,
+def validate_fields(element: ELEMENT, fields: FLEX_FIELDS,
                     exclude_geometry: bool = True,
                     exclude_primary: bool = True) -> FIELDS:
     """
@@ -244,6 +244,7 @@ def validate_fields(element: ELEMENT, fields: FIELDS | FIELD_NAMES,
         fields = fields,
     for f in fields:
         if not isinstance(f, (Field, str)):
+            # noinspection unreachable-code
             continue
         # noinspection unresolved-references
         name = getattr(f, 'name', f).casefold()
