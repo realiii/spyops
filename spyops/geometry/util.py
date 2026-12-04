@@ -20,7 +20,7 @@ from shapely.predicates import is_empty, is_valid
 from spyops.geometry.enumeration import DimensionOption
 from spyops.shared.hint import VALUES
 from spyops.shared.keywords import GEOMS_ATTR
-from spyops.shared.util import find_slice_indexes, make_none_mask
+from spyops.shared.util import find_slice_indexes, is_empty_or_none
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -122,10 +122,8 @@ def get_validity(geoms: 'ndarray', transformer: Callable | None) -> 'ndarray':
     """
     if transformer is None:
         return ones(len(geoms), dtype=bool)
-    mask_none = make_none_mask(geoms)
-    mask_empty = is_empty(geoms)
     mask_invalid = ~is_valid(geoms)
-    return ~(mask_none | mask_empty | mask_invalid)
+    return ~(is_empty_or_none(geoms) | mask_invalid)
 # End get_validity function
 
 

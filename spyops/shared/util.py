@@ -15,6 +15,7 @@ from fudgeo.util import NAME_MATCHER
 from numpy import (
     arange, array, diff, full, isfinite, lexsort, ndarray, nonzero, repeat,
     unique)
+from shapely.predicates import is_empty
 
 from spyops.shared.constant import DOUBLE_UNDER, UNDERSCORE
 from spyops.shared.hint import EXTENT, GPKG
@@ -224,6 +225,14 @@ def make_none_mask(values: 'ndarray') -> 'ndarray':
     # NOTE this is the way
     return values == None
 # End make_none_mask function
+
+
+def is_empty_or_none(geoms: 'ndarray') -> 'ndarray':
+    """
+    Is Empty or is None
+    """
+    return make_none_mask(geoms) | is_empty(geoms)
+# End is_empty_or_none function
 
 
 if __name__ == '__main__':  # pragma: no cover

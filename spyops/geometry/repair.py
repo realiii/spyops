@@ -22,7 +22,7 @@ from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.hint import UPDATES_FUDGEO, UPDATES_SHAPELY
-from spyops.shared.util import make_none_mask
+from spyops.shared.util import is_empty_or_none, make_none_mask
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -327,7 +327,7 @@ def _track_updates_empties(geoms: 'ndarray', *, ids: 'ndarray',
     """
     Track Updates and Empties
     """
-    mask = is_empty(geoms) | make_none_mask(geoms)
+    mask = is_empty_or_none(geoms)
     empties.extend(ids[mask])
     updates.extend(list(zip(ids[~mask], geoms[~mask])))
 # End _track_updates_empties function

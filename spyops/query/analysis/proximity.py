@@ -55,7 +55,7 @@ from spyops.shared.hint import (
 from spyops.shared.keywords import (
     CRS_KEY, END_OPTION, GROUP_VALUE, INCLUDE_LINE, RESOLUTION, SHAPE_TYPE_KEY,
     SIDE_OPTION)
-from spyops.shared.util import get_smallest_indexes, make_none_mask
+from spyops.shared.util import get_smallest_indexes, is_empty_or_none
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -251,7 +251,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         Filter out None and Empty Geometries, Dissolve groups of Polygons,
         and then Apply Transform
         """
-        mask = ~(make_none_mask(geoms) | is_empty(geoms))
+        mask = ~is_empty_or_none(geoms)
         if not mask.any():
             return {}
         geometries, ids = self._dissolve_polygons(geoms[mask], ids[mask])
