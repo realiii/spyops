@@ -69,8 +69,8 @@ def get_coords_and_slices(geoms: Union['ndarray', 'GeometrySequence', list], *,
 # End get_coords_and_slices method
 
 
-def to_shapely(features: list[tuple], transformer: Callable | None,
-               *, option: DimensionOption = DimensionOption.SAME,
+def to_shapely(features: list[tuple], *, transformer: Callable | None,
+               option: DimensionOption = DimensionOption.SAME,
                on_invalid: str = 'raise', extent: Optional['Polygon'] = None) \
         -> tuple[list[tuple], 'ndarray']:
     """
