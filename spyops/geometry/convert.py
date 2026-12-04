@@ -11,6 +11,7 @@ from numpy import isnan
 from shapely import get_rings, MultiLineString
 from shapely.constructive import boundary
 from shapely.coordinates import get_coordinates
+from shapely.io import from_wkb
 
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
@@ -93,7 +94,7 @@ def _update_z_values(coords: 'ndarray', has_z: bool) -> None:
 
 
 def cast_points(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                has_m: bool) -> list:
+                has_m: bool) -> 'ndarray':
     """
     Cast shapely Points to fudgeo Points adjusting by including or dropping
     Z and M values if necessary.
@@ -101,12 +102,13 @@ def cast_points(geoms: 'ndarray', *, srs_id: int, has_z: bool,
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.point][has_z, has_m]
     coords = get_coordinates(geoms, include_z=has_z, include_m=has_m)
     _update_z_values(coords, has_z=has_z)
-    return [cls.from_tuple(values, srs_id=srs_id) for values in coords]
+    return from_wkb([cls.from_tuple(values, srs_id=srs_id).wkb
+                     for values in coords])
 # End cast_points function
 
 
 def cast_multi_points(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                      has_m: bool) -> list:
+                      has_m: bool) -> 'ndarray':
     """
     Cast shapely MultiPoints to fudgeo MultiPoints adjusting by including or
     dropping Z and M values if necessary.
@@ -117,7 +119,7 @@ def cast_multi_points(geoms: 'ndarray', *, srs_id: int, has_z: bool,
 
 
 def cast_linestrings(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                     has_m: bool) -> list:
+                     has_m: bool) -> 'ndarray':
     """
     Cast shapely LineStrings to fudgeo LineStrings adjusting by including or
     dropping Z and M values if necessary.
@@ -128,7 +130,7 @@ def cast_linestrings(geoms: 'ndarray', *, srs_id: int, has_z: bool,
 
 
 def cast_multi_linestrings(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                           has_m: bool) -> list:
+                           has_m: bool) -> 'ndarray':
     """
     Cast shapely MultiLineStrings to fudgeo MultiLineStrings adjusting by
     including or dropping Z and M values if necessary.
@@ -140,7 +142,7 @@ def cast_multi_linestrings(geoms: 'ndarray', *, srs_id: int, has_z: bool,
 
 
 def cast_polygons(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                  has_m: bool) -> list:
+                  has_m: bool) -> 'ndarray':
     """
     Cast shapely Polygons to fudgeo Polygons adjusting by including or dropping
     Z and M values if necessary.
@@ -152,7 +154,7 @@ def cast_polygons(geoms: 'ndarray', *, srs_id: int, has_z: bool,
 
 
 def cast_multi_polygons(geoms: 'ndarray', *, srs_id: int, has_z: bool,
-                        has_m: bool) -> list:
+                        has_m: bool) -> 'ndarray':
     """
     Cast shapely MultiPolygons to fudgeo MultiPolygons adjusting by including or
     dropping Z and M values if necessary.
@@ -166,25 +168,26 @@ def cast_multi_polygons(geoms: 'ndarray', *, srs_id: int, has_z: bool,
                 get_rings(part), include_z=has_z, include_m=has_m)
             _update_z_values(coords, has_z=has_z)
             poly_coords.append([coords[b:e] for b, e in zip(ids[:-1], ids[1:])])
-        converted.append(cls(poly_coords, srs_id=srs_id))
-    return converted
+        converted.append(cls(poly_coords, srs_id=srs_id).wkb)
+    return from_wkb(converted)
 # End cast_multi_polygons function
 
 
 def _cast_linear(geoms: 'ndarray', *, has_z: bool, has_m: bool, srs_id: int,
-                 geom_type: str) -> list:
+                 geom_type: str) -> 'ndarray':
     """
     Cast Linear Geometry
     """
     cls = FUDGEO_GEOMETRY_LOOKUP[geom_type][has_z, has_m]
     coords, ids = get_coords_and_slices(geoms, include_z=has_z, include_m=has_m)
     _update_z_values(coords, has_z=has_z)
-    return [cls(coords[b:e], srs_id=srs_id) for b, e in zip(ids[:-1], ids[1:])]
+    return from_wkb([cls(coords[b:e], srs_id=srs_id).wkb
+                     for b, e in zip(ids[:-1], ids[1:])])
 # End _cast_linear function
 
 
 def _cast_groups(geoms: 'ndarray', *, has_z: bool, has_m: bool, srs_id: int,
-                 geom_type: str, getter: Callable) -> list:
+                 geom_type: str, getter: Callable) -> 'ndarray':
     """
     Cast Groups of Geometries
     """
@@ -195,8 +198,8 @@ def _cast_groups(geoms: 'ndarray', *, has_z: bool, has_m: bool, srs_id: int,
             getter(geom), include_z=has_z, include_m=has_m)
         _update_z_values(coords, has_z=has_z)
         converted.append(cls([coords[b:e] for b, e in
-                              zip(ids[:-1], ids[1:])], srs_id=srs_id))
-    return converted
+                              zip(ids[:-1], ids[1:])], srs_id=srs_id).wkb)
+    return from_wkb(converted)
 # End _cast_groups function
 
 
