@@ -9,7 +9,7 @@ from typing import Callable, Optional, TYPE_CHECKING, Union
 
 from bottleneck import nanmean, nansum
 from numpy import (
-    array, copysign, cross, cumsum, diff, hypot, interp, isfinite,
+    array, asarray, copysign, cross, cumsum, diff, hypot, interp, isfinite,
     ones, ones_like, zeros_like)
 from numpy.linalg import norm
 from shapely import force_2d, force_3d
@@ -88,6 +88,45 @@ def to_shapely(features: list[tuple], transformer: Callable | None,
     # noinspection bad-argument-type
     geometries: 'ndarray' = from_wkb(
         [g.wkb for g, *_ in features], on_invalid=on_invalid)
+    return _adjust_geometry(
+        features=features, geometries=geometries, transformer=transformer,
+        option=option, extent=extent)
+# End to_shapely function
+
+
+def adjust_geometry(features: list[tuple], *, transformer: Callable | None,
+                    option: DimensionOption = DimensionOption.SAME,
+                    extent: Optional['Polygon'] = None) \
+        -> tuple[list[tuple], 'ndarray']:
+    """
+    Convert Features to Geometry Array, optionally changing geometry dimension
+    by forcing to 2D or 3D and/or transforming.
+
+    When a transformer is provided, the geometries are transformed, validity
+    checked, and valid geometries (and corresponding features) are returned.
+
+    When an extent is provided, it is used to retain the geometries (and
+    features) with which it intersects.  The extent must be in the same
+    coordinate reference system as the geometries e.g., the coordinate system
+    prior to transformation.
+
+    When remove_empty is True, None and empty geometries are removed and
+    the corresponding features are also removed.
+    """
+    geometries: 'ndarray' = asarray([g for g, *_ in features], dtype=object)
+    return _adjust_geometry(
+        features=features, geometries=geometries, transformer=transformer,
+        option=option, extent=extent)
+# End adjust_geometry function
+
+
+def _adjust_geometry(features: list[tuple], geometries: 'ndarray', *,
+                     transformer: Callable | None, option: DimensionOption,
+                     extent: Optional['Polygon'] = None) \
+        -> tuple[list[tuple], 'ndarray']:
+    """
+    Adjust Geometry
+    """
     if extent:
         mask = extent.intersects(geometries)
         geometries = geometries[mask]
@@ -99,7 +138,7 @@ def to_shapely(features: list[tuple], transformer: Callable | None,
     elif option == DimensionOption.THREE_D:
         geometries = force_3d(geometries)
     return features, geometries
-# End to_shapely function
+# End _adjust_geometry function
 
 
 def validated_transform(transformer: Callable | None, features: list[tuple],
