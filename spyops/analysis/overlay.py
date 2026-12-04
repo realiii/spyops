@@ -38,8 +38,56 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import Table
 
 
-__all__ = ['erase', 'intersect', 'symmetrical_difference', 'union',
-           'count_overlapping_features', 'identity', 'update']
+__all__ = [
+    'count_overlapping_features',
+    'erase',
+    'identity',
+    'intersect',
+    'symmetrical_difference',
+    'union',
+    'update',
+]
+
+
+@validate_result()
+@validate_feature_classes(SOURCE, same_type=True)
+@validate_target_feature_class()
+@validate_range(MIN_COUNT, default=1, min_value=1, type_=int)
+@validate_table(OVERLAP, exists=False, is_output=True, is_optional=True)
+@validate_xy_tolerance()
+@validate_overwrite_input(TARGET, SOURCE)
+@validate_overwrite_input(OVERLAP, SOURCE)
+def count_overlapping_features(source: FEATURE_CLASSES, target: FeatureClass,
+                               *, min_count: int = 1,
+                               overlap: Optional['Table'] = None,
+                               xy_tolerance: XY_TOL = None) \
+        -> tuple[FeatureClass, Optional['Table']]:
+    """
+    Count Overlapping Features
+
+    Creates a planarized representation of the source feature class(es) with a
+    count of overlapping features and count of overlapping features class(es).
+    Optionally create an overlap table of cross-references between the
+    target feature class FID and the overlapping source features FID.
+    """
+    src, *_ = source
+    if src.shape_type in GEOM_TYPE_POLYGONS:
+        cls = QueryCountOverlappingFeaturesPolygon
+    elif src.shape_type in GEOM_TYPE_LINES:
+        cls = QueryCountOverlappingFeaturesLine
+    else:
+        cls = QueryCountOverlappingFeaturesPoint
+    query = cls(source, target=target, min_count=min_count,
+                overlap=overlap, xy_tolerance=xy_tolerance)
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        records = []
+        results = query.build_features()
+        extend_records(results, records=records, config=query.geometry_config)
+        executor(sql=query.insert, data=records)
+    return query.target, query.overlap_table
+# End count_overlapping_features function
 
 
 @validate_result()
@@ -75,6 +123,39 @@ def erase(source: FeatureClass, operator: FeatureClass,
         grid_size=query.grid_size)
     return query.target
 # End erase function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_operator_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(ATTRIBUTE_OPTION, AttributeOption)
+@validate_str_enumeration(ALGORITHM_OPTION, AlgorithmOption)
+@validate_xy_tolerance()
+@validate_geometry_dimension(SOURCE, OPERATOR)
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def identity(source: FeatureClass, operator: FeatureClass,
+             target: FeatureClass, *,
+             attribute_option: AttributeOption = AttributeOption.ALL,
+             algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
+             xy_tolerance: XY_TOL = None) -> FeatureClass:
+    """
+    Identity
+
+    Generates a new feature class representing all the input features and
+    for those that overlap the operator feature class will be adjusted based
+    on the intersection.  Attributes from the operator feature class will be
+    added to the output feature class.
+    """
+    query = _symmetrical_difference(
+        source=source, target=target, operator=operator,
+        algorithm_option=algorithm_option, attribute_option=attribute_option,
+        xy_tolerance=xy_tolerance, only_source=True)
+    return _union_intersection(
+        query=query, attribute_option=attribute_option,
+        algorithm_option=algorithm_option, xy_tolerance=xy_tolerance)
+# End identity function
 
 
 @validate_result()
@@ -185,79 +266,6 @@ def union(source: FeatureClass, operator: FeatureClass,
         query=query, attribute_option=attribute_option,
         algorithm_option=algorithm_option, xy_tolerance=xy_tolerance)
 # End union function
-
-
-@validate_result()
-@validate_feature_classes(SOURCE, same_type=True)
-@validate_target_feature_class()
-@validate_range(MIN_COUNT, default=1, min_value=1, type_=int)
-@validate_table(OVERLAP, exists=False, is_output=True, is_optional=True)
-@validate_xy_tolerance()
-@validate_overwrite_input(TARGET, SOURCE)
-@validate_overwrite_input(OVERLAP, SOURCE)
-def count_overlapping_features(source: FEATURE_CLASSES, target: FeatureClass,
-                               *, min_count: int = 1,
-                               overlap: Optional['Table'] = None,
-                               xy_tolerance: XY_TOL = None) \
-        -> tuple[FeatureClass, Optional['Table']]:
-    """
-    Count Overlapping Features
-
-    Creates a planarized representation of the source feature class(es) with a
-    count of overlapping features and count of overlapping features class(es).
-    Optionally create an overlap table of cross-references between the
-    target feature class FID and the overlapping source features FID.
-    """
-    src, *_ = source
-    if src.shape_type in GEOM_TYPE_POLYGONS:
-        cls = QueryCountOverlappingFeaturesPolygon
-    elif src.shape_type in GEOM_TYPE_LINES:
-        cls = QueryCountOverlappingFeaturesLine
-    else:
-        cls = QueryCountOverlappingFeaturesPoint
-    query = cls(source, target=target, min_count=min_count,
-                overlap=overlap, xy_tolerance=xy_tolerance)
-    with (query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        records = []
-        results = query.build_features()
-        extend_records(results, records=records, config=query.geometry_config)
-        executor(sql=query.insert, data=records)
-    return query.target, query.overlap_table
-# End count_overlapping_features function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_operator_feature_class()
-@validate_target_feature_class()
-@validate_str_enumeration(ATTRIBUTE_OPTION, AttributeOption)
-@validate_str_enumeration(ALGORITHM_OPTION, AlgorithmOption)
-@validate_xy_tolerance()
-@validate_geometry_dimension(SOURCE, OPERATOR)
-@validate_supported_crs(SOURCE, OPERATOR)
-@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def identity(source: FeatureClass, operator: FeatureClass,
-             target: FeatureClass, *,
-             attribute_option: AttributeOption = AttributeOption.ALL,
-             algorithm_option: AlgorithmOption = AlgorithmOption.PAIRWISE,
-             xy_tolerance: XY_TOL = None) -> FeatureClass:
-    """
-    Identity
-
-    Generates a new feature class representing all the input features and
-    for those that overlap the operator feature class will be adjusted based
-    on the intersection.  Attributes from the operator feature class will be
-    added to the output feature class.
-    """
-    query = _symmetrical_difference(
-        source=source, target=target, operator=operator,
-        algorithm_option=algorithm_option, attribute_option=attribute_option,
-        xy_tolerance=xy_tolerance, only_source=True)
-    return _union_intersection(
-        query=query, attribute_option=attribute_option,
-        algorithm_option=algorithm_option, xy_tolerance=xy_tolerance)
-# End identity function
 
 
 @validate_result()
