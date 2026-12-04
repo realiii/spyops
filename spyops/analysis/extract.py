@@ -30,62 +30,15 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import Field, Table
 
 
-__all__ = ['table_select', 'select', 'extract_rows', 'extract_features',
-           'split_by_attributes', 'clip', 'split']
-
-
-@validate_result()
-@validate_source_table()
-@validate_target_table()
-@validate_overwrite_source()
-def table_select(source: 'Table', target: 'Table', *,
-                 where_clause: str = '') -> 'Table':
-    """
-    Table Select
-
-    Select rows from a table using a where clause (optional) and write results
-    to a target table.
-    """
-    # noinspection bad-return
-    return copy_element(source=source, target=target, where_clause=where_clause)
-# End table_select function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_target_feature_class()
-@validate_overwrite_source()
-def select(source: FeatureClass, target: FeatureClass, *,
-           where_clause: str = '') -> FeatureClass:
-    """
-    Select
-
-    Select features from a feature class using a where clause (optional) and
-    write results to a target feature class.
-    """
-    query = QuerySelect(source, target=target, where_clause=where_clause)
-    return etl_source(query)
-# End select function
-
-
-@validate_result()
-@validate_source_element()
-@validate_field(GROUP_FIELDS, data_types=TEXT_AND_NUMBERS,
-                element_name=SOURCE, exclude_primary=False)
-@validate_geopackage()
-def split_by_attributes(source: ELEMENT, group_fields: FIELDS | FIELD_NAMES,
-                        geopackage: GPKG) -> list[ELEMENT]:
-    """
-    Split by Attributes
-
-    Split an input table or feature class by groups of attributes.
-    """
-    # noinspection bad-argument-type
-    results = _split_by_attributes(
-        source=source, group_fields=group_fields, geopackage=geopackage,
-        ignore_zm_settings=False)
-    return list(results.values())
-# End split_by_attributes function
+__all__ = [
+    'clip',
+    'extract_features',
+    'extract_rows',
+    'select',
+    'split',
+    'split_by_attributes',
+    'table_select',
+]
 
 
 @validate_result()
@@ -107,6 +60,23 @@ def clip(source: FeatureClass, operator: FeatureClass, target: FeatureClass, *,
     return _clip(source=source, operator=operator, target=target,
                  xy_tolerance=xy_tolerance)
 # End clip function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_overwrite_source()
+def select(source: FeatureClass, target: FeatureClass, *,
+           where_clause: str = '') -> FeatureClass:
+    """
+    Select
+
+    Select features from a feature class using a where clause (optional) and
+    write results to a target feature class.
+    """
+    query = QuerySelect(source, target=target, where_clause=where_clause)
+    return etl_source(query)
+# End select function
 
 
 @validate_result()
@@ -146,6 +116,43 @@ def split(source: FeatureClass, operator: FeatureClass,
             features.append(target)
     return features
 # End split function
+
+
+@validate_result()
+@validate_source_element()
+@validate_field(GROUP_FIELDS, data_types=TEXT_AND_NUMBERS,
+                element_name=SOURCE, exclude_primary=False)
+@validate_geopackage()
+def split_by_attributes(source: ELEMENT, group_fields: FIELDS | FIELD_NAMES,
+                        geopackage: GPKG) -> list[ELEMENT]:
+    """
+    Split by Attributes
+
+    Split an input table or feature class by groups of attributes.
+    """
+    # noinspection bad-argument-type
+    results = _split_by_attributes(
+        source=source, group_fields=group_fields, geopackage=geopackage,
+        ignore_zm_settings=False)
+    return list(results.values())
+# End split_by_attributes function
+
+
+@validate_result()
+@validate_source_table()
+@validate_target_table()
+@validate_overwrite_source()
+def table_select(source: 'Table', target: 'Table', *,
+                 where_clause: str = '') -> 'Table':
+    """
+    Table Select
+
+    Select rows from a table using a where clause (optional) and write results
+    to a target table.
+    """
+    # noinspection bad-return
+    return copy_element(source=source, target=target, where_clause=where_clause)
+# End table_select function
 
 
 # Aliases
