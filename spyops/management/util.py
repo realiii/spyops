@@ -13,7 +13,6 @@ from numpy import array, linspace, outer
 from pyproj.transformer import Transformer
 
 from spyops.crs.util import make_geodetic_transformer
-from spyops.geometry.util import filter_features
 from spyops.shared.enumeration import LineTypeOption
 from spyops.shared.records import extend_records
 
@@ -36,9 +35,8 @@ def generate_along_lines(query) -> 'FeatureClass':
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            if not (results := query.generate_features(features)):
                 continue
-            results = query.generate_features(features)
             extend_records(results, records=records, config=config)
             executor(sql=insert_sql, data=records)
             records.clear()
