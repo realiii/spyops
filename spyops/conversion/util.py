@@ -31,6 +31,7 @@ def _to_features(source: Path, query: QUERY) -> FeatureClass:
     insert_sql = query.insert
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
         if not (features := query.features(source)):
