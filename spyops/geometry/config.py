@@ -130,7 +130,7 @@ def _make_measured_line(geom: LineString, has_z: bool,
 # End _make_measured_line function
 
 
-def get_combiner(shape_type: str, *, has_m: bool,
+def get_combiner(shape_type: ShapeType, *, has_m: bool,
                  directed: bool = True) -> Callable:
     """
     Get Combiner Function

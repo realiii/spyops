@@ -346,14 +346,14 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         return validate_fields(self.source, fields=self.source.fields)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
         return self.source.shape_type
     # End _get_target_shape_type method
 
-    def _create_feature_class(self, shape_type: str,
+    def _create_feature_class(self, shape_type: ShapeType,
                               has_zm: HasZM) -> FeatureClass:
         """
         Create Feature Class
@@ -1214,7 +1214,7 @@ class AbstractQueryFeatureClassesPolygon(AbstractQueryFeatureClasses):
     """
     Abstract Query Feature Classes Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

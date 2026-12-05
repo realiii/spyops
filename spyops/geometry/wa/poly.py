@@ -48,7 +48,7 @@ def polygonize(geometries, **kwargs) -> GeometryCollection:
             coords = build_coordinates(
                 geom, has_z=has_z, slicer=slicer, lookup=lookup)
             # noinspection unresolved-references
-            shape_type = geom.geom_type.upper()
+            shape_type = ShapeType(geom.geom_type.upper())
             cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][has_z, has_m]
             wkb.append(cls(_adjust_coords(coords, shape_type=shape_type),
                            srs_id=SRS_ID_WKB).wkb)
@@ -56,7 +56,7 @@ def polygonize(geometries, **kwargs) -> GeometryCollection:
 # End polygonize function
 
 
-def _adjust_coords(coords: list, shape_type: str) -> list:
+def _adjust_coords(coords: list, shape_type: ShapeType) -> list:
     """
     Adjust Coordinates List based on Shape Type
     """

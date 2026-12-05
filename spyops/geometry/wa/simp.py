@@ -68,7 +68,7 @@ def _simplify_with_measures(geometry, *, tolerance: float,
 # End _simplify_with_measures function
 
 
-def _simplify_config(shape_type: str, has_z: bool) \
+def _simplify_config(shape_type: ShapeType, has_z: bool) \
         -> tuple[tuple[float, ...], Type, Type]:
     """
     Common Config Steps for Simplify
@@ -198,7 +198,7 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
 
 
 def _simplify_groups(geoms: list, *, tolerance: float,
-                     preserve_topology: bool, shape_type: str,
+                     preserve_topology: bool, shape_type: ShapeType,
                      has_z: bool, getter: Callable, **kwargs) -> 'ndarray':
     """
     Simplify Groups (Multi LineStrings and Polygons) that have Measures

@@ -76,7 +76,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         return field_count, insert_names, select_names
     # End _field_names_and_count method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -178,7 +178,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
     # End dissolved_geometries method
 
     @abstractmethod
-    def _get_builder(self, shape_type: str) -> Callable:
+    def _get_builder(self, shape_type: ShapeType) -> Callable:
         """
         Get Builder based on Shape Type
         """

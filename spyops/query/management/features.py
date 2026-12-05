@@ -86,7 +86,7 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
         super().__init__(source, target=target)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type reducing from multi to single
         """
@@ -534,7 +534,7 @@ class QueryXYTablePoint(AbstractSourceQuery):
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -665,7 +665,7 @@ class QueryXYTableLine(QueryXYTablePoint):
                          coordinate_system=coordinate_system)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -730,7 +730,7 @@ class QueryFeatureEnvelopeToPolygon(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -848,7 +848,7 @@ class AbstractQueryMinimumBoundingGeometry(AbstractQueryGroup,
         return GEOMETRY_MINIMUM_ATTRS[self._geometry_type]
     # End _attribute_function property
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1231,7 +1231,7 @@ class QueryFeatureToPoint(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1307,7 +1307,7 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1371,7 +1371,7 @@ class QuerySplitLineAtVertices(BaseQuerySelect):
         return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1423,7 +1423,7 @@ class QueryPolygonToLine(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1561,7 +1561,7 @@ class QueryFeatureToLine(AbstractQueryFeatureClasses):
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -1608,7 +1608,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         self._is_continuous: bool = is_continuous
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -2007,7 +2007,7 @@ class QueryUnsplitLine(AbstractQueryDissolveStatistics):
     """
     Queries for Unsplit Line
     """
-    def _get_builder(self, shape_type: str) -> Callable:
+    def _get_builder(self, shape_type: ShapeType) -> Callable:
         """
         Get Builder
         """
@@ -2049,7 +2049,7 @@ class QuerySplitLineAtPoint(AbstractSpatialQuery):
         return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

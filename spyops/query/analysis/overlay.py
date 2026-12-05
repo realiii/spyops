@@ -152,7 +152,7 @@ class QueryIntersectPairwise(AbstractSpatialAttribute):
         self._output_type_option: OutputTypeOption = output_type_option
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """

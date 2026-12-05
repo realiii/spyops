@@ -57,7 +57,8 @@ def _as_lines(geoms: 'ndarray') -> 'ndarray':
 # End _as_lines function
 
 
-def _use_boundary_factory(source_shape_type: str, operator_shape_type: str,
+def _use_boundary_factory(source_shape_type: ShapeType,
+                          operator_shape_type: ShapeType,
                           output_type_option: OutputTypeOption) \
         -> tuple[bool, bool]:
     """

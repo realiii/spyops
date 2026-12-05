@@ -157,7 +157,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         return dist_type
     # End _unit_distance_type_check method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -433,7 +433,7 @@ class AbstractQueryGenerateTransectsAlongLines(AbstractQueryGenerateAlongLines,
         self._length: UNIT = length
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -489,7 +489,7 @@ class AbstractQueryGenerateRectanglesAlongLines(
         self._width: UNIT = width
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

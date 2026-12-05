@@ -123,7 +123,7 @@ def get_transform_best_guess(source_crs: CRS, target_crs: CRS,
 # End get_transform_best_guess function
 
 
-def make_transformer_function(shape_type: str, has_z: bool, has_m: bool,
+def make_transformer_function(shape_type: ShapeType, has_z: bool, has_m: bool,
                               transformer: Transformer | None) \
         -> Callable | None:
     """

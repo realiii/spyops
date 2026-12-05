@@ -55,7 +55,7 @@ def build_multi(features: FeatureClass | ndarray | None, select_sql: str | None,
 # End build_multi function
 
 
-def build_dissolved(geoms: ndarray, shape_type: str,
+def build_dissolved(geoms: ndarray, shape_type: ShapeType,
                     grid_size: GRID_SIZE) \
         -> MultiPoint | MultiLineString | MultiPolygon | None:
     """

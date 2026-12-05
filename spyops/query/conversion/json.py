@@ -487,7 +487,7 @@ class QueryGeoJSONToFeaturesPoint(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features Point
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -539,14 +539,14 @@ class QueryGeoJSONToFeaturesMultiPoint(AbstractQueryGeoJSONToFeaturesMulti):
     """
     Query GeoJSON to Features MultiPoint
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_point
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """
@@ -566,7 +566,7 @@ class QueryGeoJSONToFeaturesLineString(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features LineString
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -587,14 +587,14 @@ class QueryGeoJSONToFeaturesMultiLineString(
     """
     Query GeoJSON to Features Multi-LineString
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_linestring
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """
@@ -618,14 +618,14 @@ class QueryGeoJSONToFeaturesPolygon(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.polygon
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType]:
         """
         Filter Shape Types
         """
@@ -649,14 +649,14 @@ class QueryGeoJSONToFeaturesMultiPolygon(AbstractQueryGeoJSONToFeaturesMulti):
     """
     Query GeoJSON to Features Multi-Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_polygon
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """

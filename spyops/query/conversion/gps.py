@@ -353,7 +353,7 @@ class QueryGPXToFeaturesPoint(AbstractQueryGPXToFeatures):
     """
     Query GPX to Features Point
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -382,7 +382,7 @@ class QueryGPXToFeaturesLineString(AbstractQueryGPXToFeatures):
     """
     Query GPX to Features Line String
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

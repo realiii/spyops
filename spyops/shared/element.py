@@ -9,6 +9,7 @@ from sqlite3 import OperationalError
 from fudgeo import FeatureClass, SpatialReferenceSystem
 from fudgeo.constant import COMMA_SPACE, SHAPE
 from fudgeo.context import ExecuteMany
+from fudgeo.enumeration import GeometryOption, ShapeType
 from pyproj import CRS
 
 from spyops.crs.transform import (
@@ -85,7 +86,7 @@ def copy_feature_class(source: FeatureClass, target: FeatureClass, *,
 # End copy_feature_class function
 
 
-def create_feature_class(geopackage: GPKG, name: str, shape_type: str,
+def create_feature_class(geopackage: GPKG, name: str, shape_type: ShapeType,
                          srs: SpatialReferenceSystem, *, fields: FIELDS = (),
                          z_enabled: bool = False, m_enabled: bool = False,
                          description: str = '', geom_name: str = SHAPE,

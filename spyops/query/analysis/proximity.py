@@ -152,7 +152,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         return f"{distance} || ' {unit}' AS {name}"
     # End _build_distance_field method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -873,7 +873,8 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             shape_type = f'{MULTI}{shape_type}'
         fc = memory.create_feature_class(
             name=f'memory_{shape_type}_dissolved', overwrite=True,
-            shape_type=shape_type, srs=self.source.spatial_reference_system)
+            shape_type=ShapeType(shape_type),
+            srs=self.source.spatial_reference_system)
         if geom is None:
             return fc
         cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][False, False]
@@ -1058,7 +1059,7 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
         self._include_attributes: bool = include_attributes
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type reducing from multi to single
         """
@@ -1609,7 +1610,7 @@ class QueryGenerateOriginDestinationLinks(AbstractQueryGenerate):
         return 'gen_ori_dest_link'
     # End _short_name property
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
