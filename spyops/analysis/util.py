@@ -73,6 +73,7 @@ def _clip(*, source: FeatureClass, operator: FeatureClass,
     grid_size = query.grid_size
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -123,6 +124,7 @@ def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
     else:
         z_option = ANALYSIS_SETTINGS.output_z_option
         m_option = ANALYSIS_SETTINGS.output_m_option
+    # noinspection bad-context-manager
     with (geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           Swap(Setting.OUTPUT_Z_OPTION, z_option),
@@ -169,6 +171,7 @@ def _difference(*, source: FeatureClass, source_transformer: Callable | None,
     """
     records = []
     tree = STRtree(overlay_geoms)
+    # noinspection bad-context-manager
     with (target.geopackage.connection as cout,
           source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=target) as executor):
@@ -287,6 +290,7 @@ def _get_converted_operator(*, query: QUERY_INT, converter: Callable,
     """
     op_geoms = []
     op_features = []
+    # noinspection bad-context-manager
     with query.operator.geopackage.connection as cin:
         cursor = cin.execute(query.select_operator)
         while features := cursor.fetchmany(FETCH_SIZE):
@@ -311,6 +315,7 @@ def _intersect(*, query: QUERY_INT, op_features: list[tuple],
     grid_size = query.grid_size
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
