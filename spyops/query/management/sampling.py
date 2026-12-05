@@ -187,9 +187,11 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         Generate Points
         """
         features, geometries = to_shapely(
-            features, transformer=self.source_transformer)
+            features, transformer=self.source_transformer, filter_empty=True)
+        if not features:
+            return []
         getter = GEOMETRY_AS_MULTILINE[self.source.shape_type]
-        kwargs = dict(features=features, geometries=geometries,
+        kwargs = dict(features=features, geoms=geometries,
                       crs=self.target_crs, getter=getter)
         if self.distance_type == DistanceTypeOption.PLANAR:
             return self._along_planar(**kwargs)
