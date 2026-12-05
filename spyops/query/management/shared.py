@@ -14,7 +14,7 @@ from fudgeo.enumeration import ShapeType
 from numpy import array
 
 from spyops.geometry.config import geometry_config
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.util import to_shapely
 from spyops.query.base import AbstractQueryDissolve
 from spyops.query.mixin import StatisticsMixin
 from spyops.shared.constant import DRID
@@ -156,9 +156,10 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
                 start = 1 + (step * size)
                 end = (step + 1) * size
                 cursor = cin.execute(sql, (start, end))
-                features = filter_features(cursor.fetchall())
+                features = cursor.fetchall()
                 features, geometries = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
                 if not features:
                     continue
                 ids = array([i for _, i in features], dtype=int)

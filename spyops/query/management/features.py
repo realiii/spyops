@@ -1022,10 +1022,10 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         start = 1 + (step * size)
         end = (step + 1) * size
         cursor = connection.execute(sql, (start, end))
-        features = filter_features(cursor.fetchall())
+        features = cursor.fetchall()
         return to_shapely(
             features, transformer=self.source_transformer,
-            option=DimensionOption.TWO_D)
+            option=DimensionOption.TWO_D, filter_empty=True)
     # End _fetch_features method
 # End QueryMinimumBoundingGeometryList class
 
@@ -1211,11 +1211,9 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
                     features, transformer=self.source_transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 ids = array([i for _, i in features], dtype=int)
@@ -1577,11 +1575,9 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
               feature_class.geopackage.connection as cin):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geoms = to_shapely(
                     features, transformer=transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 points.extend(geoms)
@@ -1729,7 +1725,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             if id_ not in attributes:
                 continue
             features.extend([
-                (cls([start, end], srs_id=srs_id), *attrs)
+                (cls([start, end], srs_id=srs_id).wkb, *attrs)
                 for start, end, attrs in
                 zip(coords[:-1], coords[1:], attributes[id_])])
         features, geoms = to_shapely(features, transformer=None)
@@ -1753,7 +1749,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             if id_ not in attributes:
                 continue
             # noinspection bad-argument-type
-            features.append((cls(coords, srs_id=srs_id), *attributes[id_]))
+            features.append((cls(coords, srs_id=srs_id).wkb, *attributes[id_]))
         features, geoms = to_shapely(features, transformer=None)
         # noinspection bad-return
         return [(g, attrs) for g, (_, *attrs) in zip(geoms, features)]
@@ -1829,9 +1825,10 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
                 start = 1 + (step * size)
                 end = (step + 1) * size
                 cursor = cin.execute(sql, (start, end))
-                features = filter_features(cursor.fetchall())
+                features = cursor.fetchall()
                 features, points = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
                 if not features:
                     continue
                 point_grouper = defaultdict(list)
