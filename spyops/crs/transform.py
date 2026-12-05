@@ -8,6 +8,7 @@ from functools import partial
 from typing import Callable, Optional, TYPE_CHECKING, Union
 from warnings import warn
 
+from fudgeo.enumeration import ShapeType
 from numpy import array, isfinite
 from pyproj import CRS
 from pyproj.transformer import Transformer, TransformerGroup
