@@ -22,7 +22,7 @@ from spyops.crs.util import crs_from_srs, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.core import HasZM, ZMConfig
 from spyops.geometry.util import (
-    filter_features, get_coords_and_slices, get_geoms_iter, to_shapely)
+    get_coords_and_slices, get_geoms_iter, to_shapely)
 from spyops.gpx.export import GPX, Track, TrackPoint, Waypoint
 from spyops.gpx.parse import (
     get_trackpoints, get_tracks, get_root, get_waypoints)
