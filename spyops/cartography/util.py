@@ -34,9 +34,10 @@ def _simplify(query: 'BaseQuerySimplify', tolerance: float,
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
+            if not features:
                 continue
-            features, geometries = to_shapely(features, transformer=transformer)
             if grid_size is not None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             geometries = simplifier(
@@ -66,9 +67,10 @@ def _smooth(query: 'BaseQuerySmooth', tolerance: float) -> 'FeatureClass':
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
+            if not features:
                 continue
-            features, geometries = to_shapely(features, transformer=transformer)
             if grid_size is not None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             geometries = smoother(geometries, tolerance=tolerance)
