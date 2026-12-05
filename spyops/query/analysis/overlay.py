@@ -31,8 +31,8 @@ from spyops.shared.constant import EMPTY
 from spyops.shared.enumeration import (
     AttributeOption, FieldCompareOption, OutputTypeOption)
 from spyops.shared.field import (
-    common_fields, get_geometry_column_name, make_field_names,
-    make_fields_nullable, make_unique_fields, validate_fields)
+    common_fields, make_field_names, make_fields_nullable, make_unique_fields,
+    validate_fields)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, XY_TOL)
 from spyops.shared.records import process_disjoint
@@ -93,7 +93,7 @@ class ClassicMixin:
         fields = self._get_fields(element)[1:]
         select_names = make_field_names(fields)
         element: 'FeatureClass'
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_name(element)
         return 0, EMPTY, self._concatenate(geom_type, select_names)
     # End _field_names_and_count method
 

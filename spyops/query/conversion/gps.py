@@ -29,8 +29,7 @@ from spyops.gpx.parse import (
 from spyops.query.base import AbstractSourceQuery
 from spyops.shared.constant import EMPTY
 from spyops.shared.field import (
-    COMMENT, DESCRIPTION, DT, ELEVATION, NAME, SYMBOL, TYPE,
-    get_geometry_column_name)
+    COMMENT, DESCRIPTION, DT, ELEVATION, NAME, SYMBOL, TYPE)
 from spyops.shared.hint import FIELDS, OPT_FIELD
 
 
@@ -127,8 +126,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         """
         Select Geometry and Optional Attribute Fields
         """
-        geom_type = get_geometry_column_name(
-            self.source, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(self.source)
         where_clause = self._get_where_clause()
         select_names = self._get_attribute_select()
         select_names = self._concatenate(geom_type, select_names)

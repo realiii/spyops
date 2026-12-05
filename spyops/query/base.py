@@ -116,13 +116,19 @@ class AbstractElementQuery(metaclass=ABCMeta):
         field_count = len(fields)
         if isinstance(element, FeatureClass):
             geom = get_geometry_column_name(element)
-            geom_type = get_geometry_column_name(
-                element, include_geom_type=True)
+            geom_type = self._get_geom_col_and_type(element)
             select_names = self._concatenate(geom_type, select_names)
             insert_names = self._concatenate(geom, insert_names)
             field_count += 1
         return field_count, insert_names, select_names
     # End _field_names_and_count method
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(element, include_geom_type=True)
+    # End _get_geom_col_and_type method
 
     def _get_element_fields(self, element: ELEMENT) -> FIELDS:
         """
@@ -466,8 +472,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         """
         select_names = make_field_names(fields)
         try:
-            geom_type = get_geometry_column_name(
-                self.source, include_geom_type=True)
+            geom_type = self._get_geom_col_and_type(self.source)
         except AttributeError:
             pass
         else:
@@ -681,8 +686,7 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
         """
         Select Geometry and FID
         """
-        geom_type = get_geometry_column_name(
-            self.source, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(self.source)
         # noinspection unresolved-references
         key_name = self.source.primary_key_field.escaped_name
         select_names = self._concatenate(geom_type, key_name)
@@ -754,7 +758,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
         """
         fields = self._get_fields(element)
         select_names = make_field_names(fields)
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         return 0, EMPTY, self._concatenate(geom_type, select_names)
     # End _field_names_and_count method
 
@@ -1073,7 +1077,7 @@ class QueryFeatureIntermediate(BaseQuerySelect):
         insert_names = self._concatenate(
             get_geometry_column_name(element), ORIG_FID.name)
         select_names = self._concatenate(
-            get_geometry_column_name(element, include_geom_type=True),
+            self._get_geom_col_and_type(element),
             element.primary_key_field.name)
         return 2, insert_names, select_names
     # End _field_names_and_count method

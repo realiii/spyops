@@ -105,8 +105,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         """
         select_names = make_field_names(self._get_select_fields(element))
         select_names = self._concatenate(
-            get_geometry_column_name(element, include_geom_type=True),
-            select_names)
+            self._get_geom_col_and_type(element), select_names)
         fields = self._get_unique_fields()
         insert_names = self._concatenate(
             get_geometry_column_name(element), make_field_names(fields))

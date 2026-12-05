@@ -86,6 +86,14 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
         super().__init__(source, target=target)
     # End init built-in
 
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
     def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type reducing from multi to single
@@ -159,6 +167,14 @@ class QueryCheckGeometry(BaseQuerySelect):
         """
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
     # End init built-in
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
 
     @property
     def _fields(self) -> FIELDS:
@@ -951,11 +967,11 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -1047,10 +1063,10 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
-            SELECT {geom} 
+            SELECT {geom_type} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
@@ -1082,11 +1098,9 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
                     features, transformer=self.source_transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 collections.append(GeometryCollection(geometries))
@@ -1157,11 +1171,11 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
-        geom_and_fid = self._concatenate(geom, name)
+        geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid} 
             FROM {elm.escaped_name} {index_where}
@@ -1300,6 +1314,14 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
         self._point_type: PointTypeOption = point_type
     # End init built-in
 
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
     def _get_unique_fields(self) -> FIELDS:
         """
         Get Unique Fields and add ORIG_FID
@@ -1371,6 +1393,14 @@ class QuerySplitLineAtVertices(BaseQuerySelect):
         return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
     # End _get_unique_fields method
 
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
     def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
@@ -1422,6 +1452,14 @@ class QueryPolygonToLine(BaseQuerySelect):
         """
         return add_orig_fid(self.source)
     # End _get_unique_fields method
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
 
     def _get_target_shape_type(self) -> ShapeType:
         """
@@ -1642,7 +1680,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         Build Select Names
         """
         fields = validate_fields(element, fields=fields)
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         return fields, self._concatenate(geom_type, make_field_names(fields))
     # End _build_select_names method
 
@@ -1751,12 +1789,12 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         *_, select_names = self._field_names_and_count(elm)
         sql = f"""
             SELECT *  
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {select_names}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -1961,6 +1999,14 @@ class QueryAdjust3DZ(AbstractSourceUpdateQuery):
         super().__init__(source, where_clause=where_clause)
         self._adjuster: Callable[['ndarray'], 'ndarray'] = adjuster
     # End init built-in
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
 
     def _get_field_names(self) -> NAMES:
         """

@@ -31,8 +31,7 @@ from spyops.shared.constant import (
     COLON, EMPTY, FEATURE, FEATURE_COLLECTION, UNDERSCORE)
 from spyops.shared.enumeration import GeoJSONGeometryType
 from spyops.shared.field import (
-    find_field_data_type, get_geometry_column_name, make_field_names,
-    validate_fields)
+    find_field_data_type, make_field_names, validate_fields)
 from spyops.shared.hint import FIELDS, NAMES, POINT_TYPE
 from spyops.shared.keywords import (
     COORDINATES_KEY, CRS_KEY, FEATURES_KEY, GEOMETRY_KEY, HASM_KEY, HASZ_KEY,
@@ -85,8 +84,7 @@ class QueryFeaturesToGeoJSON(BaseQuerySelect):
         fields = validate_fields(
             element, fields=element.fields, exclude_primary=False)
         select_names = make_field_names(fields)
-        geom_type = get_geometry_column_name(
-            element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         select_names = self._concatenate(geom_type, select_names)
         return 0, EMPTY, select_names
     # End _field_names_and_count method

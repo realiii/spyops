@@ -120,11 +120,11 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?

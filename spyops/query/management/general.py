@@ -21,7 +21,7 @@ from spyops.shared.enumeration import (
     FieldCompareOption, FieldMatchOption, SpatialSortOption)
 from spyops.shared.field import (
     MAX_X, MAX_Y, MIN_X, MIN_Y, ORIG_FID, REPEAT_FID, add_orig_fid,
-    common_fields, get_geometry_column_name, make_field_names)
+    common_fields, make_field_names)
 from spyops.shared.hint import (
     ELEMENT, FIELDS, GRID_SIZE, M_TOL, SORT_FIELDS, XY_TOL, Z_TOL)
 from spyops.shared.sort import AbstractSortField, Ascending, Descending
@@ -239,7 +239,7 @@ class BaseQueryIdenticalFeatureClass(IdenticalMixin,
         if not self._include_geometry:
             return EMPTY
         elm = self.source
-        geom_type = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         # noinspection unresolved-references
         select_names = self._concatenate(geom_type, elm.primary_key_field.name)
         where_clause = self._build_spatial_rank(elm)

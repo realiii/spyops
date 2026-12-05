@@ -349,12 +349,12 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}{distance}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -448,11 +448,11 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
-            SELECT {geom}{distance} 
+            SELECT {geom_type}{distance} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
@@ -592,12 +592,12 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
-        geom_and_fid = self._concatenate(geom, name)
+        geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid}{distance} 
             FROM {elm.escaped_name} {index_where}
@@ -983,11 +983,11 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
-            SELECT {geom}{distance} 
+            SELECT {geom_type}{distance} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
