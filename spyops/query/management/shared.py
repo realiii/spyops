@@ -151,6 +151,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         shape_type = self.source.shape_type
         is_point = ShapeType.point in shape_type
         builder = self._get_builder(shape_type)
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 start = 1 + (step * size)
@@ -192,6 +193,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         Group Count
         """
         elm = self.source
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(*) AS CNT 
