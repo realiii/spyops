@@ -80,7 +80,9 @@ def copy_feature_class(source: FeatureClass, target: FeatureClass, *,
         # noinspection bad-context-manager
         with (target.geopackage.connection as cout,
               ExecuteMany(connection=cout, table=target) as executor):
-            cursor = source.select(fields=fields, where_clause=where_clause)
+            cursor = source.select(
+                fields=fields, where_clause=where_clause,
+                geometry_option=GeometryOption.wkb)
             bulk_features(cursor, config=geom_config, executor=executor,
                           insert_sql=insert_sql, transformer=transformer)
     return target
