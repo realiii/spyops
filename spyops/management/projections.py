@@ -47,8 +47,7 @@ def define_projection(source: 'FeatureClass', target: 'FeatureClass', *,
 
     Change the coordinate reference system for a feature class without changing
     any coordinate values.  The output spatial reference system will be the
-    specified coordinate reference system.  The srs_id for each geometry is
-    updated during this process.
+    specified coordinate reference system.
     """
     records = []
     with (Swap(Setting.EXTENT, None), Swap(Setting.Z_VALUE, None),
@@ -60,18 +59,14 @@ def define_projection(source: 'FeatureClass', target: 'FeatureClass', *,
             source, target=target, coordinate_system=coordinate_system)
         insert_sql = query.insert
         config = query.geometry_config
-        transformer = query.source_transformer
-        srs_id = query.spatial_reference_system.srs_id
         # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               query.target.geopackage.connection as cout,
               ExecuteMany(connection=cout, table=query.target) as executor):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                for geom, *_ in features:
-                    geom.srs_id = srs_id
                 insert_many_features(
-                    config, executor=executor, transformer=transformer,
+                    config, executor=executor, transformer=None,
                     insert_sql=insert_sql, features=features, records=records)
                 records.clear()
     return query.target
