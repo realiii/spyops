@@ -29,6 +29,7 @@ def _simplify(query: 'BaseQuerySimplify', tolerance: float,
     simplifier = query.simplifier
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -62,6 +63,7 @@ def _smooth(query: 'BaseQuerySmooth', tolerance: float) -> 'FeatureClass':
     smoother = query.smoother
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
