@@ -11,8 +11,7 @@ from numpy import allclose, array
 from shapely.constructive import normalize
 from shapely.predicates import equals_exact
 
-from spyops.geometry.util import (
-    filter_features, get_coords_and_slices, to_shapely)
+from spyops.geometry.util import get_coords_and_slices, to_shapely
 from spyops.geometry.wa.sp import set_precision
 from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.hint import GRID_SIZE, M_TOL, XY_TOL, Z_TOL
