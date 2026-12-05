@@ -87,10 +87,11 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
+                if not features:
+                    continue
                 attributes = [f[1:] for f in features]
                 records.extend(self._build_records(geometries, attributes))
         return self._records_to_gpx(records)
