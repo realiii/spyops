@@ -28,7 +28,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass, Table
     from fudgeo.geometry.base import AbstractGeometry
     from shapely import Polygon
-    from shapely.geometry.base import BaseGeometry
     from spyops.geometry.config import GeometryConfig
     from spyops.query.base import AbstractSpatialQuery, BaseQuerySelect
     from spyops.shared.base import QueryConfig
