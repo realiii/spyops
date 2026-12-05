@@ -407,8 +407,7 @@ class AbstractQueryGeoJSONToFeatures(AbstractSourceQuery):
         """
         Make Shapely Records
         """
-        features, geometries = to_shapely(
-            records, transformer=None)
+        features, geometries = to_shapely(records, transformer=None)
         return [(g, *attrs) for g, (_, *attrs) in zip(geometries, features)]
     # End _make_shapely_records method
 
