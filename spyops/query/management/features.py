@@ -995,6 +995,7 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         steps, remainder = divmod(self.group_count, size)
         steps += bool(remainder)
         sql = self.select_geometry
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -1095,6 +1096,7 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         steps += bool(remainder)
         sql = self.select_geometry
         collections = []
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -1205,6 +1207,7 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         grouped = {}
         size = FETCH_SIZE // 5
         sql = self.select_geometry
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -1569,6 +1572,7 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         query = QueryCopyFeatures(feature_class, target=None)
         transformer = query.source_transformer
         srs = self.spatial_reference_system
+        # noinspection bad-context-manager
         with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, srs),
               feature_class.geopackage.connection as cin):
             cursor = cin.execute(query.select)
@@ -1819,6 +1823,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             builder = self._build_lines
         else:
             builder = self._build_segments
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 start = 1 + (step * size)
