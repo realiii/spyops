@@ -32,8 +32,46 @@ from spyops.validation import (
     validate_tolerance, validate_xy_tolerance)
 
 
-__all__ = ['copy', 'delete', 'rename', 'find_identical', 'delete_identical',
-           'sort', 'append']
+__all__ = [
+    'append',
+    'copy',
+    'delete',
+    'delete_identical',
+    'find_identical',
+    'rename',
+    'sort',
+]
+
+
+@validate_result()
+@validate_source_element()
+@validate_element(TARGET, is_output=True, has_content=False)
+@validate_str_enumeration(FIELD_MATCH_OPTION, FieldMatchOption)
+@validate_str_enumeration(FIELD_COMPARE_OPTION, FieldCompareOption)
+@validate_geometry_dimension(TARGET, SOURCE, same=True)
+@validate_schema(TARGET, SOURCE, match_name=FIELD_MATCH_OPTION,
+                 compare_name=FIELD_COMPARE_OPTION)
+@validate_supported_crs(SOURCE, TARGET)
+def append(source: ELEMENT, target: ELEMENT, *,
+           field_match_option: FieldMatchOption = FieldMatchOption.TEST,
+           field_compare_option: FieldCompareOption = FieldCompareOption.STRICT,
+           where_clause: str = '') -> ELEMENT:
+    """
+    Append
+
+    Inserts features or records from one feature class or table into another.
+    Feature classes must have the same geometry type.
+    """
+    kwargs = dict(source=source, target=target, where_clause=where_clause,
+                  field_match_option=field_match_option,
+                  field_compare_option=field_compare_option)
+    if isinstance(source, Table):
+        query = QueryAppendTable(**kwargs)
+        return bulk_records(query)
+    else:
+        query = QueryAppendFeatureClass(**kwargs)
+        return etl_source(query)
+# End append function
 
 
 @validate_result()
@@ -76,17 +114,59 @@ def delete(source: ELEMENT | ELEMENTS) -> bool:
 
 
 @validate_result()
-@validate_source_element(has_content=False)
-def rename(source: ELEMENT, name: str) -> ELEMENT:
+@validate_source_element()
+@validate_field(FIELDS_ARG, element_name=SOURCE)
+@validate_xy_tolerance()
+@validate_tolerance(Z_TOLERANCE)
+@validate_tolerance(M_TOLERANCE)
+def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
+                     include_geometry: bool = False, *,
+                     xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
+                     m_tolerance: M_TOL = None) -> ELEMENT:
     """
-    Rename
+    Delete Identical
 
-    Rename Table or Feature Class
+    Delete Identical rows / features in a Table / Feature Class based on
+    selected field names. Use XY, Z, and M tolerances to find geometries that
+    are not quite but almost identical.
     """
-    source.rename(name)
-    # noinspection bad-return
-    return source.geopackage[name]
-# End rename function
+    records = []
+    groups = defaultdict(list)
+    if isinstance(source, Table):
+        cls = QueryDeleteIdenticalTable
+    else:
+        cls = QueryDeleteIdenticalFeatureClass
+    kwargs = dict(
+        source=source, fields=fields, include_geometry=include_geometry,
+        xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
+        m_tolerance=m_tolerance)
+    with cls(**kwargs) as query:
+        select = query.select
+        has_z, has_m = query.has_zm
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            cursor = cin.execute(query.repeats)
+            data = cursor.fetchall()
+            for fid, group_id in data:
+                groups[group_id].append(fid)
+            if select:
+                for group_id in groups:
+                    cursor = cin.execute(select, (group_id,))
+                    features = cursor.fetchall()
+                    results = compare_feature_geometry(
+                        features, has_z=has_z, has_m=has_m,
+                        xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
+                        m_tolerance=m_tolerance)
+                    records.extend(results)
+            else:
+                for values in groups.values():
+                    first, *others = values
+                    records.extend([(first, other) for other in others])
+            cin.executemany(query.insert, records)
+            records.clear()
+            cin.execute(query.delete)
+    return query.source
+# End delete_identical function
 
 
 @validate_result()
@@ -130,6 +210,7 @@ def find_identical(source: ELEMENT, target: Table,
     select = query.select
     has_z, has_m = query.has_zm
     groups = defaultdict(list)
+    # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout):
         cursor = cin.execute(query.repeats)
@@ -157,58 +238,17 @@ def find_identical(source: ELEMENT, target: Table,
 
 
 @validate_result()
-@validate_source_element()
-@validate_field(FIELDS_ARG, element_name=SOURCE)
-@validate_xy_tolerance()
-@validate_tolerance(Z_TOLERANCE)
-@validate_tolerance(M_TOLERANCE)
-def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
-                     include_geometry: bool = False, *,
-                     xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
-                     m_tolerance: M_TOL = None) -> ELEMENT:
+@validate_source_element(has_content=False)
+def rename(source: ELEMENT, name: str) -> ELEMENT:
     """
-    Delete Identical
+    Rename
 
-    Delete Identical rows / features in a Table / Feature Class based on
-    selected field names. Use XY, Z, and M tolerances to find geometries that
-    are not quite but almost identical.
+    Rename Table or Feature Class
     """
-    records = []
-    groups = defaultdict(list)
-    if isinstance(source, Table):
-        cls = QueryDeleteIdenticalTable
-    else:
-        cls = QueryDeleteIdenticalFeatureClass
-    kwargs = dict(
-        source=source, fields=fields, include_geometry=include_geometry,
-        xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-        m_tolerance=m_tolerance)
-    with cls(**kwargs) as query:
-        select = query.select
-        has_z, has_m = query.has_zm
-        with query.source.geopackage.connection as cin:
-            cursor = cin.execute(query.repeats)
-            data = cursor.fetchall()
-            for fid, group_id in data:
-                groups[group_id].append(fid)
-            if select:
-                for group_id in groups:
-                    cursor = cin.execute(select, (group_id,))
-                    features = cursor.fetchall()
-                    results = compare_feature_geometry(
-                        features, has_z=has_z, has_m=has_m,
-                        xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-                        m_tolerance=m_tolerance)
-                    records.extend(results)
-            else:
-                for values in groups.values():
-                    first, *others = values
-                    records.extend([(first, other) for other in others])
-            cin.executemany(query.insert, records)
-            records.clear()
-            cin.execute(query.delete)
-    return query.source
-# End delete_identical function
+    source.rename(name)
+    # noinspection bad-return
+    return source.geopackage[name]
+# End rename function
 
 
 @validate_result()
@@ -235,36 +275,6 @@ def sort(source: ELEMENT, target: ELEMENT, *, sort_fields: SORT_FIELDS,
         query = QuerySortFeatureClass(**kwargs)
         return etl_source(query)
 # End sort function
-
-
-@validate_result()
-@validate_source_element()
-@validate_element(TARGET, exists=True, is_output=True, has_content=False)
-@validate_str_enumeration(FIELD_MATCH_OPTION, FieldMatchOption)
-@validate_str_enumeration(FIELD_COMPARE_OPTION, FieldCompareOption)
-@validate_geometry_dimension(TARGET, SOURCE, same=True)
-@validate_schema(TARGET, SOURCE, match_name=FIELD_MATCH_OPTION, compare_name=FIELD_COMPARE_OPTION)
-@validate_supported_crs(SOURCE, TARGET)
-def append(source: ELEMENT, target: ELEMENT, *,
-           field_match_option: FieldMatchOption = FieldMatchOption.TEST,
-           field_compare_option: FieldCompareOption = FieldCompareOption.STRICT,
-           where_clause: str = '') -> ELEMENT:
-    """
-    Append
-
-    Inserts features or records from one feature class or table into another.
-    Feature classes must have the same geometry type.
-    """
-    kwargs = dict(source=source, target=target, where_clause=where_clause,
-                  field_match_option=field_match_option,
-                  field_compare_option=field_compare_option)
-    if isinstance(source, Table):
-        query = QueryAppendTable(**kwargs)
-        return bulk_records(query)
-    else:
-        query = QueryAppendFeatureClass(**kwargs)
-        return etl_source(query)
-# End append function
 
 
 if __name__ == '__main__':  # pragma: no cover
