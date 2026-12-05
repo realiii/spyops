@@ -8,7 +8,7 @@ from operator import eq, ge
 from typing import Callable, TYPE_CHECKING, Type, Optional, Union
 
 from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from numpy import asarray
 
 from shapely import (
@@ -180,7 +180,7 @@ def _get_validated_geoms(feature_class: 'FeatureClass',
     geoms = []
     with feature_class.geopackage.connection as cin:
         if not select_sql:
-            cursor = feature_class.select()
+            cursor = feature_class.select(geometry_option=GeometryOption.wkb)
         else:
             cursor = cin.execute(select_sql)
         while features := cursor.fetchmany(FETCH_SIZE):

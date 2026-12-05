@@ -12,7 +12,7 @@ from warnings import warn
 
 from fudgeo import FeatureClass, MemoryGeoPackage
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from pyproj import CRS
 from shapely import GeometryCollection
 from shapely.constructive import boundary

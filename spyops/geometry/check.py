@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING, Union
 
 from bottleneck import allnan, anynan
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from fudgeo.util import get_extent
 from numpy import array, isclose, isfinite, isnan
 from shapely import LineString as ShapelyLineString, Polygon as ShapelyPolygon
@@ -55,7 +55,8 @@ def check_feature_class_geometry(source: 'FeatureClass', options: GeometryCheck,
     has_z = source.has_z
     has_m = source.has_m
     shape_type = source.shape_type
-    cursor = source.select(include_primary=True)
+    cursor = source.select(
+        include_primary=True, geometry_option=GeometryOption.wkb)
     kwargs = dict(options=options, shape_type=shape_type, records=records,
                   has_z=has_z, has_m=has_m, grid_size=grid_size)
     _check_extent(source, **kwargs)

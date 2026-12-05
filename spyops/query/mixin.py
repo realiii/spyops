@@ -13,6 +13,7 @@ from typing import Callable, Optional, Self, TYPE_CHECKING, Union
 
 from bottleneck import nanmean
 from fudgeo import FeatureClass, Field, MemoryGeoPackage
+from fudgeo.enumeration import GeometryOption
 from fudgeo.geometry import LineString
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
 from fudgeo.util import escape_name
