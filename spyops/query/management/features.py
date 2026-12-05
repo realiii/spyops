@@ -1495,7 +1495,7 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         return validate_fields(label, fields=label.fields)
     # End _get_unique_fields method
 
-    def _add_attributes(self, geometries: list[Polygon],
+    def _add_attributes(self, geoms: list[Polygon],
                         queries: list[QueryFeatureIntermediate],
                         grid_size: GRID_SIZE) -> list[tuple[Polygon, tuple]]:
         """
@@ -1504,12 +1504,12 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         nulls = self._get_null_record()
         points, attributes = self._get_geoms_attributes(self._label)
         if not attributes:
-            return [(polygon, nulls) for polygon in geometries]
-        tree = STRtree(geometries)
+            return [(polygon, nulls) for polygon in geoms]
+        tree = STRtree(geoms)
         if not (grouper := self._index_overlay(tree, points, grid_size)):
-            return [(polygon, nulls) for polygon in geometries]
+            return [(polygon, nulls) for polygon in geoms]
         results = []
-        for i, polygon in enumerate(geometries):
+        for i, polygon in enumerate(geoms):
             if i in grouper:
                 results.extend(
                     [(polygon, attributes[idx]) for idx in grouper[i]])

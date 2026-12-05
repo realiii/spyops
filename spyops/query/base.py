@@ -1169,7 +1169,7 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
                 fc = etl_source(query)
                 if not len(fc):
                     continue
-                self._fetch_geoms(query, geometries=geoms)
+                self._fetch_geoms(query, geoms=geoms)
         if not geoms:
             return geoms, queries, None
         sizes = [q.grid_size for q in queries]
@@ -1181,24 +1181,26 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
 
     @staticmethod
     def _fetch_geoms(query: QueryFeatureIntermediate,
-                     geometries: list['BaseGeometry']) -> None:
+                     geoms: list['BaseGeometry']) -> None:
         """
         Fetch Geometries from memory feature classes
         """
         fc = query.target
-        cursor = fc.select(include_primary=True)
+        cursor = fc.select(
+            include_primary=True, geometry_option=GeometryOption.wkb)
         is_polygon = ShapeType.polygon in fc.shape_type
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=None, filter_empty=True)
+            if not features:
                 continue
-            _, geoms = to_shapely(features, transformer=None)
             if is_polygon:
-                geoms = boundary(geoms)
+                geometries = boundary(geometries)
             if fc.is_multi_part or is_polygon:
-                for geom in geoms:
-                    geometries.extend(get_geoms_iter(geom))
+                for geom in geometries:
+                    geoms.extend(get_geoms_iter(geom))
             else:
-                geometries.extend(geoms)
+                geoms.extend(geometries)
     # End _fetch_geoms method
 
     def _get_null_record(self) -> tuple:
@@ -1236,7 +1238,7 @@ class AbstractQueryFeatureClassesPolygon(AbstractQueryFeatureClasses):
     # End build_features method
 
     @abstractmethod
-    def _add_attributes(self, geometries: list['Polygon'],
+    def _add_attributes(self, geoms: list['Polygon'],
                         queries: list[QueryFeatureIntermediate],
                         grid_size: GRID_SIZE) \
             -> list[tuple['Polygon', tuple]]:

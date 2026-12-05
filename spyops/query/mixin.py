@@ -621,7 +621,7 @@ class CountOverlapMixin:
                 if len(attrs) >= threshold}
     # End _build_attribute_groups method
 
-    def _add_attributes(self, geometries: list,
+    def _add_attributes(self, geoms: list,
                         queries: list['QueryFeatureIntermediate'],
                         grid_size: GRID_SIZE) \
             -> list[tuple['BaseGeometry', tuple]]:
@@ -630,15 +630,14 @@ class CountOverlapMixin:
         (using representative point) and source geometries.
         """
         # noinspection unresolved-references
-        tree = self._make_tree(geometries)
+        tree = self._make_tree(geoms)
         grouped = self._build_attribute_groups(tree, queries, grid_size)
         self._build_overlaps_table(grouped)
-        return self._summarize_by_planarized(geometries, grouped)
+        return self._summarize_by_planarized(geoms, grouped)
     # End _add_attributes method
 
     @staticmethod
-    def _summarize_by_planarized(geometries: list,
-                                 grouped: dict[int, list[tuple]]) \
+    def _summarize_by_planarized(geoms: list, grouped: dict[int, list[tuple]]) \
             -> list[tuple['BaseGeometry', tuple]]:
         """
         Summarize grouped attributes on a per planarized geometry basis
@@ -647,7 +646,7 @@ class CountOverlapMixin:
         """
         results = []
         for idx, attrs in grouped.items():
-            geom = geometries[idx]
+            geom = geoms[idx]
             _, names = zip(*attrs)
             feature_count = len(names)
             fc_count = len(set(names))
@@ -703,19 +702,21 @@ class CountOverlapMixin:
         """
         Get Geometries and Attributes
         """
-        geometries = []
         fids = []
+        geoms = []
         if not feature_class:
-            return geometries, fids
-        cursor = feature_class.select(fields=[ORIG_FID])
+            return geoms, fids
+        cursor = feature_class.select(
+            fields=[ORIG_FID], geometry_option=GeometryOption.wkb)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=None, option=DimensionOption.TWO_D,
+                filter_empty=True)
+            if not features:
                 continue
-            features, geoms = to_shapely(
-                features, transformer=None, option=DimensionOption.TWO_D)
             fids.extend([fid for _, fid in features])
-            geometries.extend(geoms)
-        return geometries, fids
+            geoms.extend(geometries)
+        return geoms, fids
     # End _get_geoms_attributes method
 # End CountOverlapMixin class
 
@@ -957,23 +958,25 @@ class NearMixin:
         Get Geometries, Feature Identifiers, and Grouping Data
         """
         fids = []
+        geoms = []
         groups = []
-        geometries = []
-        cursor = feature_class.select(fields=fields)
+        cursor = feature_class.select(
+            fields=fields, geometry_option=GeometryOption.wkb)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=None, option=DimensionOption.TWO_D,
+                filter_empty=True)
+            if not features:
                 continue
-            features, geoms = to_shapely(
-                features, transformer=None, option=DimensionOption.TWO_D)
             _, ids, *grps = zip(*features)
             fids.extend(ids)
             if grps:
                 grps, = grps
             groups.extend(grps)
-            geometries.extend(geoms)
+            geoms.extend(geometries)
         if not groups:
-            groups = ones_like(geometries, dtype=int).tolist()
-        return asarray(geometries), array(fids, dtype=int), groups
+            groups = ones_like(geoms, dtype=int).tolist()
+        return asarray(geoms), array(fids, dtype=int), groups
     # End _get_geoms_and_ids method
 
     def _calculate_geodesic(self, distances: 'ndarray', coords: 'ndarray') \

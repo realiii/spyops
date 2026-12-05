@@ -38,7 +38,7 @@ def _to_features(source: Path, query: QUERY) -> FeatureClass:
             return query.target
         geometries, *_ = zip(*features)
         features, geometries = validated_transform(
-            transformer, features=features, geometries=geometries)
+            transformer, features=features, geoms=geometries)
         if not features:
             return query.target
         results = [(g, attrs) for g, (_, *attrs) in zip(geometries, features)]

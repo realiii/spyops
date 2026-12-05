@@ -104,8 +104,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
     # End _records_to_gpx method
 
     @abstractmethod
-    def _build_records(self, geometries: 'ndarray',
-                       attributes: list[tuple]) -> list:
+    def _build_records(self, geoms: 'ndarray', attributes: list[tuple]) -> list:
         """
         Build Records
         """
@@ -162,14 +161,14 @@ class QueryFeaturesToGPXLineString(AbstractQueryFeaturesToGPX):
     """
     Query Features to GPX Line String
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Track']:
         """
         Build Records
         """
         tracks = []
         coords, ids = get_coords_and_slices(
-            geometries, include_z=True, include_m=False)
+            geoms, include_z=True, include_m=False)
         for begin, end, attrs in zip(ids[:-1], ids[1:], attributes):
             coordinates = coords[begin:end]
             mask = isfinite(coordinates[:, 0]) & isfinite(coordinates[:, 1])
@@ -197,16 +196,16 @@ class QueryFeaturesToGPXMultiLineString(QueryFeaturesToGPXLineString):
     """
     Query Features to GPX Multi Line String
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Track']:
         """
         Build Records
         """
         tracks = []
-        for geom in geometries:
-            geoms = get_geoms_iter(geom)
+        for geom in geoms:
+            geometries = get_geoms_iter(geom)
             # noinspection bad-argument-type
-            tracks.extend(super()._build_records(geoms, attributes))
+            tracks.extend(super()._build_records(geometries, attributes))
         return tracks
     # End _build_records method
 # End QueryFeaturesToGPXMultiLineString class
@@ -216,13 +215,13 @@ class QueryFeaturesToGPXPoint(AbstractQueryFeaturesToGPX):
     """
     Query Features to GPX Point
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Waypoint']:
         """
         Build Records
         """
         waypoints = []
-        coordinates = get_coordinates(geometries, include_z=True)
+        coordinates = get_coordinates(geoms, include_z=True)
         mask = isfinite(coordinates[:, 0]) & isfinite(coordinates[:, 1])
         for coordinates, attrs, truth in zip(coordinates, attributes, mask):
             if not truth:
@@ -249,17 +248,17 @@ class QueryFeaturesToGPXMultiPoint(QueryFeaturesToGPXPoint):
     """
     Query Features to GPX Multi Point
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Waypoint']:
         """
         Build Records
         """
         waypoints = []
-        for geom, attrs in zip(geometries, attributes):
-            geoms = get_geoms_iter(geom)
-            attrs = [attrs] * len(geoms)
+        for geom, attrs in zip(geoms, attributes):
+            geometries = get_geoms_iter(geom)
+            attrs = [attrs] * len(geometries)
             # noinspection bad-argument-type
-            waypoints.extend(super()._build_records(geoms, attrs))
+            waypoints.extend(super()._build_records(geometries, attrs))
         return waypoints
     # End _build_records method
 # End QueryFeaturesToGPXMultiPoint class

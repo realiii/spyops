@@ -161,7 +161,7 @@ class QueryErasePoint(OperatorMixin, AbstractQueryEditing, DropEmptyMixin):
         return self._clip
     # End eraser property
 
-    def _clip(self, geometries: 'ndarray', ids: list[int]) -> tuple[list, list]:
+    def _clip(self, geoms: 'ndarray', ids: list[int]) -> tuple[list, list]:
         """
         Internal Clip
         """
@@ -169,16 +169,16 @@ class QueryErasePoint(OperatorMixin, AbstractQueryEditing, DropEmptyMixin):
         geometry = self._operator_geometry
         if not self.has_intersection or geometry is None:
             return updates, ids
-        intersects = geometry.intersects(geometries)
+        intersects = geometry.intersects(geoms)
         if not intersects.any():
             return updates, ids
-        geoms = geometry.intersection(geometries[intersects])
+        geoms = geometry.intersection(geoms[intersects])
         ids = array(ids, dtype=int)
         updates = [(g, (id_,)) for g, id_ in zip(geoms, ids[intersects])]
         return updates, ids[~intersects].tolist()
     # End _clip method
 
-    def _erase(self, geometries: 'ndarray', ids: list[int]) -> tuple[list, list]:
+    def _erase(self, geoms: 'ndarray', ids: list[int]) -> tuple[list, list]:
         """
         Internal Difference
         """
@@ -186,10 +186,10 @@ class QueryErasePoint(OperatorMixin, AbstractQueryEditing, DropEmptyMixin):
         geometry = self._operator_geometry
         if not self.has_intersection or geometry is None:
             return updates, []
-        intersects = geometry.intersects(geometries)
+        intersects = geometry.intersects(geoms)
         if not intersects.any():
             return updates, []
-        geoms = difference(geometries[intersects], geometry)
+        geoms = difference(geoms[intersects], geometry)
         empties = is_empty(geoms)
         ids = array(ids, dtype=int)[intersects]
         updates = [(g, (id_,)) for g, id_ in

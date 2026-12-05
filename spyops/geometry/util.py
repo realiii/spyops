@@ -142,16 +142,16 @@ def _adjust_geometry(features: list[tuple], geometries: 'ndarray', *,
 
 
 def validated_transform(transformer: Callable | None, features: list[tuple],
-                        geometries: 'ndarray') -> tuple[list[tuple], 'ndarray']:
+                        geoms: 'ndarray') -> tuple[list[tuple], 'ndarray']:
     """
     Transform Geometries and Filter Invalid
     """
     if not transformer:
-        return features, geometries
-    geometries = transformer(geometries)
-    validity = get_validity(geometries, transformer=transformer)
+        return features, geoms
+    geoms = transformer(geoms)
+    validity = get_validity(geoms, transformer=transformer)
     features = [feature for feature, v in zip(features, validity) if v]
-    return features, geometries[validity]
+    return features, geoms[validity]
 # End validated_transform function
 
 
