@@ -1355,6 +1355,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
         fields = self._get_operator_fields()
         with MemoryGeoPackage.create() as scratch:
             intermediate, sql_insert = self._configure_intermediate(scratch)
+            # noinspection bad-context-manager
             with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, self._distance_crs),
                   intermediate.geopackage.connection as cin):
                 for i, operator in enumerate(self._operator):

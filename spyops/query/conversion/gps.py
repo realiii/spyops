@@ -83,6 +83,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         Build GPX
         """
         records = []
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select)
             while features := cursor.fetchmany(FETCH_SIZE):

@@ -39,6 +39,7 @@ def bulk_records(query: 'BaseQuerySelect') -> 'Table':
     Bulk Load Records
     """
     insert_sql = query.insert
+    # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -187,6 +188,7 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
         return
     records = []
     insert_sql = query.insert
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -233,6 +235,7 @@ def _etl(query: Union['AbstractSpatialQuery', 'BaseQuerySelect'],
     records = []
     query_insert = query.insert
     config = query.geometry_config
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           element.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -254,6 +257,7 @@ def select_transform(query: 'BaseQuerySelect') \
     query_select = query.select
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with query.source.geopackage.connection as cin:
         cursor = cin.execute(query_select)
         while features := cursor.fetchmany(FETCH_SIZE):

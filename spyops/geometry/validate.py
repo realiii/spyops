@@ -178,6 +178,7 @@ def _get_validated_geoms(feature_class: 'FeatureClass',
     Get Shapely Geometries from Feature Class, forcing to 2D.
     """
     geoms = []
+    # noinspection bad-context-manager
     with feature_class.geopackage.connection as cin:
         if not select_sql:
             cursor = feature_class.select(geometry_option=GeometryOption.wkb)
