@@ -181,6 +181,8 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
         while features := cursor.fetchmany(FETCH_SIZE):
             features, geometries = to_shapely(
                 features, transformer=query.transformer)
+            if not features:
+                continue
             if grid_size is not None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             results = [(geom, attrs) for geom, (_, *attrs) in
