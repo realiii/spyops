@@ -10,13 +10,13 @@ from typing import Callable, Optional, TYPE_CHECKING, Union
 from bottleneck import nanmean, nansum
 from fudgeo.enumeration import OnInvalid
 from numpy import (
-    array, asarray, copysign, cross, cumsum, diff, hypot, interp, isfinite,
-    ones, ones_like, zeros_like)
+    array, copysign, cross, cumsum, diff, hypot, interp, isfinite, ones,
+    ones_like, zeros_like)
 from numpy.linalg import norm
 from shapely import force_2d, force_3d
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
-from shapely.predicates import is_empty, is_valid
+from shapely.predicates import is_valid
 
 from spyops.geometry.enumeration import DimensionOption
 from spyops.shared.hint import VALUES
@@ -72,8 +72,10 @@ def get_coords_and_slices(geoms: Union['ndarray', 'GeometrySequence', list], *,
 
 def to_shapely(features: list[tuple], *, transformer: Callable | None,
                option: DimensionOption = DimensionOption.SAME,
-               on_invalid: str = 'raise', extent: Optional['Polygon'] = None) \
-        -> tuple[list[tuple], 'ndarray']:
+               on_invalid: OnInvalid = OnInvalid.raise_,
+               extent: Optional['Polygon'] = None,
+               geoms: Optional['ndarray'] = None,
+               filter_empty: bool = False) -> tuple[list[tuple], 'ndarray']:
     """
     Convert to Shapely Geometry from Fudgeo Geometry, optionally changing
     geometry dimension by forcing to 2D or 3D and/or transforming.
@@ -86,60 +88,26 @@ def to_shapely(features: list[tuple], *, transformer: Callable | None,
     coordinate reference system as the geometries e.g., the coordinate system
     prior to transformation.
     """
-    # noinspection bad-argument-type
-    geometries: 'ndarray' = from_wkb(
-        [g.wkb for g, *_ in features], on_invalid=on_invalid)
-    return _adjust_geometry(
-        features=features, geometries=geometries, transformer=transformer,
-        option=option, extent=extent)
-# End to_shapely function
-
-
-def adjust_geometry(features: list[tuple], *, transformer: Callable | None,
-                    option: DimensionOption = DimensionOption.SAME,
-                    extent: Optional['Polygon'] = None) \
-        -> tuple[list[tuple], 'ndarray']:
-    """
-    Convert Features to Geometry Array, optionally changing geometry dimension
-    by forcing to 2D or 3D and/or transforming.
-
-    When a transformer is provided, the geometries are transformed, validity
-    checked, and valid geometries (and corresponding features) are returned.
-
-    When an extent is provided, it is used to retain the geometries (and
-    features) with which it intersects.  The extent must be in the same
-    coordinate reference system as the geometries e.g., the coordinate system
-    prior to transformation.
-
-    When remove_empty is True, None and empty geometries are removed and
-    the corresponding features are also removed.
-    """
-    geometries: 'ndarray' = asarray([g for g, *_ in features], dtype=object)
-    return _adjust_geometry(
-        features=features, geometries=geometries, transformer=transformer,
-        option=option, extent=extent)
-# End adjust_geometry function
-
-
-def _adjust_geometry(features: list[tuple], geometries: 'ndarray', *,
-                     transformer: Callable | None, option: DimensionOption,
-                     extent: Optional['Polygon'] = None) \
-        -> tuple[list[tuple], 'ndarray']:
-    """
-    Adjust Geometry
-    """
-    if extent:
-        mask = extent.intersects(geometries)
-        geometries = geometries[mask]
+    if geoms is None:
+        # noinspection bad-argument-type
+        geoms: 'ndarray' = from_wkb(
+            [wkb for wkb, *_ in features], on_invalid=on_invalid.value)
+    if filter_empty:
+        mask = ~is_empty_or_none(geoms)
+        geoms = geoms[mask]
         features = [feature for feature, v in zip(features, mask) if v]
-    features, geometries = validated_transform(
-        transformer, features=features, geometries=geometries)
+    if extent:
+        mask = extent.intersects(geoms)
+        geoms = geoms[mask]
+        features = [feature for feature, v in zip(features, mask) if v]
+    features, geoms = validated_transform(
+        transformer, features=features, geoms=geoms)
     if option == DimensionOption.TWO_D:
-        geometries = force_2d(geometries)
+        geoms = force_2d(geoms)
     elif option == DimensionOption.THREE_D:
-        geometries = force_3d(geometries)
-    return features, geometries
-# End _adjust_geometry function
+        geoms = force_3d(geoms)
+    return features, geoms
+# End to_shapely function
 
 
 def validated_transform(transformer: Callable | None, features: list[tuple],
