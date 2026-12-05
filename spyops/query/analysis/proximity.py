@@ -21,7 +21,6 @@ from numpy import array, asarray, isfinite, ones_like, unique
 from shapely import GeometryCollection, MultiPolygon
 from shapely.linear import shortest_line
 from shapely.measurement import length
-from shapely.predicates import is_empty
 from shapely.strtree import STRtree
 
 from spyops.crs.enumeration import DistanceUnit, LengthUnit
@@ -36,8 +35,7 @@ from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.multi import build_dissolved
 from spyops.geometry.proximity import geodesic_buffer, planar_buffer
-from spyops.geometry.util import (
-    filter_features, get_validity, to_shapely)
+from spyops.geometry.util import get_validity, to_shapely
 from spyops.query.base import (
     AbstractQueryDissolve, AbstractSourceUpdateQuery, BaseQuerySelect,
     QueryFeatureIntermediate)
@@ -181,9 +179,10 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         start = 1 + (step * size)
         end = (step + 1) * size
         cursor = connection.execute(sql, (start, end))
-        features = filter_features(cursor.fetchall())
+        features = cursor.fetchall()
         return to_shapely(
-            features, transformer=None, option=DimensionOption.TWO_D)
+            features, transformer=None, option=DimensionOption.TWO_D,
+            filter_empty=True)
     # End _fetch_features method
 
     def show_warning(self) -> None:
@@ -475,10 +474,11 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 units, valid = self._get_units(features)
                 if not valid.any():
                     continue
@@ -507,10 +507,11 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
                     continue
-                _, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
                 # noinspection bad-argument-type
                 distances = self._convert_unit(
                     is_geodesic, crs=crs, geoms=geometries, unit=unit)
@@ -617,10 +618,11 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 units, valid = self._get_units(features)
                 if not valid.any():
                     continue
@@ -649,10 +651,11 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 # noinspection bad-argument-type
                 distances, valid = self._get_distances_broadcast(
                     geometries, unit=unit)
@@ -855,10 +858,11 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select_geometry)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
                     continue
-                _, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
                 geom = build_dissolved(
                     geometries, shape_type=shape_type,
                     grid_size=self._xy_tolerance)
