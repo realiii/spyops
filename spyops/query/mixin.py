@@ -898,11 +898,9 @@ class NearMixin:
             # noinspection unresolved-references
             cursor = cin.execute(self.select_only_fid)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geoms = to_shapely(
                     features, transformer=transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 _, ids, *grps = zip(*features)

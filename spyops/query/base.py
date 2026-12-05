@@ -30,7 +30,7 @@ from spyops.environment.util import get_geographic_transformation, get_grid_size
 from spyops.geometry.config import geometry_config
 from spyops.geometry.extent import extent_from_feature_class, is_degenerate
 from spyops.geometry.planar import planarize
-from spyops.geometry.util import filter_features, get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.poly import polygonize
 from spyops.query.mixin import (
     GroupQueryMixin, IntermediateTableContextMixin, OperatorMixin)
@@ -223,7 +223,7 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
         return polygon
     # End _get_extent_polygon method
 
-    def _spatial_index_where(self, element: FeatureClass,
+    def _spatial_index_where(self, element: ELEMENT,
                              extent: EXTENT = (0, 0, 0, 0)) -> str:
         """
         Make a where clause stub that can be used to select features which
