@@ -44,8 +44,8 @@ from spyops.shared.enumeration import (
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import (
-    ELEMENT, FEATURE_CLASSES, FIELDS, FIELD_NAMES, OPT_FIELD_STR, SORT_FIELDS,
-    STATS_FIELDS, UNIT_INPUT, XY_TOL)
+    ELEMENT, FEATURE_CLASSES, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD_STR,
+    SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
     etl_source, extend_records, insert_many_features)
 from spyops.validation import (
@@ -66,79 +66,30 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 __all__ = [
-    'add_xy_coordinates', 'calculate_geometry_attributes', 'check_geometry',
-    'copy_features', 'delete_features', 'explode', 'multipart_to_singlepart',
-    'repair_geometry', 'xy_table_to_point', 'xy_table_to_line', 'xy_to_line',
-    'feature_envelope_to_polygon', 'minimum_bounding_geometry',
-    'feature_to_point', 'feature_vertices_to_points', 'split_line_at_vertices',
-    'polygon_to_line', 'feature_to_polygon', 'feature_to_line',
-    'points_to_line', 'adjust_3d_z', 'unsplit_line', 'split_line_at_point']
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=GEOM_TYPE_MULTI)
-@validate_target_feature_class()
-@validate_overwrite_source()
-def multipart_to_singlepart(source: 'FeatureClass',
-                            target: 'FeatureClass') -> 'FeatureClass':
-    """
-    MultiPart to Single Part
-
-    Generates a feature class with single-part geometries by splitting
-    multipart input features.  A column named ORIG_FID is added to the output
-    feature class to track the original feature identifier.
-    """
-    parts = []
-    records = []
-    query = QueryMultiPartToSinglePart(source, target=target)
-    insert_sql = query.insert
-    config = query.geometry_config
-    transformer = query.source_transformer
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            for geom, *attrs in features:
-                parts.extend([(part, *attrs) for part in geom])
-            insert_many_features(
-                config, executor=executor, transformer=transformer,
-                insert_sql=insert_sql, features=parts, records=records)
-            parts.clear()
-    return query.target
-# End multipart_to_singlepart function
-
-
-@validate_result()
-@validate_source_element(has_content=False)
-def delete_features(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
-    """
-    Delete rows from a Table or Feature Class
-
-    Deletes rows from a table or feature class using a where clause (optional).
-    """
-    source.delete(where_clause=where_clause)
-    return source
-# End delete_features function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_target_feature_class()
-@validate_overwrite_source()
-def copy_features(source: 'FeatureClass', target: 'FeatureClass', *,
-                  where_clause: str = '') -> 'FeatureClass':
-    """
-    Copy Features
-
-    Copies features from one feature class to another.  Optionally, select
-    features using a where clause.
-    """
-    query = QueryCopyFeatures(source, target=target, where_clause=where_clause)
-    return etl_source(query)
-# End copy_features function
+    'add_xy_coordinates',
+    'adjust_3d_z',
+    'calculate_geometry_attributes',
+    'check_geometry',
+    'copy_features',
+    'delete_features',
+    'explode',
+    'feature_envelope_to_polygon',
+    'feature_to_line',
+    'feature_to_point',
+    'feature_to_polygon',
+    'feature_vertices_to_points',
+    'minimum_bounding_geometry',
+    'multipart_to_singlepart',
+    'points_to_line',
+    'polygon_to_line',
+    'repair_geometry',
+    'split_line_at_point',
+    'split_line_at_vertices',
+    'unsplit_line',
+    'xy_table_to_line',
+    'xy_table_to_point',
+    'xy_to_line',
+]
 
 
 @validate_result()
@@ -162,6 +113,7 @@ def add_xy_coordinates(source: 'FeatureClass', *,
         query_insert = query.insert
         getter = query.centroid_getter
         transformer = query.source_transformer
+        # noinspection bad-context-manager
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
@@ -175,6 +127,32 @@ def add_xy_coordinates(source: 'FeatureClass', *,
             cin.execute(query.update)
     return query.target
 # End add_xy_coordinates function
+
+
+@validate_result()
+@validate_source_feature_class(has_z=True)
+def adjust_3d_z(source: 'FeatureClass',
+                adjuster: Callable[['ndarray'], 'ndarray'], *,
+                where_clause: str = '') -> 'FeatureClass':
+    """
+    Adjust 3D Z
+
+    Adjust the Z values in 3D features using the specified adjuster function.
+    """
+    with QueryAdjust3DZ(source, adjuster=adjuster,
+                        where_clause=where_clause) as query:
+        query_insert = query.insert
+        z_adjuster = query.z_adjuster
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            cursor = cin.execute(query.select)
+            while features := cursor.fetchmany(FETCH_SIZE):
+                if not (features := filter_features(features)):
+                    continue
+                cin.executemany(query_insert, z_adjuster(features))
+            cin.execute(query.update)
+    return query.target
+# End adjust_3d_z function
 
 
 @validate_result()
@@ -289,13 +267,14 @@ def calculate_geometry_attributes(source: 'FeatureClass', field: Field | str,
         item_getter = query.item_getter
         attr_getter = query.attribute_getter
         transformer = query.source_transformer
+        # noinspection bad-context-manager
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=transformer)
+                    features, transformer=transformer, filter_empty=True)
+                if not features:
+                    continue
                 records = [(i, item_getter(values)) for (_, i), values in
                            zip(features, attr_getter(geometries))]
                 cin.executemany(query_insert, records)
@@ -364,10 +343,426 @@ def check_geometry(source: 'FeatureClass', target: 'Table',
     query = QueryCheckGeometry(source, target=target, xy_tolerance=xy_tolerance)
     records = check_feature_class_geometry(
         query.source, options=check_options, grid_size=query.grid_size)
+    # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         cout.executemany(query.insert, records)
     return query.target
 # End check_geometry function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_overwrite_source()
+def copy_features(source: 'FeatureClass', target: 'FeatureClass', *,
+                  where_clause: str = '') -> 'FeatureClass':
+    """
+    Copy Features
+
+    Copies features from one feature class to another.  Optionally, select
+    features using a where clause.
+    """
+    query = QueryCopyFeatures(source, target=target, where_clause=where_clause)
+    return etl_source(query)
+# End copy_features function
+
+
+@validate_result()
+@validate_source_element(has_content=False)
+def delete_features(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
+    """
+    Delete rows from a Table or Feature Class
+
+    Deletes rows from a table or feature class using a where clause (optional).
+    """
+    source.delete(where_clause=where_clause)
+    return source
+# End delete_features function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(
+        ShapeType.multi_point, *GEOM_TYPE_LINES, * GEOM_TYPE_POLYGONS))
+@validate_target_feature_class()
+@validate_overwrite_source()
+def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
+                                as_multi_part: bool = False) -> 'FeatureClass':
+    """
+    Feature Envelope to Polygon
+
+    Create a polygon feature class where each polygon represents the extent of
+    the feature (or the parts) in the source feature class coordinate reference
+    system or in the Output Coordinate System via Settings.
+
+    Use as_multi_part=True to create a MultiPolygon feature class where each
+    polygon represents the extent of the Parts of the input geometries.
+    """
+    records = []
+    query = QueryFeatureEnvelopeToPolygon(
+        source, target=target, as_multi_part=as_multi_part)
+    insert_sql = query.insert
+    config = query.geometry_config
+    extent_getter = query.extent_getter
+    transformer = query.source_transformer
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            features, geometries = to_shapely(
+                features, transformer=transformer,
+                option=DimensionOption.TWO_D)
+            geometries = extent_getter(geometries)
+            results = [(g, attrs) for g, (_, *attrs) in
+                       zip(geometries, features)]
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End feature_envelope_to_polygon function
+
+
+@validate_result()
+@validate_feature_classes(SOURCE, geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
+@validate_target_feature_class()
+@validate_xy_tolerance()
+@validate_overwrite_source()
+def feature_to_line(source: FEATURE_CLASSES, target: 'FeatureClass', *,
+                    xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Feature to Line
+
+    Creates a feature class containing lines generated from the intersections
+    of input line features and / or the boundary of polygon features
+    """
+    query = QueryFeatureToLine(source, target=target, xy_tolerance=xy_tolerance)
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        records = []
+        results = query.build_features()
+        extend_records(results, records=records, config=query.geometry_config)
+        executor(sql=query.insert, data=records)
+    return query.target
+# End feature_to_line function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(WEIGHT_OPTION, WeightOption)
+@validate_overwrite_source()
+def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
+                     inside: bool = False, *,
+                     weight_option: WeightOption = WeightOption.TWO_D) \
+        -> 'FeatureClass':
+    """
+    Feature to Point
+
+    Create a feature class containing points which represent the centroid of
+    each input feature or a point located inside each input feature.
+    """
+    records = []
+    query = QueryFeatureToPoint(
+        source, target=target, inside=inside, weight_option=weight_option)
+    cls = query.point_class
+    insert_sql = query.insert
+    config = query.geometry_config
+    getter = query.coordinate_getter
+    transformer = query.source_transformer
+    srs_id = query.target.spatial_reference_system.srs_id
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            features, geometries = to_shapely(features, transformer=transformer)
+            if not features:
+                continue
+            coordinates = getter(geometries)
+            features = [(cls.from_tuple(coords, srs_id=srs_id), *attrs)
+                        for coords, (_, *attrs) in zip(coordinates, features)]
+            insert_many_features(
+                config, executor=executor, transformer=None,
+                insert_sql=insert_sql, features=features, records=records)
+    return query.target
+# End feature_to_point function
+
+
+@validate_result()
+@validate_feature_classes(SOURCE, geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
+@validate_target_feature_class()
+@validate_feature_class(LABEL, geometry_types=GEOM_TYPE_POINTS,
+                        is_optional=True)
+@validate_xy_tolerance()
+@validate_supported_crs(SOURCE, LABEL)
+@validate_overwrite_input(TARGET, SOURCE, LABEL)
+def feature_to_polygon(source: FEATURE_CLASSES, target: 'FeatureClass', *,
+                       label: Optional['FeatureClass'] = None,
+                       xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Feature to Polygon
+
+    Creates a feature class containing polygons generated from enclosed areas
+    defined by the features of input line and / or polygon features.
+    Optionally, adds attributes to the generated polygons based on the label
+    point feature class.
+    """
+    query = QueryFeatureToPolygon(
+        source, target=target, label=label, xy_tolerance=xy_tolerance)
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        records = []
+        results = query.build_features()
+        extend_records(results, records=records, config=query.geometry_config)
+        executor(sql=query.insert, data=records)
+    return query.target
+# End feature_to_polygon function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
+@validate_target_feature_class()
+@validate_str_enumeration(POINT_TYPE, PointTypeOption)
+@validate_overwrite_source()
+def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
+                               point_type: PointTypeOption = PointTypeOption.ALL) \
+        -> 'FeatureClass':
+    """
+    Feature Vertices to Points
+
+    Create a feature class from the vertices of a feature class based on the
+    specified point type.
+    """
+    parts = []
+    records = []
+    query = QueryFeatureVerticesToPoints(
+        source, target=target, point_type=point_type)
+    insert_sql = query.insert
+    getter = query.vertex_getter
+    config = query.geometry_config
+    transformer = query.source_transformer
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            points = getter([(geom, fid) for geom, fid, *_ in features])
+            for _, *attrs in features:
+                fid, *_ = attrs
+                parts.extend([(point, *attrs) for point in points[fid]])
+            insert_many_features(
+                config, executor=executor, transformer=transformer,
+                insert_sql=insert_sql, features=parts, records=records)
+            parts.clear()
+    return query.target
+# End feature_vertices_to_points function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(GEOMETRY_TYPE, MinimumGeometryOption)
+@validate_str_enumeration(GROUP_OPTION, GroupOption)
+@validate_field(GROUP_FIELDS, element_name=SOURCE, is_optional=True)
+@validate_group_option(GROUP_OPTION, GROUP_FIELDS)
+@validate_geometry_group_option(GROUP_OPTION, SOURCE)
+@validate_overwrite_source()
+def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
+                              geometry_type: MinimumGeometryOption = (
+                                      MinimumGeometryOption.RECTANGLE_BY_AREA),
+                              *, add_geometric_attributes: bool = False,
+                              group_option: GroupOption = GroupOption.NONE,
+                              group_fields: FIELDS | FIELD_NAMES = ()) \
+        -> 'FeatureClass':
+    """
+    Minimum Bounding Geometry
+
+    Create a feature class containing polygons which represent the specified
+    minimum bounding geometry type around each input feature, all input
+    features, or for a group of input features based on group option and
+    optional group fields.
+    """
+    kwargs = dict(source=source, target=target, geometry_type=geometry_type,
+                  add_geometric_attributes=add_geometric_attributes,
+                  fields=group_fields)
+    if group_option == GroupOption.NONE:
+        query = QueryMinimumBoundingGeometryNone(**kwargs)
+    elif group_option == GroupOption.LIST:
+        query = QueryMinimumBoundingGeometryList(**kwargs)
+    else:
+        query = QueryMinimumBoundingGeometryAll(**kwargs)
+    records = []
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.source.geopackage.connection as cin,
+          query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        if group_option in (GroupOption.NONE, GroupOption.LIST):
+            results = []
+            cursor = cin.execute(query.select)
+            while rows := cursor.fetchmany(FETCH_SIZE):
+                geoms = next(query.grouped_geometries(), {})
+                if group_option == GroupOption.NONE:
+                    for i, orig_id, *attrs in rows:
+                        geom, mbg_attrs = geoms.pop(i, (None, ()))
+                        results.append((geom, (orig_id, *mbg_attrs, *attrs)))
+                else:
+                    for i, *attrs in rows:
+                        geom, mbg_attrs = geoms.pop(i, (None, ()))
+                        results.append((geom, (*mbg_attrs, *attrs)))
+                extend_records(results, records=records, config=config)
+                executor(sql=insert_sql, data=records)
+                records.clear()
+                results.clear()
+        else:
+            geoms = next(query.grouped_geometries(), {})
+            results = list(geoms.values())
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End minimum_bounding_geometry function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_MULTI)
+@validate_target_feature_class()
+@validate_overwrite_source()
+def multipart_to_singlepart(source: 'FeatureClass',
+                            target: 'FeatureClass') -> 'FeatureClass':
+    """
+    MultiPart to Single Part
+
+    Generates a feature class with single-part geometries by splitting
+    multipart input features.  A column named ORIG_FID is added to the output
+    feature class to track the original feature identifier.
+    """
+    parts = []
+    records = []
+    query = QueryMultiPartToSinglePart(source, target=target)
+    insert_sql = query.insert
+    config = query.geometry_config
+    transformer = query.source_transformer
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            for geom, *attrs in features:
+                parts.extend([(part.wkb, *attrs) for part in geom])
+            insert_many_features(
+                config, executor=executor, transformer=transformer,
+                insert_sql=insert_sql, features=parts, records=records,
+                filter_empty=True)
+            parts.clear()
+    return query.target
+# End multipart_to_singlepart function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(ShapeType.point,))
+@validate_target_feature_class()
+@validate_field(GROUP_FIELDS, element_name=SOURCE)
+@validate_sort_field(SORT_FIELDS_ARG, element_name=SOURCE)
+@validate_str_enumeration(ATTRIBUTE_SOURCE, AttributeSource)
+@validate_overwrite_source()
+def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
+                   group_fields: FIELDS | FIELD_NAMES,
+                   sort_fields: SORT_FIELDS = (),
+                   close_line: bool = False, construct_continuous: bool = True,
+                   attribute_source: AttributeSource = AttributeSource.NONE) \
+        -> 'FeatureClass':
+    """
+    Points to Line
+
+    Create a line feature class from the points in a feature class based on
+    specified grouping (one or more fields).  Optionally, sort the points by
+    one or more fields.  Add attributes to the line features using the
+    specified attribute source option.  Lines can be generated as segments
+    (two point) or continuous and be closed or open.
+
+    """
+    group_fields: FIELDS
+    if attribute_source == AttributeSource.START:
+        cls = QueryPointsToLineStart
+    elif attribute_source == AttributeSource.END:
+        cls = QueryPointsToLineEnd
+    elif attribute_source == AttributeSource.BOTH:
+        cls = QueryPointsToLineBoth
+    else:
+        cls = QueryPointsToLineNone
+    query = cls(source, target=target, group_fields=group_fields,
+                sort_fields=sort_fields, close_line=close_line,
+                is_continuous=construct_continuous)
+    records = []
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        for results in query.line_features():
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End points_to_line function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
+@validate_target_feature_class()
+@validate_overwrite_source()
+def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
+        -> 'FeatureClass':
+    """
+    Polygon to Line
+
+    Create a line feature class from the rings of polygon features.
+    """
+    lines = []
+    records = []
+    query = QueryPolygonToLine(source, target=target)
+    cls = query.line_class
+    insert_sql = query.insert
+    getter = query.polygon_getter
+    config = query.geometry_config
+    transformer = query.source_transformer
+    srs_id = query.source.spatial_reference_system.srs_id
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            for geom, *attrs in features:
+                for poly in getter(geom):
+                    lines.extend([
+                        (cls(ring.coordinates, srs_id=srs_id), *attrs)
+                        for ring in poly if len(ring.coordinates) >= 2])
+            insert_many_features(
+                config, executor=executor, transformer=transformer,
+                insert_sql=insert_sql, features=lines, records=records)
+            lines.clear()
+    return query.target
+# End polygon_to_line function
 
 
 @validate_result()
@@ -399,6 +794,7 @@ def repair_geometry(source: 'FeatureClass', drop_empty: bool = False) \
     * EXTENT: updates the feature class extent to match the geometry extent
     """
     with QueryRepairGeometry(source) as query:
+        # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               ExecuteMany(connection=cin, table=query.target) as executor):
             updates, identifiers = repair_feature_class_geometry(
@@ -412,6 +808,131 @@ def repair_geometry(source: 'FeatureClass', drop_empty: bool = False) \
             query.source.extent = get_extent(query.source)
     return query.source
 # End repair_geometry function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
+@validate_operator_feature_class(geometry_types=GEOM_TYPE_POINTS)
+@validate_target_feature_class()
+@validate_linear_unit(DISTANCE_ARG, feature_class_name=SOURCE,
+                      as_number=True, is_optional=True)
+@validate_xy_tolerance()
+@validate_supported_crs(SOURCE, OPERATOR)
+@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
+def split_line_at_point(source: 'FeatureClass', operator: 'FeatureClass',
+                        target: 'FeatureClass', *,
+                        distance: UNIT_INPUT | None = None,
+                        where_clause: str = '',
+                        xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Split Line at Point
+
+    Split line features based on intersection and/or distance to point features.
+    When distance is specified all the points within that distance from a line
+    are used to split the line.  When distance is not specified (e.g. None)
+    only the closest point to each line is used.  When distance is 0 then only
+    the points that intersect the line are used.
+    """
+    records = []
+    distance: NUMBER
+    query = QuerySplitLineAtPoint(
+        source, operator=operator, target=target, distance=distance,
+        where_clause=where_clause, xy_tolerance=xy_tolerance)
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.source.geopackage.connection as cin,
+          query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            results = query.split_lines(features)
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End split_line_at_point function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
+@validate_target_feature_class()
+@validate_overwrite_source()
+def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
+        -> 'FeatureClass':
+    """
+    Split Line at Vertices
+
+    Create a feature class by splitting line or polygon features into line
+    segments at each vertice.
+    """
+    lines = []
+    records = []
+    query = QuerySplitLineAtVertices(source, target=target)
+    insert_sql = query.insert
+    getter = query.segment_getter
+    config = query.geometry_config
+    transformer = query.source_transformer
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            if not (features := filter_features(features)):
+                continue
+            for geom, fid, *attrs in features:
+                lines.extend([(*rec, *attrs) for rec in getter([(geom, fid)])])
+            insert_many_features(
+                config, executor=executor, transformer=transformer,
+                insert_sql=insert_sql, features=lines, records=records)
+            lines.clear()
+    return query.target
+# End split_line_at_vertices function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
+@validate_target_feature_class()
+@validate_field(GROUP_FIELDS, element_name=SOURCE)
+@validate_statistic_field(STATISTICS, element_name=SOURCE)
+@validate_xy_tolerance()
+@validate_overwrite_source()
+def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
+                 group_fields: FIELDS | FIELD_NAMES, *,
+                 statistics: STATS_FIELDS | None = None,
+                 as_multi_part: bool = True,
+                 xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Unsplit Line
+
+    Join line features that have coincident end points.  Optionally perform
+    the operation within a group of lines based one or more group fields.
+    Optionally generate statistics for attributes.  The as_multi_part option
+    controls whether the output is a single-part or multipart feature class.
+    """
+    records = []
+    group_fields: FIELDS
+    statistics: STATS_FIELDS
+    with QueryUnsplitLine(source, target=target, fields=group_fields,
+                          statistics=statistics, as_multi_part=as_multi_part,
+                          xy_tolerance=xy_tolerance) as query:
+        insert_sql = query.insert
+        config = query.geometry_config
+        # noinspection bad-context-manager
+        with (query.source.geopackage.connection as cin,
+              query.target.geopackage.connection as cout,
+              ExecuteMany(connection=cout, table=query.target) as executor):
+            cursor = cin.execute(query.select)
+            for geoms in query.dissolved_geometries():
+                rows = cursor.fetchmany(FETCH_SIZE)
+                results = [(geoms.pop(i, None), attrs) for i, *attrs in rows]
+                extend_records(results, records=records, config=config)
+                executor(sql=insert_sql, data=records)
+                records.clear()
+    return query.target
+# End unsplit_line function
 
 
 @validate_result()
@@ -452,6 +973,7 @@ def xy_table_to_point(source: ELEMENT, target: 'FeatureClass',
     config = query.geometry_config
     transformer = query.source_transformer
     srs_id = query.target.spatial_reference_system.srs_id
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -500,7 +1022,7 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
     """
     records = []
     fields: tuple[Field, Field, Field, Field]
-    # noinspection bad-argument-type
+    # noinspection bad-assignment
     fields = start_x_field, start_y_field, end_x_field, end_y_field
     query = QueryXYTableLine(source, target=target, fields=fields,
                              coordinate_system=coordinate_system)
@@ -508,6 +1030,7 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
     getter = query.item_getter
     config = query.geometry_config
     srs_id = query.target.spatial_reference_system.srs_id
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -525,493 +1048,6 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
                 insert_sql=insert_sql, features=features, records=records)
     return query.target
 # End xy_to_line function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(
-        ShapeType.multi_point, *GEOM_TYPE_LINES, * GEOM_TYPE_POLYGONS))
-@validate_target_feature_class()
-@validate_overwrite_source()
-def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
-                                as_multi_part: bool = False) -> 'FeatureClass':
-    """
-    Feature Envelope to Polygon
-
-    Create a polygon feature class where each polygon represents the extent of
-    the feature (or the parts) in the source feature class coordinate reference
-    system or in the Output Coordinate System via Settings.
-
-    Use as_multi_part=True to create a MultiPolygon feature class where each
-    polygon represents the extent of the Parts of the input geometries.
-    """
-    records = []
-    query = QueryFeatureEnvelopeToPolygon(
-        source, target=target, as_multi_part=as_multi_part)
-    insert_sql = query.insert
-    config = query.geometry_config
-    extent_getter = query.extent_getter
-    transformer = query.source_transformer
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            features, geometries = to_shapely(
-                features, transformer=transformer,
-                option=DimensionOption.TWO_D)
-            geometries = extent_getter(geometries)
-            results = [(g, attrs) for g, (_, *attrs) in
-                       zip(geometries, features)]
-            extend_records(results, records=records, config=config)
-            executor(sql=insert_sql, data=records)
-            records.clear()
-    return query.target
-# End feature_envelope_to_polygon function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_target_feature_class()
-@validate_str_enumeration(GEOMETRY_TYPE, MinimumGeometryOption)
-@validate_str_enumeration(GROUP_OPTION, GroupOption)
-@validate_field(GROUP_FIELDS, element_name=SOURCE, is_optional=True)
-@validate_group_option(GROUP_OPTION, GROUP_FIELDS)
-@validate_geometry_group_option(GROUP_OPTION, SOURCE)
-@validate_overwrite_source()
-def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
-                              geometry_type: MinimumGeometryOption = (
-                                      MinimumGeometryOption.RECTANGLE_BY_AREA),
-                              *, add_geometric_attributes: bool = False,
-                              group_option: GroupOption = GroupOption.NONE,
-                              group_fields: FIELDS | FIELD_NAMES = ()) \
-        -> 'FeatureClass':
-    """
-    Minimum Bounding Geometry
-
-    Create a feature class containing polygons which represent the specified
-    minimum bounding geometry type around each input feature, all input
-    features, or for a group of input features based on group option and
-    optional group fields.
-    """
-    kwargs = dict(source=source, target=target, geometry_type=geometry_type,
-                  add_geometric_attributes=add_geometric_attributes,
-                  fields=group_fields)
-    if group_option == GroupOption.NONE:
-        query = QueryMinimumBoundingGeometryNone(**kwargs)
-    elif group_option == GroupOption.LIST:
-        query = QueryMinimumBoundingGeometryList(**kwargs)
-    else:
-        query = QueryMinimumBoundingGeometryAll(**kwargs)
-    records = []
-    insert_sql = query.insert
-    config = query.geometry_config
-    with (query.source.geopackage.connection as cin,
-          query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        if group_option in (GroupOption.NONE, GroupOption.LIST):
-            results = []
-            cursor = cin.execute(query.select)
-            while rows := cursor.fetchmany(FETCH_SIZE):
-                geoms = next(query.grouped_geometries(), {})
-                if group_option == GroupOption.NONE:
-                    for i, orig_id, *attrs in rows:
-                        geom, mbg_attrs = geoms.pop(i, (None, ()))
-                        results.append((geom, (orig_id, *mbg_attrs, *attrs)))
-                else:
-                    for i, *attrs in rows:
-                        geom, mbg_attrs = geoms.pop(i, (None, ()))
-                        results.append((geom, (*mbg_attrs, *attrs)))
-                extend_records(results, records=records, config=config)
-                executor(sql=insert_sql, data=records)
-                records.clear()
-                results.clear()
-        else:
-            geoms = next(query.grouped_geometries(), {})
-            results = list(geoms.values())
-            extend_records(results, records=records, config=config)
-            executor(sql=insert_sql, data=records)
-            records.clear()
-    return query.target
-# End minimum_bounding_geometry function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_target_feature_class()
-@validate_str_enumeration(WEIGHT_OPTION, WeightOption)
-@validate_overwrite_source()
-def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
-                     inside: bool = False, *,
-                     weight_option: WeightOption = WeightOption.TWO_D) \
-        -> 'FeatureClass':
-    """
-    Feature to Point
-
-    Create a feature class containing points which represent the centroid of
-    each input feature or a point located inside each input feature.
-    """
-    records = []
-    query = QueryFeatureToPoint(
-        source, target=target, inside=inside, weight_option=weight_option)
-    cls = query.point_class
-    insert_sql = query.insert
-    config = query.geometry_config
-    getter = query.coordinate_getter
-    transformer = query.source_transformer
-    srs_id = query.target.spatial_reference_system.srs_id
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            features, geometries = to_shapely(features, transformer=transformer)
-            if not features:
-                continue
-            coordinates = getter(geometries)
-            features = [(cls.from_tuple(coords, srs_id=srs_id), *attrs)
-                        for coords, (_, *attrs) in zip(coordinates, features)]
-            insert_many_features(
-                config, executor=executor, transformer=None,
-                insert_sql=insert_sql, features=features, records=records)
-    return query.target
-# End feature_to_point function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
-@validate_target_feature_class()
-@validate_str_enumeration(POINT_TYPE, PointTypeOption)
-@validate_overwrite_source()
-def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
-                               point_type: PointTypeOption = PointTypeOption.ALL) \
-        -> 'FeatureClass':
-    """
-    Feature Vertices to Points
-
-    Create a feature class from the vertices of a feature class based on the
-    specified point type.
-    """
-    parts = []
-    records = []
-    query = QueryFeatureVerticesToPoints(
-        source, target=target, point_type=point_type)
-    insert_sql = query.insert
-    getter = query.vertex_getter
-    config = query.geometry_config
-    transformer = query.source_transformer
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            points = getter([(geom, fid) for geom, fid, *_ in features])
-            for _, *attrs in features:
-                fid, *_ = attrs
-                parts.extend([(point, *attrs) for point in points[fid]])
-            insert_many_features(
-                config, executor=executor, transformer=transformer,
-                insert_sql=insert_sql, features=parts, records=records)
-            parts.clear()
-    return query.target
-# End feature_vertices_to_points function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
-@validate_target_feature_class()
-@validate_overwrite_source()
-def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
-        -> 'FeatureClass':
-    """
-    Split Line at Vertices
-
-    Create a feature class by splitting line or polygon features into line
-    segments at each vertice.
-    """
-    lines = []
-    records = []
-    query = QuerySplitLineAtVertices(source, target=target)
-    insert_sql = query.insert
-    getter = query.segment_getter
-    config = query.geometry_config
-    transformer = query.source_transformer
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            for geom, fid, *attrs in features:
-                lines.extend([(*rec, *attrs) for rec in getter([(geom, fid)])])
-            insert_many_features(
-                config, executor=executor, transformer=transformer,
-                insert_sql=insert_sql, features=lines, records=records)
-            lines.clear()
-    return query.target
-# End split_line_at_vertices function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
-@validate_target_feature_class()
-@validate_overwrite_source()
-def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
-        -> 'FeatureClass':
-    """
-    Polygon to Line
-
-    Create a line feature class from the rings of polygon features.
-    """
-    lines = []
-    records = []
-    query = QueryPolygonToLine(source, target=target)
-    cls = query.line_class
-    insert_sql = query.insert
-    getter = query.polygon_getter
-    config = query.geometry_config
-    transformer = query.source_transformer
-    srs_id = query.source.spatial_reference_system.srs_id
-    with (query.target.geopackage.connection as cout,
-          query.source.geopackage.connection as cin,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            for geom, *attrs in features:
-                for poly in getter(geom):
-                    lines.extend([
-                        (cls(ring.coordinates, srs_id=srs_id), *attrs)
-                        for ring in poly if len(ring.coordinates) >= 2])
-            insert_many_features(
-                config, executor=executor, transformer=transformer,
-                insert_sql=insert_sql, features=lines, records=records)
-            lines.clear()
-    return query.target
-# End polygon_to_line function
-
-
-@validate_result()
-@validate_feature_classes(SOURCE, geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
-@validate_target_feature_class()
-@validate_feature_class(LABEL, geometry_types=GEOM_TYPE_POINTS,
-                        is_optional=True)
-@validate_xy_tolerance()
-@validate_supported_crs(SOURCE, LABEL)
-@validate_overwrite_input(TARGET, SOURCE, LABEL)
-def feature_to_polygon(source: FEATURE_CLASSES, target: 'FeatureClass', *,
-                       label: Optional['FeatureClass'] = None,
-                       xy_tolerance: XY_TOL = None) -> 'FeatureClass':
-    """
-    Feature to Polygon
-
-    Creates a feature class containing polygons generated from enclosed areas
-    defined by the features of input line and / or polygon features.
-    Optionally, adds attributes to the generated polygons based on the label
-    point feature class.
-    """
-    query = QueryFeatureToPolygon(
-        source, target=target, label=label, xy_tolerance=xy_tolerance)
-    with (query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        records = []
-        results = query.build_features()
-        extend_records(results, records=records, config=query.geometry_config)
-        executor(sql=query.insert, data=records)
-    return query.target
-# End feature_to_polygon function
-
-
-@validate_result()
-@validate_feature_classes(SOURCE, geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
-@validate_target_feature_class()
-@validate_xy_tolerance()
-@validate_overwrite_source()
-def feature_to_line(source: FEATURE_CLASSES, target: 'FeatureClass', *,
-                    xy_tolerance: XY_TOL = None) -> 'FeatureClass':
-    """
-    Feature to Line
-
-    Creates a feature class containing lines generated from the intersections
-    of input line features and / or the boundary of polygon features
-    """
-    query = QueryFeatureToLine(source, target=target, xy_tolerance=xy_tolerance)
-    with (query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        records = []
-        results = query.build_features()
-        extend_records(results, records=records, config=query.geometry_config)
-        executor(sql=query.insert, data=records)
-    return query.target
-# End feature_to_line function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(ShapeType.point,))
-@validate_target_feature_class()
-@validate_field(GROUP_FIELDS, element_name=SOURCE)
-@validate_sort_field(SORT_FIELDS_ARG, element_name=SOURCE)
-@validate_str_enumeration(ATTRIBUTE_SOURCE, AttributeSource)
-@validate_overwrite_source()
-def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
-                   group_fields: FIELDS | FIELD_NAMES,
-                   sort_fields: SORT_FIELDS = (),
-                   close_line: bool = False, construct_continuous: bool = True,
-                   attribute_source: AttributeSource = AttributeSource.NONE) \
-        -> 'FeatureClass':
-    """
-    Points to Line
-
-    Create a line feature class from the points in a feature class based on
-    specified grouping (one or more fields).  Optionally, sort the points by
-    one or more fields.  Add attributes to the line features using the
-    specified attribute source option.  Lines can be generated as segments
-    (two point) or continuous and be closed or open.
-
-    """
-    group_fields: FIELDS
-    if attribute_source == AttributeSource.START:
-        cls = QueryPointsToLineStart
-    elif attribute_source == AttributeSource.END:
-        cls = QueryPointsToLineEnd
-    elif attribute_source == AttributeSource.BOTH:
-        cls = QueryPointsToLineBoth
-    else:
-        cls = QueryPointsToLineNone
-    query = cls(source, target=target, group_fields=group_fields,
-                sort_fields=sort_fields, close_line=close_line,
-                is_continuous=construct_continuous)
-    records = []
-    insert_sql = query.insert
-    config = query.geometry_config
-    with (query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        for results in query.line_features():
-            extend_records(results, records=records, config=config)
-            executor(sql=insert_sql, data=records)
-            records.clear()
-    return query.target
-# End points_to_line function
-
-
-@validate_result()
-@validate_source_feature_class(has_z=True)
-def adjust_3d_z(source: 'FeatureClass',
-                adjuster: Callable[['ndarray'], 'ndarray'], *,
-                where_clause: str = '') -> 'FeatureClass':
-    """
-    Adjust 3D Z
-
-    Adjust the Z values in 3D features using the specified adjuster function.
-    """
-    with QueryAdjust3DZ(source, adjuster=adjuster,
-                        where_clause=where_clause) as query:
-        query_insert = query.insert
-        z_adjuster = query.z_adjuster
-        with query.source.geopackage.connection as cin:
-            cursor = cin.execute(query.select)
-            while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
-                cin.executemany(query_insert, z_adjuster(features))
-            cin.execute(query.update)
-    return query.target
-# End adjust_3d_z function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
-@validate_target_feature_class()
-@validate_field(GROUP_FIELDS, element_name=SOURCE)
-@validate_statistic_field(STATISTICS, element_name=SOURCE)
-@validate_xy_tolerance()
-@validate_overwrite_source()
-def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
-                 group_fields: FIELDS | FIELD_NAMES, *,
-                 statistics: STATS_FIELDS | None = None,
-                 as_multi_part: bool = True,
-                 xy_tolerance: XY_TOL = None) -> 'FeatureClass':
-    """
-    Unsplit Line
-
-    Join line features that have coincident end points.  Optionally perform
-    the operation within a group of lines based one or more group fields.
-    Optionally generate statistics for attributes.  The as_multi_part option
-    controls whether the output is a single-part or multipart feature class.
-    """
-    records = []
-    group_fields: FIELDS
-    statistics: STATS_FIELDS
-    with QueryUnsplitLine(source, target=target, fields=group_fields,
-                          statistics=statistics, as_multi_part=as_multi_part,
-                          xy_tolerance=xy_tolerance) as query:
-        insert_sql = query.insert
-        config = query.geometry_config
-        with (query.source.geopackage.connection as cin,
-              query.target.geopackage.connection as cout,
-              ExecuteMany(connection=cout, table=query.target) as executor):
-            cursor = cin.execute(query.select)
-            for geoms in query.dissolved_geometries():
-                rows = cursor.fetchmany(FETCH_SIZE)
-                results = [(geoms.pop(i, None), attrs) for i, *attrs in rows]
-                extend_records(results, records=records, config=config)
-                executor(sql=insert_sql, data=records)
-                records.clear()
-    return query.target
-# End unsplit_line function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
-@validate_operator_feature_class(geometry_types=GEOM_TYPE_POINTS)
-@validate_target_feature_class()
-@validate_linear_unit(DISTANCE_ARG, feature_class_name=SOURCE,
-                      as_number=True, is_optional=True)
-@validate_xy_tolerance()
-@validate_supported_crs(SOURCE, OPERATOR)
-@validate_overwrite_input(TARGET, SOURCE, OPERATOR)
-def split_line_at_point(source: 'FeatureClass', operator: 'FeatureClass',
-                        target: 'FeatureClass', *,
-                        distance: UNIT_INPUT | None = None,
-                        where_clause: str = '',
-                        xy_tolerance: XY_TOL = None) -> 'FeatureClass':
-    """
-    Split Line at Point
-
-    Split line features based on intersection and/or distance to point features.
-    When distance is specified all the points within that distance from a line
-    are used to split the line.  When distance is not specified (e.g. None)
-    only the closest point to each line is used.  When distance is 0 then only
-    the points that intersect the line are used.
-    """
-    records = []
-    query = QuerySplitLineAtPoint(
-        source, operator=operator, target=target, distance=distance,
-        where_clause=where_clause, xy_tolerance=xy_tolerance)
-    insert_sql = query.insert
-    config = query.geometry_config
-    with (query.source.geopackage.connection as cin,
-          query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        cursor = cin.execute(query.select)
-        while features := cursor.fetchmany(FETCH_SIZE):
-            results = query.split_lines(features)
-            extend_records(results, records=records, config=config)
-            executor(sql=insert_sql, data=records)
-            records.clear()
-    return query.target
-# End split_line_at_point function
 
 
 explode: Callable[['FeatureClass', 'FeatureClass'], 'FeatureClass'] = multipart_to_singlepart
