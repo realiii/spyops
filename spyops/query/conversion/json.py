@@ -396,9 +396,9 @@ class AbstractQueryGeoJSONToFeatures(AbstractSourceQuery):
         for feature in features:
             coords = feature[GEOMETRY_KEY][COORDINATES_KEY]
             coords = self._adjust_coordinates(coords, count)
-            geom = cls(coords, srs_id=srs_id)
+            wkb = cls(coords, srs_id=srs_id).wkb
             attrs = feature[PROPERTIES_KEY].values()
-            records.append((geom, *attrs))
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
@@ -467,9 +467,9 @@ class AbstractQueryGeoJSONToFeaturesMulti(AbstractQueryGeoJSONToFeatures):
             if not geometry[TYPE_KEY].casefold().startswith('m'):
                 coords = [coords]
             coords = self._adjust_coordinates(coords, count)
-            geom = cls(coords, srs_id=srs_id)
+            wkb = cls(coords, srs_id=srs_id).wkb
             attrs = feature[PROPERTIES_KEY].values()
-            records.append((geom, *attrs))
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
@@ -514,8 +514,8 @@ class QueryGeoJSONToFeaturesPoint(AbstractQueryGeoJSONToFeatures):
             coords = self._adjust_coordinates(coords, count)
             attrs = feature[PROPERTIES_KEY].values()
             # noinspection bad-argument-type
-            geom = cls.from_tuple(coords, srs_id=srs_id)
-            records.append((geom, *attrs))
+            wkb = cls.from_tuple(coords, srs_id=srs_id).wkb
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
