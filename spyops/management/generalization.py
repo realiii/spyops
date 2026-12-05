@@ -52,6 +52,7 @@ def dissolve(source: 'FeatureClass', target: 'FeatureClass',
                        xy_tolerance=xy_tolerance) as query:
         insert_sql = query.insert
         config = query.geometry_config
+        # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               query.target.geopackage.connection as cout,
               ExecuteMany(connection=cout, table=query.target) as executor):
