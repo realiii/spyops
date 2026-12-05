@@ -7,6 +7,7 @@ Build Multi Geometry
 from typing import Callable
 
 from fudgeo import FeatureClass
+from fudgeo.enumeration import ShapeType
 from numpy import asarray, ndarray
 from shapely import MultiLineString, MultiPoint, MultiPolygon, force_2d
 from shapely.creation import prepare
