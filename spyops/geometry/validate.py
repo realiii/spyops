@@ -23,7 +23,7 @@ from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import ELEMENT
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY
-from spyops.shared.util import nada
+from spyops.shared.util import is_empty_or_none, nada
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -196,7 +196,8 @@ def _check_geometries(geometries: 'ndarray', checker: Callable,
     """
     Check Geometries for validity and fix issues where possible
     """
-    for geometry in geometries:
+    mask = is_empty_or_none(geometries)
+    for geometry in geometries[~mask]:
         for geom in get_geoms_iter(geometry):
             if checker(geom) is None:  # pragma: no cover
                 continue
