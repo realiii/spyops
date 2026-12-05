@@ -11,12 +11,11 @@ from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 from fudgeo.geometry import PointM, PointZM
 from fudgeo.geometry.point import MultiPointM, MultiPointZM
-from shapely import GeometryCollection, set_srid
+from shapely import GeometryCollection
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
 
-from spyops.geometry.util import (
-    filter_features, get_geoms, get_geoms_iter, to_shapely)
+from spyops.geometry.util import get_geoms, get_geoms_iter, to_shapely
 from spyops.geometry.wa.uwa import USE_WORKAROUNDS
 from spyops.geometry.wa.sp import set_precision
 from spyops.shared.constant import SRS_ID_WKB
@@ -29,6 +28,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass, Table
     from fudgeo.geometry.base import AbstractGeometry
     from shapely import Polygon
+    from shapely.geometry.base import BaseGeometry
     from spyops.geometry.config import GeometryConfig
     from spyops.query.base import AbstractSpatialQuery, BaseQuerySelect
     from spyops.shared.base import QueryConfig
@@ -59,23 +59,26 @@ def bulk_features(cursor: 'Cursor', config: 'GeometryConfig',
     """
     records = []
     while features := cursor.fetchmany(FETCH_SIZE):
-        if not (features := filter_features(features)):
-            continue
         insert_many_features(
             config, executor=executor, transformer=transformer,
-            insert_sql=insert_sql, features=features, records=records)
+            insert_sql=insert_sql, features=features, records=records,
+            filter_empty=True)
 # End bulk_features function
 
 
 def insert_many_features(config: 'GeometryConfig', executor: 'ExecuteMany',
                          transformer: Callable | None, insert_sql: str,
                          features: list[tuple], records: list[tuple],
-                         extent: Optional['Polygon'] = None) -> None:
+                         extent: Optional['Polygon'] = None,
+                         filter_empty: bool = False) -> None:
     """
     Insert Many Features
     """
     features, geometries = to_shapely(
-        features, transformer=transformer, extent=extent)
+        features, transformer=transformer, extent=extent,
+        filter_empty=filter_empty)
+    if not features:
+        return
     results = [(g, attrs) for g, (_, *attrs) in zip(geometries, features)]
     extend_records(results, records=records, config=config)
     executor(sql=insert_sql, data=records)
