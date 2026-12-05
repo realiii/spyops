@@ -11,7 +11,7 @@ function in spyops.crs.util.
 
 from typing import Callable, TYPE_CHECKING
 
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from numpy import isfinite
 from shapely import get_rings
 from shapely.coordinates import get_coordinates
@@ -38,7 +38,8 @@ def transform_points(geoms: 'ndarray', transformer: 'Transformer',
     validity = _transform_coords(
         coords, transformer=transformer, include_vertical=include_vertical)
     geometries = from_wkb([cls.from_tuple(values, srs_id=SRS_ID_WKB).wkb
-                           for values in coords], on_invalid='fix')
+                           for values in coords],
+                          on_invalid=OnInvalid.fix.value)
     geometries[~validity] = None
     return geometries
 # End transform_points function
@@ -117,7 +118,7 @@ def transform_multi_polygons(geoms: 'ndarray', transformer: 'Transformer',
                 continue
             poly_coords.append(rings)
         wkb.append(cls(poly_coords, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End transform_multi_polygons function
 
 
@@ -132,7 +133,8 @@ def _transform_linear(geoms: 'ndarray', transformer: 'Transformer',
     validity = _transform_coords(
         coords, transformer=transformer, include_vertical=include_vertical)
     return from_wkb([cls(coords[b:e][validity[b:e]], srs_id=SRS_ID_WKB).wkb
-                     for b, e in zip(ids[:-1], ids[1:])], on_invalid='fix')
+                     for b, e in zip(ids[:-1], ids[1:])],
+                    on_invalid=OnInvalid.fix.value)
 # End _transform_linear function
 
 
@@ -151,7 +153,7 @@ def _transform_groups(geoms: 'ndarray', transformer: 'Transformer',
             coords, transformer=transformer, include_vertical=include_vertical)
         wkb.append(cls([coords[b:e][validity[b:e]] for b, e in
                         zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _transform_groups function
 
 

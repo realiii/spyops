@@ -8,6 +8,7 @@ from math import nan
 from typing import Callable, Optional, TYPE_CHECKING, Union
 
 from bottleneck import nanmean, nansum
+from fudgeo.enumeration import OnInvalid
 from numpy import (
     array, asarray, copysign, cross, cumsum, diff, hypot, interp, isfinite,
     ones, ones_like, zeros_like)

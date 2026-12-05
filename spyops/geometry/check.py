@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING, Union
 
 from bottleneck import allnan, anynan
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import GeometryOption, ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from fudgeo.util import get_extent
 from numpy import array, isclose, isfinite, isnan
 from shapely import LineString as ShapelyLineString, Polygon as ShapelyPolygon
@@ -421,7 +421,7 @@ def _check_coordinates(features: FEATURES, *, options: GeometryCheck,
     check_mismatch_m = GeometryCheck.MISMATCH_M in options and has_m
     wkb, fids = zip(*[(geom.wkb, fid) for geom, fid in features])
     # noinspection bad-argument-type
-    geoms: 'ndarray' = from_wkb(wkb, on_invalid='ignore')
+    geoms: 'ndarray' = from_wkb(wkb, on_invalid=OnInvalid.ignore.value)
     mask_keep = ~make_none_mask(geoms)
     if not mask_keep.any():  # pragma: no cover
         return

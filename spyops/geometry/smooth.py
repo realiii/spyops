@@ -7,7 +7,7 @@ Smoothing
 from collections import Counter
 from typing import Callable
 
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from numpy import (
     array, asarray, clip, column_stack, exp, linspace, ndarray, ones_like,
     zeros_like)
@@ -101,7 +101,7 @@ def _smooth_bezier_linestring(geometry: ndarray | list, *, density: int,
     coordinates = _smooth_bezier(
         geometry, density=density, has_z=has_z, has_m=has_m)
     wkb = [cls(coords, srs_id=SRS_ID_WKB).wkb for coords in coordinates]
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_bezier_linestring function
 
 
@@ -115,7 +115,7 @@ def _smooth_bezier_multi_linestring(geometry: ndarray | list, *, density: int,
     wkb = [cls(_smooth_bezier(
         get_geoms_iter(geom), density=density, has_z=has_z, has_m=has_m),
         srs_id=SRS_ID_WKB).wkb for geom in geometry]
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_bezier_multi_linestring function
 
 
@@ -130,7 +130,7 @@ def _smooth_bezier_polygon(geometry: ndarray | list, *, density: int,
         coordinates = _smooth_bezier(
             get_rings(poly), density=density, has_z=has_z, has_m=has_m)
         wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_bezier_polygon function
 
 
@@ -146,7 +146,7 @@ def _smooth_bezier_multi_polygon(geometry: ndarray | list, *, density: int,
             get_rings(poly), density=density, has_z=has_z, has_m=has_m)
             for poly in get_geoms_iter(geom)]
         wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_bezier_multi_polygon function
 
 
@@ -159,7 +159,7 @@ def _smooth_paek_linestring(geometry: ndarray | list, *, tolerance: float,
     coordinates = _smooth_paek(
         geometry, tolerance=tolerance, has_z=has_z, has_m=has_m)
     wkb = [cls(coords, srs_id=SRS_ID_WKB).wkb for coords in coordinates]
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_paek_linestring function
 
 
@@ -173,7 +173,7 @@ def _smooth_paek_multi_linestring(geometry: ndarray | list, *, tolerance: float,
     wkb = [cls(_smooth_paek(
         get_geoms_iter(geom), tolerance=tolerance, has_z=has_z, has_m=has_m),
         srs_id=SRS_ID_WKB).wkb for geom in geometry]
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_paek_multi_linestring function
 
 
@@ -188,7 +188,7 @@ def _smooth_paek_polygon(geometry: ndarray | list, *, tolerance: float,
         coordinates = _smooth_paek(
             get_rings(poly), tolerance=tolerance, has_z=has_z, has_m=has_m)
         wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_paek_polygon function
 
 
@@ -204,7 +204,7 @@ def _smooth_paek_multi_polygon(geometry: ndarray | list, *, tolerance: float,
             get_rings(poly), tolerance=tolerance, has_z=has_z, has_m=has_m)
             for poly in get_geoms_iter(geom)]
         wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _smooth_paek_multi_polygon function
 
 

@@ -6,6 +6,7 @@ Compare Features
 
 from typing import TYPE_CHECKING, Union
 
+from fudgeo.enumeration import OnInvalid
 from numpy import allclose, array
 from shapely.constructive import normalize
 from shapely.predicates import equals_exact
@@ -43,10 +44,11 @@ def compare_feature_geometry(features: list[tuple], *,
     in the comparison.
     """
     records = []
-    if not (features := filter_features(features)):
-        return records
     features, geometries = to_shapely(
-        features, transformer=lambda x: x, on_invalid='ignore')
+        features, transformer=lambda x: x, on_invalid=OnInvalid.ignore,
+        filter_empty=True)
+    if not features:
+        return records
     ids = array([i for _, i in features], dtype=int)
     geoms = normalize([make_valid_structure(geom) for geom in geometries])
     grp_geom, grp_id = _compare_2d(geoms, ids=ids, xy_tolerance=xy_tolerance)
