@@ -38,6 +38,8 @@ def _to_features(source: Path, query: QUERY) -> FeatureClass:
         geometries, *_ = zip(*features)
         features, geometries = validated_transform(
             transformer, features=features, geometries=geometries)
+        if not features:
+            return query.target
         results = [(g, attrs) for g, (_, *attrs) in zip(geometries, features)]
         extend_records(results, records=records, config=config)
         executor(sql=insert_sql, data=records)
