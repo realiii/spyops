@@ -108,7 +108,7 @@ def extend_records(results: list[tuple], records: list[tuple],
 
 
 def _refine_results(results: list[tuple], config: GeometryConfig) \
-        -> list[tuple['BaseGeomety', tuple]]:
+        -> list[tuple['BaseGeometry', tuple]]:
     """
     Refine Results
     """
