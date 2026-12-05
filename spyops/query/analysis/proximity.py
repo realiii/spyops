@@ -368,6 +368,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         """
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -399,6 +400,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         dissolved = {}
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -471,6 +473,7 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         counter = 0
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -504,6 +507,7 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         is_geodesic = self.buffer_type == BufferTypeOption.GEODESIC
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -615,6 +619,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         """
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -648,6 +653,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         dissolved = {}
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
@@ -855,6 +861,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         """
         geoms = []
         shape_type = self.source.shape_type
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select_geometry)
             while features := cursor.fetchmany(FETCH_SIZE):
@@ -882,6 +889,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         if geom is None:
             return fc
         cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][False, False]
+        # noinspection bad-context-manager
         with fc.geopackage.connection as cout:
             srs_id = fc.spatial_reference_system.srs_id
             cout.executemany(f"""
