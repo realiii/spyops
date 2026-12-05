@@ -107,24 +107,6 @@ def extend_records(results: list[tuple], records: list[tuple],
 # End extend_records function
 
 
-def extend_features(results: list[tuple], records: list[tuple],
-                    config: 'GeometryConfig') -> None:
-    """
-    Extend features (fills records with shapely geometries)
-    """
-    if not (refined := _refine_results(results, config)):
-        return
-    if not (caster := config.caster):
-        refined = _extend_measures(refined, config.geometry_cls)
-        geoms, attributes = zip(*refined)
-    else:
-        geoms, attributes = zip(*refined)
-        geoms = caster(geoms)
-    geoms = set_srid(geoms, config.srs_id)
-    records.extend([(geom, *attrs) for geom, attrs in zip(geoms, attributes)])
-# End extend_features function
-
-
 def _refine_results(results: list[tuple], config: GeometryConfig) \
         -> list[tuple['BaseGeomety', tuple]]:
     """
