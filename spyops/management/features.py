@@ -117,10 +117,10 @@ def add_xy_coordinates(source: 'FeatureClass', *,
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=transformer)
+                    features, transformer=transformer, filter_empty=True)
+                if not features:
+                    continue
                 records = [(i, *c) for (_, i), c in
                            zip(features, getter(geometries))]
                 cin.executemany(query_insert, records)
@@ -410,11 +410,11 @@ def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
             features, geometries = to_shapely(
                 features, transformer=transformer,
-                option=DimensionOption.TWO_D)
+                option=DimensionOption.TWO_D, filter_empty=True)
+            if not features:
+                continue
             geometries = extent_getter(geometries)
             results = [(g, attrs) for g, (_, *attrs) in
                        zip(geometries, features)]
@@ -481,13 +481,12 @@ def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
-            features, geometries = to_shapely(features, transformer=transformer)
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
             if not features:
                 continue
             coordinates = getter(geometries)
-            features = [(cls.from_tuple(coords, srs_id=srs_id), *attrs)
+            features = [(cls.from_tuple(coords, srs_id=srs_id).wkb, *attrs)
                         for coords, (_, *attrs) in zip(coordinates, features)]
             insert_many_features(
                 config, executor=executor, transformer=None,
@@ -563,7 +562,7 @@ def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
             points = getter([(geom, fid) for geom, fid, *_ in features])
             for _, *attrs in features:
                 fid, *_ = attrs
-                parts.extend([(point, *attrs) for point in points[fid]])
+                parts.extend([(point.wkb, *attrs) for point in points[fid]])
             insert_many_features(
                 config, executor=executor, transformer=transformer,
                 insert_sql=insert_sql, features=parts, records=records)
@@ -755,7 +754,7 @@ def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
             for geom, *attrs in features:
                 for poly in getter(geom):
                     lines.extend([
-                        (cls(ring.coordinates, srs_id=srs_id), *attrs)
+                        (cls(ring.coordinates, srs_id=srs_id).wkb, *attrs)
                         for ring in poly if len(ring.coordinates) >= 2])
             insert_many_features(
                 config, executor=executor, transformer=transformer,
@@ -867,7 +866,6 @@ def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
     Create a feature class by splitting line or polygon features into line
     segments at each vertice.
     """
-    lines = []
     records = []
     query = QuerySplitLineAtVertices(source, target=target)
     insert_sql = query.insert
@@ -882,12 +880,13 @@ def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
         while features := cursor.fetchmany(FETCH_SIZE):
             if not (features := filter_features(features)):
                 continue
+            lines = []
             for geom, fid, *attrs in features:
                 lines.extend([(*rec, *attrs) for rec in getter([(geom, fid)])])
+            lines = [(g.wkb, *attrs) for g, *attrs in lines]
             insert_many_features(
                 config, executor=executor, transformer=transformer,
                 insert_sql=insert_sql, features=lines, records=records)
-            lines.clear()
     return query.target
 # End split_line_at_vertices function
 
@@ -979,14 +978,12 @@ def xy_table_to_point(source: ELEMENT, target: 'FeatureClass',
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while rows := cursor.fetchmany(FETCH_SIZE):
-            features = [(cls.from_tuple(getter(row), srs_id=srs_id), *row)
+            features = [(cls.from_tuple(getter(row), srs_id=srs_id).wkb, *row)
                         for row in rows]
-            if not (features := filter_features(features)):
-                continue
             insert_many_features(
                 config, executor=executor, transformer=transformer,
                 insert_sql=insert_sql, features=features, records=records,
-                extent=extent)
+                extent=extent, filter_empty=True)
     return query.target
 # End xy_table_to_point function
 
@@ -1040,11 +1037,9 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
                 coords=[getter(row) for row in rows],
                 crs=get_crs_from_source(coordinate_system),
                 srs_id=srs_id, line_type=line_type, point_count=point_count)
-            features = [(line, *row) for line, row in zip(lines, rows)]
-            if not (features := filter_features(features)):
-                continue
+            features = [(line.wkb, *row) for line, row in zip(lines, rows)]
             insert_many_features(
-                config, executor=executor, transformer=None,
+                config, executor=executor, transformer=None, filter_empty=True,
                 insert_sql=insert_sql, features=features, records=records)
     return query.target
 # End xy_to_line function
