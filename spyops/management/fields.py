@@ -44,24 +44,18 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo.extension.schema import Schema
 
 
-__all__ = ['delete_field', 'add_field', 'calculate_field', 'alter_field',
-           'add_gps_metadata_fields', 'calculate_end_time',
-           'field_statistics_to_table', 'standardize_field', 'transform_field',
-           'reclassify_field']
-
-
-@validate_result()
-@validate_source_element(has_content=False)
-@validate_field(FIELDS_ARG, element_name=SOURCE)
-def delete_field(source: ELEMENT, fields: FIELDS | FIELD_NAMES) -> ELEMENT:
-    """
-    Delete Fields from a Table or Feature Class
-
-    Deletes one or more fields from a table or feature class.
-    """
-    source.drop_fields(fields)
-    return source
-# End delete_field function
+__all__ = [
+    'add_field',
+    'add_gps_metadata_fields',
+    'alter_field',
+    'calculate_end_time',
+    'calculate_field',
+    'delete_field',
+    'field_statistics_to_table',
+    'reclassify_field',
+    'standardize_field',
+    'transform_field',
+]
 
 
 @validate_result()
@@ -91,66 +85,6 @@ def add_field(source: ELEMENT, *, fields: FIELDS = (),
     source.add_fields([f for f, *_ in grouped.values()])
     return source
 # End add_field function
-
-
-@validate_result()
-@validate_source_element()
-@validate_field(FIELD, single=True, element_name=SOURCE)
-def calculate_field(source: ELEMENT, field: Field | str, expression: str, *,
-                    where_clause: str = '') -> ELEMENT:
-    """
-    Calculate Field
-
-    Calculate a value into an existing field using a SQL expression based
-    on field names, database functions, etc. Optionally, use a where clause
-    to restrict the calculation to a subset of rows.
-    """
-    if not where_clause:
-        where_clause = EMPTY
-    else:
-        where_clause = f'WHERE {where_clause}'
-    field: Field
-    with source.geopackage.connection as conn:
-        # noinspection SqlWithoutWhere
-        conn.execute(f"""
-            UPDATE {source.escaped_name}  
-            SET {field.escaped_name} = {expression} 
-            {where_clause}
-        """)
-    return source
-# End calculate_field function
-
-
-@validate_result()
-@validate_source_element(has_content=False)
-@validate_field(FIELD, single=True, element_name=SOURCE)
-@validate_str_enumeration(FIELD_PROPERTY, FieldProperty)
-def alter_field(source: ELEMENT, field: Field | str, *,
-                field_property: FieldProperty = FieldProperty.NAME,
-                value: str | None) -> ELEMENT:
-    """
-    Alter Field
-
-    Alter an existing field in a Table or Feature Class by updating the
-    field name, adding / updating a field alias, or adding / updating
-    a field comment.
-    """
-    lut = {FieldProperty.ALIAS: FieldPropertyType.alias,
-           FieldProperty.COMMENT: FieldPropertyType.comment}
-    if field_property == FieldProperty.NAME:
-        if not value or not str(value).strip():
-            raise ValueError('Value must be specified for field name.')
-        source.rename_field(field, name=value)
-    elif field_property in lut:
-        field: Field
-        prop_name = lut[field_property]
-        source.geopackage.enable_schema_extension()
-        if schema := source.geopackage.schema:
-            schema.set_field_property(
-                table_name=source.name, column_name=field.name,
-                prop_name=prop_name, value=value)
-    return source
-# End alter_field function
 
 
 @validate_result()
@@ -207,6 +141,38 @@ def add_gps_metadata_fields(source: 'FeatureClass') -> 'FeatureClass':
 
 
 @validate_result()
+@validate_source_element(has_content=False)
+@validate_field(FIELD, single=True, element_name=SOURCE)
+@validate_str_enumeration(FIELD_PROPERTY, FieldProperty)
+def alter_field(source: ELEMENT, field: Field | str, *,
+                field_property: FieldProperty = FieldProperty.NAME,
+                value: str | None) -> ELEMENT:
+    """
+    Alter Field
+
+    Alter an existing field in a Table or Feature Class by updating the
+    field name, adding / updating a field alias, or adding / updating
+    a field comment.
+    """
+    lut = {FieldProperty.ALIAS: FieldPropertyType.alias,
+           FieldProperty.COMMENT: FieldPropertyType.comment}
+    if field_property == FieldProperty.NAME:
+        if not value or not str(value).strip():
+            raise ValueError('Value must be specified for field name.')
+        source.rename_field(field, name=value)
+    elif field_property in lut:
+        field: Field
+        prop_name = lut[field_property]
+        source.geopackage.enable_schema_extension()
+        if schema := source.geopackage.schema:
+            schema.set_field_property(
+                table_name=source.name, column_name=field.name,
+                prop_name=prop_name, value=value)
+    return source
+# End alter_field function
+
+
+@validate_result()
 @validate_source_element()
 @validate_field(START_FIELD, single=True, element_name=SOURCE)
 @validate_field(END_FIELD, single=True, element_name=SOURCE)
@@ -226,10 +192,54 @@ def calculate_end_time(source: ELEMENT, *,
     query = QueryCalculateEndTime(
         source, start_field=start_field, end_field=end_field,
         sort_fields=sort_fields)
+    # noinspection bad-context-manager
     with query.source.geopackage.connection as cin:
         cin.execute(query.update)
     return query.source
 # End calculate_end_time function
+
+
+@validate_result()
+@validate_source_element()
+@validate_field(FIELD, single=True, element_name=SOURCE)
+def calculate_field(source: ELEMENT, field: Field | str, expression: str, *,
+                    where_clause: str = '') -> ELEMENT:
+    """
+    Calculate Field
+
+    Calculate a value into an existing field using a SQL expression based
+    on field names, database functions, etc. Optionally, use a where clause
+    to restrict the calculation to a subset of rows.
+    """
+    if not where_clause:
+        where_clause = EMPTY
+    else:
+        where_clause = f'WHERE {where_clause}'
+    field: Field
+    # noinspection bad-context-manager
+    with source.geopackage.connection as conn:
+        # noinspection SqlWithoutWhere
+        conn.execute(f"""
+            UPDATE {source.escaped_name}  
+            SET {field.escaped_name} = {expression} 
+            {where_clause}
+        """)
+    return source
+# End calculate_field function
+
+
+@validate_result()
+@validate_source_element(has_content=False)
+@validate_field(FIELDS_ARG, element_name=SOURCE)
+def delete_field(source: ELEMENT, fields: FIELDS | FIELD_NAMES) -> ELEMENT:
+    """
+    Delete Fields from a Table or Feature Class
+
+    Deletes one or more fields from a table or feature class.
+    """
+    source.drop_fields(fields)
+    return source
+# End delete_field function
 
 
 @validate_result()
@@ -268,6 +278,7 @@ def field_statistics_to_table(source: ELEMENT, target: 'Table', *,
             f'No fields found matching the {output_type_option} data types.')
     with cls(source, target=target, fields=fields, group_fields=group_fields,
              where_clause=where_clause) as query:
+        # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               query.target.geopackage.connection as cout,
               ExecuteMany(cout, query.target) as executor):
@@ -275,70 +286,6 @@ def field_statistics_to_table(source: ELEMENT, target: 'Table', *,
             executor(query.insert, records)
     return query.target
 # End field_statistics_to_table function
-
-
-@validate_result()
-@validate_source_element()
-@validate_field(FIELD, single=True, element_name=SOURCE, data_types=NUMBERS)
-@validate_field(OUTPUT_FIELD, single=True, element_name=SOURCE,
-                data_types=NUMBERS)
-@validate_compatible_fields(FIELD, OUTPUT_FIELD)
-@validate_str_enumeration(METHOD, StandardizationMethod)
-def standardize_field(source: ELEMENT, field: Field | str,
-                      output_field: Field | str, *,
-                      method: StandardizationMethod = (
-                              StandardizationMethod.Z_SCORE),
-                      min_value: NUMBER = 0, max_value: NUMBER = 0,
-                      where_clause: str = '') -> ELEMENT:
-    """
-    Standardize Field
-
-    Standardizes the values in a field by using one of the standardization
-    methods.  Resulting values are written to an output field in the same
-    feature class or table.  Optionally, provide a where clause to operate
-    on a subset of the data.
-    """
-    cls = FIELD_STANDARDIZE_TYPE[method]
-    kwargs = dict(source=source, field=field, output_field=output_field,
-                  where_clause=where_clause)
-    if method == StandardizationMethod.MIN_MAX:
-        # noinspection bad-argument-type
-        kwargs.update(dict(min_value=min(min_value, max_value),
-                           max_value=max(min_value, max_value)))
-    with cls(**kwargs) as query:
-        with query.source.geopackage.connection as cin:
-            cin.execute(query.update)
-    return query.source
-# End standardize_field function
-
-
-@validate_result()
-@validate_source_element()
-@validate_field(FIELD, single=True, element_name=SOURCE, data_types=NUMBERS)
-@validate_field(OUTPUT_FIELD, single=True, element_name=SOURCE,
-                data_types=NUMBERS)
-@validate_compatible_fields(FIELD, OUTPUT_FIELD)
-@validate_str_enumeration(METHOD, TransformationMethod)
-def transform_field(source: ELEMENT, field: Field | str,
-                    output_field: Field | str, *,
-                    method: TransformationMethod = TransformationMethod.BOX_COX,
-                    power: NUMBER = 0, shift: NUMBER = 0,
-                    where_clause: str = '') -> ELEMENT:
-    """
-    Transform Field
-
-    Transforms values in a field by applying a mathematical function.
-    Optionally, provide a where clause to operate on a subset of the data.
-    """
-    field: Field
-    output_field: Field
-    cls = FIELD_TRANSFORM_TYPE[method]
-    with cls(source=source, field=field, output_field=output_field,
-             power=power, shift=shift, where_clause=where_clause) as query:
-        with query.source.geopackage.connection as cin:
-            cin.execute(query.update)
-    return query.source
-# End transform_field function
 
 
 @validate_result()
@@ -376,12 +323,79 @@ def reclassify_field(source: ELEMENT, field: Field | str,
     with cls(source=source, field=field, output_field=output_field,
              label_field=label_field, reclass=reclass,
              where_clause=where_clause) as query:
+        # noinspection bad-context-manager
         with query.source.geopackage.connection as cin:
             cin.execute(query.update)
             if sql := query.update_label:
                 cin.execute(sql)
     return query.source
 # End reclassify_field function
+
+
+@validate_result()
+@validate_source_element()
+@validate_field(FIELD, single=True, element_name=SOURCE, data_types=NUMBERS)
+@validate_field(OUTPUT_FIELD, single=True, element_name=SOURCE,
+                data_types=NUMBERS)
+@validate_compatible_fields(FIELD, OUTPUT_FIELD)
+@validate_str_enumeration(METHOD, StandardizationMethod)
+def standardize_field(source: ELEMENT, field: Field | str,
+                      output_field: Field | str, *,
+                      method: StandardizationMethod = (
+                              StandardizationMethod.Z_SCORE),
+                      min_value: NUMBER = 0, max_value: NUMBER = 0,
+                      where_clause: str = '') -> ELEMENT:
+    """
+    Standardize Field
+
+    Standardizes the values in a field by using one of the standardization
+    methods.  Resulting values are written to an output field in the same
+    feature class or table.  Optionally, provide a where clause to operate
+    on a subset of the data.
+    """
+    cls = FIELD_STANDARDIZE_TYPE[method]
+    kwargs = dict(source=source, field=field, output_field=output_field,
+                  where_clause=where_clause)
+    if method == StandardizationMethod.MIN_MAX:
+        # noinspection bad-argument-type
+        kwargs.update(dict(min_value=min(min_value, max_value),
+                           max_value=max(min_value, max_value)))
+    with cls(**kwargs) as query:
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            cin.execute(query.update)
+    return query.source
+# End standardize_field function
+
+
+@validate_result()
+@validate_source_element()
+@validate_field(FIELD, single=True, element_name=SOURCE, data_types=NUMBERS)
+@validate_field(OUTPUT_FIELD, single=True, element_name=SOURCE,
+                data_types=NUMBERS)
+@validate_compatible_fields(FIELD, OUTPUT_FIELD)
+@validate_str_enumeration(METHOD, TransformationMethod)
+def transform_field(source: ELEMENT, field: Field | str,
+                    output_field: Field | str, *,
+                    method: TransformationMethod = TransformationMethod.BOX_COX,
+                    power: NUMBER = 0, shift: NUMBER = 0,
+                    where_clause: str = '') -> ELEMENT:
+    """
+    Transform Field
+
+    Transforms values in a field by applying a mathematical function.
+    Optionally, provide a where clause to operate on a subset of the data.
+    """
+    field: Field
+    output_field: Field
+    cls = FIELD_TRANSFORM_TYPE[method]
+    with cls(source=source, field=field, output_field=output_field,
+             power=power, shift=shift, where_clause=where_clause) as query:
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            cin.execute(query.update)
+    return query.source
+# End transform_field function
 
 
 if __name__ == '__main__':  # pragma: no cover
