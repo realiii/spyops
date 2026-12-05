@@ -17,34 +17,12 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass
 
 
-__all__ = ['add_spatial_index', 'remove_spatial_index', 'add_attribute_index',
-           'remove_attribute_index']
-
-
-@validate_source_feature_class(has_content=False)
-def add_spatial_index(source: 'FeatureClass') -> 'FeatureClass':
-    """
-    Add Spatial Index
-
-    Creates a spatial index on the input feature class.  If a spatial index
-    already exists, it is not recreated.
-    """
-    source.add_spatial_index()
-    return source
-# End add_spatial_index function
-
-
-@validate_source_feature_class(has_content=False)
-def remove_spatial_index(source: 'FeatureClass') -> 'FeatureClass':
-    """
-    Remove Spatial Index
-
-    Removes the spatial index from the input feature class.  If no spatial
-    index exists, no action is taken.
-    """
-    source.drop_spatial_index()
-    return source
-# End remove_spatial_index function
+__all__ = [
+    'add_attribute_index',
+    'add_spatial_index',
+    'remove_attribute_index',
+    'remove_spatial_index',
+]
 
 
 @validate_source_element(has_content=False)
@@ -66,6 +44,19 @@ def add_attribute_index(source: ELEMENT, name: str,
 # End add_attribute_index function
 
 
+@validate_source_feature_class(has_content=False)
+def add_spatial_index(source: 'FeatureClass') -> 'FeatureClass':
+    """
+    Add Spatial Index
+
+    Creates a spatial index on the input feature class.  If a spatial index
+    already exists, it is not recreated.
+    """
+    source.add_spatial_index()
+    return source
+# End add_spatial_index function
+
+
 @validate_source_element(has_content=False)
 def remove_attribute_index(source: ELEMENT, name: str) -> ELEMENT:
     """
@@ -77,6 +68,19 @@ def remove_attribute_index(source: ELEMENT, name: str) -> ELEMENT:
     source.drop_attribute_index(name)
     return source
 # End remove_attribute_index function
+
+
+@validate_source_feature_class(has_content=False)
+def remove_spatial_index(source: 'FeatureClass') -> 'FeatureClass':
+    """
+    Remove Spatial Index
+
+    Removes the spatial index from the input feature class.  If no spatial
+    index exists, no action is taken.
+    """
+    source.drop_spatial_index()
+    return source
+# End remove_spatial_index function
 
 
 if __name__ == '__main__':  # pragma: no cover
