@@ -91,31 +91,10 @@ def extend_records(results: list[tuple], records: list[tuple],
     """
     Extend Records
     """
-    if not (refined := _refine_results(results, config)):
-        return
-    if not (caster := config.caster):
-        srs_id = config.srs_id
-        cls = config.geometry_cls
-        refined = _extend_measures(refined, cls)
-        records.extend([(cls.from_wkb(geom.wkb, srs_id=srs_id), *attrs)
-                        for geom, attrs in refined])
-    else:
-        geoms, attributes = zip(*refined)
-        geoms = caster(geoms)
-        records.extend([(geom, *attrs)
-                        for geom, attrs in zip(geoms, attributes)])
-# End extend_records function
-
-
-def _refine_results(results: list[tuple], config: GeometryConfig) \
-        -> list[tuple['BaseGeometry', tuple]]:
-    """
-    Refine Results
-    """
+    refined = []
     combiner = config.combiner
     is_multi = config.is_multi
     types = _, multi_cls = config.filter_types
-    refined = []
     for geom, attrs in results:
         if geom is None or geom.is_empty:
             continue
@@ -131,8 +110,20 @@ def _refine_results(results: list[tuple], config: GeometryConfig) \
             refined.append((geom, attrs))
         else:
             refined.extend([(g, attrs) for g in get_geoms_iter(geom)])
-    return refined
-# End _refine_results function
+    if not refined:
+        return
+    if not (caster := config.caster):
+        srs_id = config.srs_id
+        cls = config.geometry_cls
+        refined = _extend_measures(refined, cls)
+        records.extend([(cls.from_wkb(geom.wkb, srs_id=srs_id), *attrs)
+                        for geom, attrs in refined])
+    else:
+        geoms, attributes = zip(*refined)
+        geoms = caster(geoms)
+        records.extend([(geom, *attrs)
+                        for geom, attrs in zip(geoms, attributes)])
+# End extend_records function
 
 
 def _extend_measures(refined: list, cls: Type['AbstractGeometry']) -> list:
