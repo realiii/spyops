@@ -8,19 +8,20 @@ from math import nan
 from typing import Callable, Optional, TYPE_CHECKING, Union
 
 from bottleneck import nanmean, nansum
+from fudgeo.enumeration import OnInvalid
 from numpy import (
-    array, copysign, cross, cumsum, diff, hypot, interp, isfinite,
-    ones, ones_like, zeros_like)
+    array, copysign, cross, cumsum, diff, hypot, interp, isfinite, ones,
+    ones_like, zeros_like)
 from numpy.linalg import norm
 from shapely import force_2d, force_3d
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
-from shapely.predicates import is_empty, is_valid
+from shapely.predicates import is_valid
 
 from spyops.geometry.enumeration import DimensionOption
 from spyops.shared.hint import VALUES
 from spyops.shared.keywords import GEOMS_ATTR
-from spyops.shared.util import find_slice_indexes, make_none_mask
+from spyops.shared.util import find_slice_indexes, is_empty_or_none
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -69,10 +70,12 @@ def get_coords_and_slices(geoms: Union['ndarray', 'GeometrySequence', list], *,
 # End get_coords_and_slices method
 
 
-def to_shapely(features: list[tuple], transformer: Callable | None,
-               *, option: DimensionOption = DimensionOption.SAME,
-               on_invalid: str = 'raise', extent: Optional['Polygon'] = None) \
-        -> tuple[list[tuple], 'ndarray']:
+def to_shapely(features: list[tuple], *, transformer: Callable | None,
+               option: DimensionOption = DimensionOption.SAME,
+               on_invalid: OnInvalid = OnInvalid.raise_,
+               extent: Optional['Polygon'] = None,
+               geoms: Optional['ndarray'] = None,
+               filter_empty: bool = False) -> tuple[list[tuple], 'ndarray']:
     """
     Convert to Shapely Geometry from Fudgeo Geometry, optionally changing
     geometry dimension by forcing to 2D or 3D and/or transforming.
@@ -85,34 +88,39 @@ def to_shapely(features: list[tuple], transformer: Callable | None,
     coordinate reference system as the geometries e.g., the coordinate system
     prior to transformation.
     """
-    # noinspection bad-argument-type
-    geometries: 'ndarray' = from_wkb(
-        [g.wkb for g, *_ in features], on_invalid=on_invalid)
-    if extent:
-        mask = extent.intersects(geometries)
-        geometries = geometries[mask]
+    if geoms is None:
+        # noinspection bad-argument-type
+        geoms: 'ndarray' = from_wkb(
+            [wkb for wkb, *_ in features], on_invalid=on_invalid.value)
+    if filter_empty:
+        mask = ~is_empty_or_none(geoms)
+        geoms = geoms[mask]
         features = [feature for feature, v in zip(features, mask) if v]
-    features, geometries = validated_transform(
-        transformer, features=features, geometries=geometries)
+    if extent:
+        mask = extent.intersects(geoms)
+        geoms = geoms[mask]
+        features = [feature for feature, v in zip(features, mask) if v]
+    features, geoms = validated_transform(
+        transformer, features=features, geoms=geoms)
     if option == DimensionOption.TWO_D:
-        geometries = force_2d(geometries)
+        geoms = force_2d(geoms)
     elif option == DimensionOption.THREE_D:
-        geometries = force_3d(geometries)
-    return features, geometries
+        geoms = force_3d(geoms)
+    return features, geoms
 # End to_shapely function
 
 
 def validated_transform(transformer: Callable | None, features: list[tuple],
-                        geometries: 'ndarray') -> tuple[list[tuple], 'ndarray']:
+                        geoms: 'ndarray') -> tuple[list[tuple], 'ndarray']:
     """
     Transform Geometries and Filter Invalid
     """
     if not transformer:
-        return features, geometries
-    geometries = transformer(geometries)
-    validity = get_validity(geometries, transformer=transformer)
+        return features, geoms
+    geoms = transformer(geoms)
+    validity = get_validity(geoms, transformer=transformer)
     features = [feature for feature, v in zip(features, validity) if v]
-    return features, geometries[validity]
+    return features, geoms[validity]
 # End validated_transform function
 
 
@@ -122,10 +130,8 @@ def get_validity(geoms: 'ndarray', transformer: Callable | None) -> 'ndarray':
     """
     if transformer is None:
         return ones(len(geoms), dtype=bool)
-    mask_none = make_none_mask(geoms)
-    mask_empty = is_empty(geoms)
     mask_invalid = ~is_valid(geoms)
-    return ~(mask_none | mask_empty | mask_invalid)
+    return ~(is_empty_or_none(geoms) | mask_invalid)
 # End get_validity function
 
 

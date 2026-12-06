@@ -7,6 +7,7 @@ Tests for Geometry Util Module
 from math import nan
 
 from fudgeo.constant import WGS84
+from fudgeo.enumeration import OnInvalid
 from fudgeo.geometry.point import Point, PointZ, PointZM
 from numpy import ndarray
 from pytest import mark, approx
@@ -68,6 +69,7 @@ def test_to_shapely(features, expected_count, expected_type, option):
     """
     Test to_shapely conversion from Fudgeo to Shapely geometries
     """
+    features = [(g.wkb,) for g, in features]
     _, geometries = to_shapely(features, transformer=None, option=option)
     assert isinstance(geometries, ndarray)
     assert len(geometries) == expected_count
@@ -89,7 +91,8 @@ def test_to_shapely_fix(features, expected_count, expected_type):
     """
     Test to_shapely conversion from Fudgeo to Shapely geometries
     """
-    _, geometries = to_shapely(features, transformer=None, on_invalid='fix')
+    features = [(g.wkb,) for g, in features]
+    _, geometries = to_shapely(features, transformer=None, on_invalid=OnInvalid.fix)
     assert isinstance(geometries, ndarray)
     assert len(geometries) == expected_count
     assert all(isinstance(geom, expected_type) for geom in geometries)

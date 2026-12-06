@@ -23,7 +23,7 @@ from spyops.environment.enumeration import OutputMOption, OutputZOption, Setting
 from spyops.geometry.config import geometry_config
 from spyops.geometry.convert import get_geometry_converters
 from spyops.geometry.multi import build_multi
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.util import to_shapely
 from spyops.geometry.validate import get_validated_geometries
 from spyops.geometry.wa.sp import set_precision
 from spyops.query.analysis.extract import (
@@ -68,19 +68,21 @@ def _clip(*, source: FeatureClass, operator: FeatureClass,
     if not query.has_intersection:
         return query.target_empty
     records = []
-    insert_sql = query.insert
     geometry = query.geometry
+    insert_sql = query.insert
     grid_size = query.grid_size
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
+            if not features:
                 continue
-            features, geometries = to_shapely(features, transformer=transformer)
             # noinspection unresolved-references
             intersects = geometry.intersects(geometries)
             if not intersects.any():
@@ -122,6 +124,7 @@ def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
     else:
         z_option = ANALYSIS_SETTINGS.output_z_option
         m_option = ANALYSIS_SETTINGS.output_m_option
+    # noinspection bad-context-manager
     with (geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           Swap(Setting.OUTPUT_Z_OPTION, z_option),
@@ -168,15 +171,16 @@ def _difference(*, source: FeatureClass, source_transformer: Callable | None,
     """
     records = []
     tree = STRtree(overlay_geoms)
+    # noinspection bad-context-manager
     with (target.geopackage.connection as cout,
           source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=target) as executor):
         cursor = cin.execute(select_sql)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
-                continue
             features, geometries = to_shapely(
-                features, transformer=source_transformer)
+                features, transformer=source_transformer, filter_empty=True)
+            if not features:
+                continue
             intersects = tree.query(geometries, predicate='intersects')
             if not len(intersects):
                 results = [(g, attr) for g, (_, *attr) in
@@ -286,12 +290,14 @@ def _get_converted_operator(*, query: QUERY_INT, converter: Callable,
     """
     op_geoms = []
     op_features = []
+    # noinspection bad-context-manager
     with query.operator.geopackage.connection as cin:
         cursor = cin.execute(query.select_operator)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
+            if not features:
                 continue
-            features, geometries = to_shapely(features, transformer=transformer)
             op_features.extend(features)
             op_geoms.append(geometries)
     return op_features, converter(concatenate(op_geoms))
@@ -309,14 +315,16 @@ def _intersect(*, query: QUERY_INT, op_features: list[tuple],
     grid_size = query.grid_size
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=transformer, filter_empty=True)
+            if not features:
                 continue
-            features, geometries = to_shapely(features, transformer=transformer)
             geometries = src_convert(geometries)
             intersects = tree.query(geometries, predicate='intersects')
             if not len(intersects):

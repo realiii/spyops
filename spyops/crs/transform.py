@@ -8,6 +8,7 @@ from functools import partial
 from typing import Callable, Optional, TYPE_CHECKING, Union
 from warnings import warn
 
+from fudgeo.enumeration import ShapeType
 from numpy import array, isfinite
 from pyproj import CRS
 from pyproj.transformer import Transformer, TransformerGroup
@@ -123,7 +124,7 @@ def get_transform_best_guess(source_crs: CRS, target_crs: CRS,
 # End get_transform_best_guess function
 
 
-def make_transformer_function(shape_type: str, has_z: bool, has_m: bool,
+def make_transformer_function(shape_type: ShapeType, has_z: bool, has_m: bool,
                               transformer: Transformer | None) \
         -> Callable | None:
     """

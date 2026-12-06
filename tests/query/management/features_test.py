@@ -172,7 +172,7 @@ class TestQueryAddXYCoordinates:
         source = grid_index[name]
         query = QueryAddXYCoordinates(source, WeightOption.TWO_D)
         sql = query.select
-        assert 'SELECT geom "[PolygonZM]", fid' in sql
+        assert 'SELECT geom "[WKBPolygonZM]", fid' in sql
         assert f'FROM {name}' in sql
     # End test_select method
 
@@ -275,7 +275,7 @@ class TestQueryCalculateGeometryAttributes:
             weight_option=WeightOption.TWO_D, length_unit=LengthUnit.METERS,
             area_unit=AreaUnit.SQUARE_METERS, where_clause='')
         sql = query.select
-        assert 'SELECT geom "[PolygonZM]", fid' in sql
+        assert 'SELECT geom "[WKBPolygonZM]", fid' in sql
         assert f'FROM {name}' in sql
     # End test_select method
 
@@ -721,7 +721,7 @@ class TestQueryMinimumBoundingGeometryList:
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
             add_geometric_attributes=True, fields=fields)
         sql = query.select_geometry
-        assert 'FROM (SELECT geom "[Polygon]", dense_rank() OVER (' in sql
+        assert 'FROM (SELECT geom "[WKBPolygon]", dense_rank() OVER (' in sql
         assert 'MBG' not in sql
     # End test_select_geometry method
 # End TestQueryMinimumBoundingGeometryList class
@@ -766,7 +766,7 @@ class TestQueryMinimumBoundingGeometryAll:
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
             add_geometric_attributes=True, fields=[])
         sql = query.select_geometry
-        assert 'SELECT geom "[Polygon]"' in sql
+        assert 'SELECT geom "[WKBPolygon]"' in sql
         assert 'MBG' not in sql
     # End test_select_geometry method
 # End TestQueryMinimumBoundingGeometryAll class
@@ -818,7 +818,7 @@ class TestQueryMinimumBoundingGeometryNone:
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
             add_geometric_attributes=True, fields=fields)
         sql = query.select_geometry
-        assert 'SELECT geom "[Polygon]", fid' in sql
+        assert 'SELECT geom "[WKBPolygon]", fid' in sql
     # End test_select_geometry method
 # End TestQueryMinimumBoundingGeometryNone class
 
@@ -1013,7 +1013,7 @@ class TestQueryFeatureToPolygonPrepare:
         """
         query = self._shared_query(inputs, mem_gpkg)
         sql = query.select
-        assert 'SELECT geom "[MultiPolygon]"' in sql
+        assert 'SELECT geom "[WKBMultiPolygon]"' in sql
         assert 'FROM int_flavor_a' in sql
         assert 'WHERE ROWID > -1' in sql
     # End test_select method
@@ -1368,16 +1368,18 @@ class TestQueryPointsToLine:
     # End test_get_target_shape_type method
 
     @mark.parametrize('cls, count, in_names, sel_names', [
-        (QueryPointsToLineNone, 4, 'geom, NAME, SYSTEM, vertex_index', 'geom "[Point]", NAME, SYSTEM, vertex_index'),
+        (QueryPointsToLineNone, 4,
+         'geom, NAME, SYSTEM, vertex_index',
+         'geom "[WKBPoint]", NAME, SYSTEM, vertex_index'),
         (QueryPointsToLineBoth, 15,
          'geom, START_NAME, START_SYSTEM, START_vertex_index, START_vertex_part, START_vertex_part_index, START_distance, START_angle, END_NAME, END_SYSTEM, END_vertex_index, END_vertex_part, END_vertex_part_index, END_distance, END_angle',
-         'geom "[Point]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
+         'geom "[WKBPoint]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
         (QueryPointsToLineStart, 8,
          'geom, NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle',
-         'geom "[Point]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
+         'geom "[WKBPoint]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
         (QueryPointsToLineEnd, 8,
          'geom, NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle',
-         'geom "[Point]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
+         'geom "[WKBPoint]", NAME, SYSTEM, vertex_index, vertex_part, vertex_part_index, distance, angle'),
     ])
     def test_field_names_and_count(self, inputs, cls, count, in_names, sel_names):
         """
@@ -1428,7 +1430,7 @@ class TestQueryPointsToLine:
                     sort_fields=None, close_line=False,
                     is_continuous=False)
         sql = query.select_geometry
-        assert 'SELECT geom "[Point]", dense_rank()' in sql
+        assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql
         assert sql.count('ORDER BY') == 1
     # End test_select_geometry_sans_sort method
@@ -1451,7 +1453,7 @@ class TestQueryPointsToLine:
                     sort_fields=sort_fields, close_line=False,
                     is_continuous=False)
         sql = query.select_geometry
-        assert 'SELECT geom "[Point]", dense_rank()' in sql
+        assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql
         assert sql.count('ORDER BY') == 2
         assert 'ORDER BY __DRID__, vertex_index' in sql
@@ -1593,7 +1595,7 @@ class TestQuerySplitLineAtPoint:
             source, target=None, operator=None, distance=None,
             xy_tolerance=None, where_clause='')
         assert query.select.strip().startswith(
-            'SELECT SHAPE "[LineString]", fid, FEATURE_ID, ')
+            'SELECT SHAPE "[WKBLineString]", fid, FEATURE_ID, ')
     # End test_select method
 
     def test_insert(self, ntdb_zm_small, mem_gpkg):

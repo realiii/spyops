@@ -340,7 +340,7 @@ class TestQuerySummarizeWithinFeatureClass:
         features = next(query.build_features())
         assert len(features) == count
         (geom, *attrs), *_ = features
-        assert isinstance(geom, Polygon)
+        assert isinstance(geom, bytes)
         assert len(attrs) == len(expected) - 1
         fields = query._get_unique_fields()
         assert len(fields) == len(expected) - 1
@@ -376,7 +376,7 @@ class TestQuerySummarizeWithinFeatureClass:
         features = next(query.build_features())
         assert len(features) == len(source)
         (geom, *attrs), *_ = features
-        assert isinstance(geom, Polygon)
+        assert isinstance(geom, bytes)
         assert len(attrs) == len(expected) - 1
         fields = query._get_unique_fields()
         assert len(fields) == len(expected) - 1

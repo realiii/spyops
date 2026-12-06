@@ -14,7 +14,7 @@ from fudgeo.enumeration import ShapeType
 from numpy import array
 
 from spyops.geometry.config import geometry_config
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.util import to_shapely
 from spyops.query.base import AbstractQueryDissolve
 from spyops.query.mixin import StatisticsMixin
 from spyops.shared.constant import DRID
@@ -76,7 +76,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         return field_count, insert_names, select_names
     # End _field_names_and_count method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -120,11 +120,11 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -151,14 +151,16 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         shape_type = self.source.shape_type
         is_point = ShapeType.point in shape_type
         builder = self._get_builder(shape_type)
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 start = 1 + (step * size)
                 end = (step + 1) * size
                 cursor = cin.execute(sql, (start, end))
-                features = filter_features(cursor.fetchall())
+                features = cursor.fetchall()
                 features, geometries = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
                 if not features:
                     continue
                 ids = array([i for _, i in features], dtype=int)
@@ -178,7 +180,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
     # End dissolved_geometries method
 
     @abstractmethod
-    def _get_builder(self, shape_type: str) -> Callable:
+    def _get_builder(self, shape_type: ShapeType) -> Callable:
         """
         Get Builder based on Shape Type
         """
@@ -191,6 +193,7 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         Group Count
         """
         elm = self.source
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(*) AS CNT 

@@ -33,7 +33,7 @@ class TestQuerySelect:
         source = world_features['admin_a']
         target = FeatureClass(geopackage=mem_gpkg, name='test_target')
         query = QuerySelect(source=source, target=target)
-        assert query.select.strip().startswith('SELECT SHAPE "[Polygon]"')
+        assert query.select.strip().startswith('SELECT SHAPE "[WKBPolygon]"')
         assert 'INTO test_target' in query.insert
     # End test_select_and_insert method
 
@@ -134,7 +134,7 @@ class TestQueryClip:
         assert approx(query.source_extent, abs=0.001) == (
             -176.15156, -54.79199, 179.19906, 78.20000)
         assert query.select == query.select_intersect
-        assert query.select.strip().startswith('SELECT SHAPE "[Point]"')
+        assert query.select.strip().startswith('SELECT SHAPE "[WKBPoint]"')
         assert 'INTO test_target(' in query.insert
         assert query.select_disjoint
         assert query.operator is operator

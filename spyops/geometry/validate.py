@@ -8,7 +8,7 @@ from operator import eq, ge
 from typing import Callable, TYPE_CHECKING, Type, Optional, Union
 
 from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from numpy import asarray
 
 from shapely import (
@@ -23,7 +23,7 @@ from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import ELEMENT
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY
-from spyops.shared.util import nada
+from spyops.shared.util import is_empty_or_none, nada
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -178,9 +178,10 @@ def _get_validated_geoms(feature_class: 'FeatureClass',
     Get Shapely Geometries from Feature Class, forcing to 2D.
     """
     geoms = []
+    # noinspection bad-context-manager
     with feature_class.geopackage.connection as cin:
         if not select_sql:
-            cursor = feature_class.select()
+            cursor = feature_class.select(geometry_option=GeometryOption.wkb)
         else:
             cursor = cin.execute(select_sql)
         while features := cursor.fetchmany(FETCH_SIZE):
@@ -196,7 +197,8 @@ def _check_geometries(geometries: 'ndarray', checker: Callable,
     """
     Check Geometries for validity and fix issues where possible
     """
-    for geometry in geometries:
+    mask = is_empty_or_none(geometries)
+    for geometry in geometries[~mask]:
         for geom in get_geoms_iter(geometry):
             if checker(geom) is None:  # pragma: no cover
                 continue

@@ -31,13 +31,16 @@ def _to_features(source: Path, query: QUERY) -> FeatureClass:
     insert_sql = query.insert
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
         if not (features := query.features(source)):
             return query.target
         geometries, *_ = zip(*features)
         features, geometries = validated_transform(
-            transformer, features=features, geometries=geometries)
+            transformer, features=features, geoms=geometries)
+        if not features:
+            return query.target
         results = [(g, attrs) for g, (_, *attrs) in zip(geometries, features)]
         extend_records(results, records=records, config=config)
         executor(sql=insert_sql, data=records)

@@ -77,7 +77,7 @@ def planar_buffer(geoms: 'ndarray', distances: 'ndarray', *,
 
 
 def geodesic_buffer(geoms: 'ndarray', distances: 'ndarray', *,
-                    shape_type: str, crs: 'CRS', side_option: SideOption,
+                    shape_type: ShapeType, crs: 'CRS', side_option: SideOption,
                     end_option: EndOption, resolution: int,
                     xy_tolerance: XY_TOL) -> 'ndarray':
     """
@@ -175,7 +175,7 @@ def _to_multi(polygons: 'ndarray') -> 'ndarray':
 
 @lru_cache(maxsize=1000)
 def _equidistant_transformers(crs: 'CRS', equidistant_crs: 'CRS',
-                              shape_type: str) \
+                              shape_type: ShapeType) \
         -> tuple[Callable, Callable] | tuple[None, None]:
     """
     Equidistant Transformers for Buffers

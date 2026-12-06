@@ -19,8 +19,8 @@ from spyops.query.base import AbstractSourceUpdateQuery
 from spyops.query.management.sampling import (
     AbstractQueryGeneratePointsAlongLines, AlongLinesDistanceMixin,
     AlongLinesFieldMixin, AlongLinesPercentageMixin)
-from spyops.shared.field import ORIG_FID
-from spyops.shared.hint import FIELDS, NAMES
+from spyops.shared.field import ORIG_FID, get_geometry_column_name
+from spyops.shared.hint import ELEMENT, FIELDS, NAMES
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -106,6 +106,14 @@ class QueryCalculateMissingZValues(AbstractSourceUpdateQuery):
         super().__init__(source, where_clause=where_clause)
         self._matcher: Callable[['ndarray'], 'ndarray'] = matcher
     # End init built-in
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
 
     def _get_field_names(self) -> NAMES:
         """

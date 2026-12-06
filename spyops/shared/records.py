@@ -15,8 +15,7 @@ from shapely import GeometryCollection
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
 
-from spyops.geometry.util import (
-    filter_features, get_geoms, get_geoms_iter, to_shapely)
+from spyops.geometry.util import get_geoms, get_geoms_iter, to_shapely
 from spyops.geometry.wa.uwa import USE_WORKAROUNDS
 from spyops.geometry.wa.sp import set_precision
 from spyops.shared.constant import SRS_ID_WKB
@@ -39,6 +38,7 @@ def bulk_records(query: 'BaseQuerySelect') -> 'Table':
     Bulk Load Records
     """
     insert_sql = query.insert
+    # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -58,23 +58,26 @@ def bulk_features(cursor: 'Cursor', config: 'GeometryConfig',
     """
     records = []
     while features := cursor.fetchmany(FETCH_SIZE):
-        if not (features := filter_features(features)):
-            continue
         insert_many_features(
             config, executor=executor, transformer=transformer,
-            insert_sql=insert_sql, features=features, records=records)
+            insert_sql=insert_sql, features=features, records=records,
+            filter_empty=True)
 # End bulk_features function
 
 
 def insert_many_features(config: 'GeometryConfig', executor: 'ExecuteMany',
                          transformer: Callable | None, insert_sql: str,
                          features: list[tuple], records: list[tuple],
-                         extent: Optional['Polygon'] = None) -> None:
+                         extent: Optional['Polygon'] = None,
+                         filter_empty: bool = False) -> None:
     """
     Insert Many Features
     """
     features, geometries = to_shapely(
-        features, transformer=transformer, extent=extent)
+        features, transformer=transformer, extent=extent,
+        filter_empty=filter_empty)
+    if not features:
+        return
     results = [(g, attrs) for g, (_, *attrs) in zip(geometries, features)]
     extend_records(results, records=records, config=config)
     executor(sql=insert_sql, data=records)
@@ -87,12 +90,10 @@ def extend_records(results: list[tuple], records: list[tuple],
     """
     Extend Records
     """
-    srs_id = config.srs_id
-    cls = config.geometry_cls
+    refined = []
     combiner = config.combiner
     is_multi = config.is_multi
     types = _, multi_cls = config.filter_types
-    refined = []
     for geom, attrs in results:
         if geom is None or geom.is_empty:
             continue
@@ -110,13 +111,15 @@ def extend_records(results: list[tuple], records: list[tuple],
             refined.extend([(g, attrs) for g in get_geoms_iter(geom)])
     if not refined:
         return
-    if not config.caster:
+    if not (caster := config.caster):
+        srs_id = config.srs_id
+        cls = config.geometry_cls
         refined = _extend_measures(refined, cls)
         records.extend([(cls.from_wkb(geom.wkb, srs_id=srs_id), *attrs)
                         for geom, attrs in refined])
     else:
         geoms, attributes = zip(*refined)
-        geoms = config.caster(geoms)
+        geoms = caster(geoms)
         records.extend([(geom, *attrs)
                         for geom, attrs in zip(geoms, attributes)])
 # End extend_records function
@@ -160,6 +163,7 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
         return
     records = []
     insert_sql = query.insert
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -167,6 +171,8 @@ def process_disjoint(query: 'QueryConfig', grid_size: GRID_SIZE) -> None:
         while features := cursor.fetchmany(FETCH_SIZE):
             features, geometries = to_shapely(
                 features, transformer=query.transformer)
+            if not features:
+                continue
             if grid_size is not None:
                 geometries = set_precision(geometries, grid_size=grid_size)
             results = [(geom, attrs) for geom, (_, *attrs) in
@@ -206,6 +212,7 @@ def _etl(query: Union['AbstractSpatialQuery', 'BaseQuerySelect'],
     records = []
     query_insert = query.insert
     config = query.geometry_config
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           element.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -227,6 +234,7 @@ def select_transform(query: 'BaseQuerySelect') \
     query_select = query.select
     config = query.geometry_config
     transformer = query.source_transformer
+    # noinspection bad-context-manager
     with query.source.geopackage.connection as cin:
         cursor = cin.execute(query_select)
         while features := cursor.fetchmany(FETCH_SIZE):

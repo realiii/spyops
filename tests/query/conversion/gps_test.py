@@ -82,7 +82,7 @@ class TestQueryFeaturesToGPXPoint:
             z_field=None, date_field=None, where_clause=where)
         sql = query.select
         assert where in sql
-        assert 'geom "[Point]", name, system, NULL, NULL' in sql
+        assert 'geom "[WKBPoint]", name, system, NULL, NULL' in sql
     # End test_select method
 
     def test_select_extent(self, inputs):
@@ -99,7 +99,7 @@ class TestQueryFeaturesToGPXPoint:
                 z_field=None, date_field=None, where_clause=where)
             sql = query.select
         assert where in sql
-        assert 'geom "[Point]", name, system, NULL, NULL' in sql
+        assert 'geom "[WKBPoint]", name, system, NULL, NULL' in sql
         assert 'minx <= -71.2' in sql
     # End test_select_extent method
 # End TestQueryFeaturesToGPXPoint class

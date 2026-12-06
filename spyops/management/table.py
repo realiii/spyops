@@ -20,20 +20,30 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import Table
 
 
-__all__ = ['get_count', 'create_table', 'delete_rows', 'truncate_table',
-           'copy_rows']
+__all__ = [
+    'copy_rows',
+    'create_table',
+    'delete_rows',
+    'get_count',
+    'truncate_table',
+]
 
 
 @validate_result()
-@validate_source_element(has_content=False)
-def get_count(source: ELEMENT) -> int:
+@validate_source_table()
+@validate_target_table()
+@validate_overwrite_source()
+def copy_rows(source: 'Table', target: 'Table', *,
+              where_clause: str = '') -> 'Table':
     """
-    Get Count
+    Copy Rows
 
-    Number of rows in a table or feature class
+    Copy rows from a table using a where clause (optional) and write results
+    to a target table.
     """
-    return len(source)
-# End get_count function
+    # noinspection bad-return
+    return copy_element(source=source, target=target, where_clause=where_clause)
+# End copy_rows function
 
 
 @validate_geopackage()
@@ -65,6 +75,18 @@ def delete_rows(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
 # End delete_rows function
 
 
+@validate_result()
+@validate_source_element(has_content=False)
+def get_count(source: ELEMENT) -> int:
+    """
+    Get Count
+
+    Number of rows in a table or feature class
+    """
+    return len(source)
+# End get_count function
+
+
 @validate_source_element(has_content=False)
 def truncate_table(source: ELEMENT) -> ELEMENT:
     """
@@ -75,23 +97,6 @@ def truncate_table(source: ELEMENT) -> ELEMENT:
     source.delete(where_clause=EMPTY)
     return source
 # End truncate_table function
-
-
-@validate_result()
-@validate_source_table()
-@validate_target_table()
-@validate_overwrite_source()
-def copy_rows(source: 'Table', target: 'Table', *,
-              where_clause: str = '') -> 'Table':
-    """
-    Copy Rows
-
-    Copy rows from a table using a where clause (optional) and write results
-    to a target table.
-    """
-    # noinspection bad-return
-    return copy_element(source=source, target=target, where_clause=where_clause)
-# End copy_rows function
 
 
 if __name__ == '__main__':  # pragma: no cover

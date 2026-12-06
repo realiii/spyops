@@ -8,7 +8,7 @@ from typing import Callable, Optional, TYPE_CHECKING
 
 from fudgeo import FeatureClass
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, OnInvalid, ShapeType
 from numpy import array
 from shapely import (
     LineString, MultiLineString, MultiPolygon, Polygon, get_num_points)
@@ -22,7 +22,7 @@ from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.hint import UPDATES_FUDGEO, UPDATES_SHAPELY
-from spyops.shared.util import make_none_mask
+from spyops.shared.util import is_empty_or_none, make_none_mask
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -61,10 +61,10 @@ def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
     cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][has_z, has_m]
     kwargs = dict(deletes=deletes, updates=updates, empties=empties,
                   has_m=has_m)
-    cursor = source.select(include_primary=True)
+    cursor = source.select(include_primary=True, geometry_option=GeometryOption.wkb)
     while features := cursor.fetchmany(FETCH_SIZE):
         features, geometries = to_shapely(
-            features, transformer=None, on_invalid='fix')
+            features, transformer=None, on_invalid=OnInvalid.fix)
         ids = array([fid for _, fid in features], dtype=int)
         repairer(geometries, ids=ids, **kwargs)
     updates = [(fid, cls.from_wkb(geom.wkb, srs_id=srs_id))
@@ -327,7 +327,7 @@ def _track_updates_empties(geoms: 'ndarray', *, ids: 'ndarray',
     """
     Track Updates and Empties
     """
-    mask = is_empty(geoms) | make_none_mask(geoms)
+    mask = is_empty_or_none(geoms)
     empties.extend(ids[mask])
     updates.extend(list(zip(ids[~mask], geoms[~mask])))
 # End _track_updates_empties function

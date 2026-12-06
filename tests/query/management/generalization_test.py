@@ -103,7 +103,7 @@ class TestQueryDissolve:
             xy_tolerance=None)
         sql = query.select_geometry
         assert 'SELECT *' in sql
-        assert 'SELECT geom "[Polygon]", dense_rank() OVER (' in sql
+        assert 'SELECT geom "[WKBPolygon]", dense_rank() OVER (' in sql
         assert 'ORDER BY NAME, CONTINENT) AS __DRID__'
         assert 'FROM dissolve_si_a' in sql
         assert 'WHERE __DRID__ BETWEEN' in sql

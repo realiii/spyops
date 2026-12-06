@@ -226,6 +226,7 @@ def _middle_linear(features: list[tuple], *, has_z: bool, has_m: bool,
     if is_ring:
         features = _rings_to_lines(
             features, has_z=has_z, has_m=has_m, srs_id=srs_id)
+    features = [(g.wkb, *attrs) for g, *attrs in features]
     features, geometries = to_shapely(features, transformer=None)
     points = get_midpoints(geometries)
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.point][has_z, has_m]

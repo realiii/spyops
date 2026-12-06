@@ -22,15 +22,14 @@ from spyops.crs.util import crs_from_srs, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.core import HasZM, ZMConfig
 from spyops.geometry.util import (
-    filter_features, get_coords_and_slices, get_geoms_iter, to_shapely)
+    get_coords_and_slices, get_geoms_iter, to_shapely)
 from spyops.gpx.export import GPX, Track, TrackPoint, Waypoint
 from spyops.gpx.parse import (
     get_trackpoints, get_tracks, get_root, get_waypoints)
 from spyops.query.base import AbstractSourceQuery
 from spyops.shared.constant import EMPTY
 from spyops.shared.field import (
-    COMMENT, DESCRIPTION, DT, ELEVATION, NAME, SYMBOL, TYPE,
-    get_geometry_column_name)
+    COMMENT, DESCRIPTION, DT, ELEVATION, NAME, SYMBOL, TYPE)
 from spyops.shared.hint import FIELDS, OPT_FIELD
 
 
@@ -83,13 +82,15 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         Build GPX
         """
         records = []
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
+                if not features:
+                    continue
                 attributes = [f[1:] for f in features]
                 records.extend(self._build_records(geometries, attributes))
         return self._records_to_gpx(records)
@@ -104,8 +105,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
     # End _records_to_gpx method
 
     @abstractmethod
-    def _build_records(self, geometries: 'ndarray',
-                       attributes: list[tuple]) -> list:
+    def _build_records(self, geoms: 'ndarray', attributes: list[tuple]) -> list:
         """
         Build Records
         """
@@ -126,8 +126,7 @@ class AbstractQueryFeaturesToGPX(AbstractSourceQuery):
         """
         Select Geometry and Optional Attribute Fields
         """
-        geom_type = get_geometry_column_name(
-            self.source, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(self.source)
         where_clause = self._get_where_clause()
         select_names = self._get_attribute_select()
         select_names = self._concatenate(geom_type, select_names)
@@ -162,14 +161,14 @@ class QueryFeaturesToGPXLineString(AbstractQueryFeaturesToGPX):
     """
     Query Features to GPX Line String
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Track']:
         """
         Build Records
         """
         tracks = []
         coords, ids = get_coords_and_slices(
-            geometries, include_z=True, include_m=False)
+            geoms, include_z=True, include_m=False)
         for begin, end, attrs in zip(ids[:-1], ids[1:], attributes):
             coordinates = coords[begin:end]
             mask = isfinite(coordinates[:, 0]) & isfinite(coordinates[:, 1])
@@ -197,16 +196,16 @@ class QueryFeaturesToGPXMultiLineString(QueryFeaturesToGPXLineString):
     """
     Query Features to GPX Multi Line String
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Track']:
         """
         Build Records
         """
         tracks = []
-        for geom in geometries:
-            geoms = get_geoms_iter(geom)
+        for geom in geoms:
+            geometries = get_geoms_iter(geom)
             # noinspection bad-argument-type
-            tracks.extend(super()._build_records(geoms, attributes))
+            tracks.extend(super()._build_records(geometries, attributes))
         return tracks
     # End _build_records method
 # End QueryFeaturesToGPXMultiLineString class
@@ -216,13 +215,13 @@ class QueryFeaturesToGPXPoint(AbstractQueryFeaturesToGPX):
     """
     Query Features to GPX Point
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Waypoint']:
         """
         Build Records
         """
         waypoints = []
-        coordinates = get_coordinates(geometries, include_z=True)
+        coordinates = get_coordinates(geoms, include_z=True)
         mask = isfinite(coordinates[:, 0]) & isfinite(coordinates[:, 1])
         for coordinates, attrs, truth in zip(coordinates, attributes, mask):
             if not truth:
@@ -249,17 +248,17 @@ class QueryFeaturesToGPXMultiPoint(QueryFeaturesToGPXPoint):
     """
     Query Features to GPX Multi Point
     """
-    def _build_records(self, geometries: 'ndarray',
+    def _build_records(self, geoms: 'ndarray',
                        attributes: list[tuple]) -> list['Waypoint']:
         """
         Build Records
         """
         waypoints = []
-        for geom, attrs in zip(geometries, attributes):
-            geoms = get_geoms_iter(geom)
-            attrs = [attrs] * len(geoms)
+        for geom, attrs in zip(geoms, attributes):
+            geometries = get_geoms_iter(geom)
+            attrs = [attrs] * len(geometries)
             # noinspection bad-argument-type
-            waypoints.extend(super()._build_records(geoms, attrs))
+            waypoints.extend(super()._build_records(geometries, attrs))
         return waypoints
     # End _build_records method
 # End QueryFeaturesToGPXMultiPoint class
@@ -353,7 +352,7 @@ class QueryGPXToFeaturesPoint(AbstractQueryGPXToFeatures):
     """
     Query GPX to Features Point
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -382,7 +381,7 @@ class QueryGPXToFeaturesLineString(AbstractQueryGPXToFeatures):
     """
     Query GPX to Features Line String
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

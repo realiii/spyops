@@ -6,7 +6,7 @@ Simplify Workaround
 from math import nan
 from typing import Callable, Type
 
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from numpy import arange, ndarray
 from shapely import (
     MultiPoint, Point, from_wkb, get_rings, simplify as _simplify)
@@ -68,7 +68,7 @@ def _simplify_with_measures(geometry, *, tolerance: float,
 # End _simplify_with_measures function
 
 
-def _simplify_config(shape_type: str, has_z: bool) \
+def _simplify_config(shape_type: ShapeType, has_z: bool) \
         -> tuple[tuple[float, ...], Type, Type]:
     """
     Common Config Steps for Simplify
@@ -123,13 +123,14 @@ def _simplify_linestrings(geoms: list, *, tolerance: float,
         geoms, has_z=has_z, max_id=0, getter=getter)
     wkb = [cls_idx(xy_index[b:e], srs_id=SRS_ID_WKB).wkb
            for b, e in zip(ids[:-1], ids[1:])]
-    geoms = _simplify(from_wkb(wkb, on_invalid='fix'), tolerance=tolerance,
-                      preserve_topology=preserve_topology, **kwargs)
+    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
+                      tolerance=tolerance, preserve_topology=preserve_topology,
+                      **kwargs)
     coords, ids = _rebuild_coordinates(
         geoms, lookup=lookup, missing=missing, getter=getter)
     wkb = [cls_geom(coords[b:e], srs_id=SRS_ID_WKB).wkb
            for b, e in zip(ids[:-1], ids[1:])]
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _simplify_linestrings function
 
 
@@ -182,8 +183,9 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
                 [xy_index[b:e] for b, e in zip(ids[:-1], ids[1:])])
         wkb.append(cls_idx(poly_coords, srs_id=SRS_ID_WKB).wkb)
         poly_coords.clear()
-    geoms = _simplify(from_wkb(wkb, on_invalid='fix'), tolerance=tolerance,
-                      preserve_topology=preserve_topology, **kwargs)
+    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
+                      tolerance=tolerance, preserve_topology=preserve_topology,
+                      **kwargs)
     wkb = []
     for geom in geoms:
         for poly in get_geoms_iter(geom):
@@ -193,12 +195,12 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
                 [coords[b:e] for b, e in zip(ids[:-1], ids[1:])])
         wkb.append(cls_geom(poly_coords, srs_id=SRS_ID_WKB).wkb)
         poly_coords.clear()
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _simplify_multi_polygons function
 
 
 def _simplify_groups(geoms: list, *, tolerance: float,
-                     preserve_topology: bool, shape_type: str,
+                     preserve_topology: bool, shape_type: ShapeType,
                      has_z: bool, getter: Callable, **kwargs) -> 'ndarray':
     """
     Simplify Groups (Multi LineStrings and Polygons) that have Measures
@@ -214,15 +216,16 @@ def _simplify_groups(geoms: list, *, tolerance: float,
         max_id += max(ids)
         wkb.append(cls_idx([xy_index[b:e] for b, e in
                             zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB).wkb)
-    geoms = _simplify(from_wkb(wkb, on_invalid='fix'), tolerance=tolerance,
-                      preserve_topology=preserve_topology, **kwargs)
+    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
+                      tolerance=tolerance, preserve_topology=preserve_topology,
+                      **kwargs)
     wkb = []
     for geom in geoms:
         coords, ids = _rebuild_coordinates(
             geom, lookup=lookup, missing=missing, getter=getter)
         wkb.append(cls_geom([coords[b:e] for b, e in zip(ids[:-1], ids[1:])],
                             srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid='fix')
+    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
 # End _simplify_groups function
 
 

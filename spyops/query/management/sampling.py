@@ -105,8 +105,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         """
         select_names = make_field_names(self._get_select_fields(element))
         select_names = self._concatenate(
-            get_geometry_column_name(element, include_geom_type=True),
-            select_names)
+            self._get_geom_col_and_type(element), select_names)
         fields = self._get_unique_fields()
         insert_names = self._concatenate(
             get_geometry_column_name(element), make_field_names(fields))
@@ -157,7 +156,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         return dist_type
     # End _unit_distance_type_check method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -188,9 +187,11 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         Generate Points
         """
         features, geometries = to_shapely(
-            features, transformer=self.source_transformer)
+            features, transformer=self.source_transformer, filter_empty=True)
+        if not features:
+            return []
         getter = GEOMETRY_AS_MULTILINE[self.source.shape_type]
-        kwargs = dict(features=features, geometries=geometries,
+        kwargs = dict(features=features, geoms=geometries,
                       crs=self.target_crs, getter=getter)
         if self.distance_type == DistanceTypeOption.PLANAR:
             return self._along_planar(**kwargs)
@@ -217,8 +218,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
     # End _get_values method
 
     @abstractmethod
-    def _along_planar(self, features: list[tuple],
-                      geometries: 'ndarray', crs: 'CRS',
+    def _along_planar(self, features: list[tuple], geoms: 'ndarray', crs: 'CRS',
                       getter: Callable) -> list[tuple['BaseGeometry', tuple]]:
         """
         Place Geometries Planar
@@ -226,33 +226,32 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         pass
     # End _along_planar method
 
-    def _along_geodesic(self, features: list[tuple],
-                        geometries: 'ndarray', crs: 'CRS',
-                        getter: Callable) -> list[tuple['BaseGeometry', tuple]]:
+    def _along_geodesic(self, features: list[tuple], geoms: 'ndarray',
+                        crs: 'CRS', getter: Callable) \
+            -> list[tuple['BaseGeometry', tuple]]:
         """
         Place Geometries Geodesic
         """
         records = []
         details = get_equidistant_details(
-            geometries, crs=crs,
-            target_shape_type=self._get_target_shape_type(),
+            geoms, crs=crs, target_shape_type=self._get_target_shape_type(),
             has_z=self.source.has_z, has_m=self.source.has_m)
         for indexes, prj, to_eqd, from_eqd in details:
             feats = [features[i] for i in indexes]
-            geoms = geometries[indexes]
+            geometries = geoms[indexes]
             if None in (to_eqd, from_eqd):
                 records.extend(self._along_planar(
-                    feats, geometries=geoms, crs=crs, getter=getter))
+                    feats, geoms=geometries, crs=crs, getter=getter))
                 continue
             else:
-                geoms = [getter(geom) for geom in geoms]
+                geometries = [getter(geom) for geom in geometries]
                 results = self._along_planar(
-                    feats, geometries=to_eqd(geoms), crs=prj, getter=nada)
+                    feats, geoms=to_eqd(geometries), crs=prj, getter=nada)
                 if not results:  # pragma: no cover
                     continue
-                geoms, attributes = zip(*results)
+                geometries, attributes = zip(*results)
                 records.extend([(g, attrs) for g, attrs in
-                                zip(from_eqd(geoms), attributes)])
+                                zip(from_eqd(geometries), attributes)])
         return records
     # End _along_geodesic method
 
@@ -355,14 +354,13 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         return length_(lines)
     # End _get_line_lengths method
 
-    def _get_placement_details(self, features: list[tuple],
-                               geometries: 'ndarray', crs: 'CRS',
-                               getter: Callable) \
+    def _get_placement_details(self, features: list[tuple], geoms: 'ndarray',
+                               crs: 'CRS', getter: Callable) \
             -> Generator[PlacementDetails, None, None]:
         """
         Get Placement Details
         """
-        for (_, fid, distance), geom in zip(features, geometries):
+        for (_, fid, distance), geom in zip(features, geoms):
             lines = get_geoms(getter(geom))
             # noinspection bad-argument-type
             if not (result := self._accumulate_lengths(lines, crs=crs)):
@@ -392,15 +390,14 @@ class AbstractQueryGeneratePointsAlongLines(AbstractQueryGenerateAlongLines,
         return True
     # End _is_2d property
 
-    def _along_planar(self, features: list[tuple],
-                      geometries: 'ndarray', crs: 'CRS',
+    def _along_planar(self, features: list[tuple], geoms: 'ndarray', crs: 'CRS',
                       getter: Callable) -> list[tuple['Point', tuple]]:
         """
         Place Points Planar
         """
         records = []
         for details in self._get_placement_details(
-                features, geometries=geometries, crs=crs, getter=getter):
+                features, geoms=geoms, crs=crs, getter=getter):
             results = interpolate_locations(
                 details.distances, lengths=details.lengths,
                 coordinates=details.coordinates, ids=details.ids,
@@ -433,7 +430,7 @@ class AbstractQueryGenerateTransectsAlongLines(AbstractQueryGenerateAlongLines,
         self._length: UNIT = length
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -447,15 +444,14 @@ class AbstractQueryGenerateTransectsAlongLines(AbstractQueryGenerateAlongLines,
         return *super()._get_unique_fields(), ORIENTATION
     # End _get_unique_fields method
 
-    def _along_planar(self, features: list[tuple],
-                      geometries: 'ndarray', crs: 'CRS',
+    def _along_planar(self, features: list[tuple], geoms: 'ndarray', crs: 'CRS',
                       getter: Callable) -> list[tuple['LineString', tuple]]:
         """
         Place Points Planar
         """
         records = []
         for details in self._get_placement_details(
-                features, geometries=geometries, crs=crs, getter=getter):
+                features, geoms=geoms, crs=crs, getter=getter):
             length = self._to_distance(
                 details.lines, crs=crs, unit=self._length)
             results = interpolate_transects(
@@ -489,7 +485,7 @@ class AbstractQueryGenerateRectanglesAlongLines(
         self._width: UNIT = width
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -505,15 +501,14 @@ class AbstractQueryGenerateRectanglesAlongLines(
     # End _get_unique_fields method
 
     # noinspection method-overriding
-    def _along_planar(self, features: list[tuple],
-                      geometries: 'ndarray', crs: 'CRS',
+    def _along_planar(self, features: list[tuple], geoms: 'ndarray', crs: 'CRS',
                       getter: Callable) -> list[tuple['Polygon', tuple]]:
         """
         Place Points Planar
         """
         records = []
         for details in self._get_placement_details(
-                features, geometries=geometries, crs=crs, getter=getter):
+                features, geoms=geoms, crs=crs, getter=getter):
             length = self._to_distance(
                 details.lines, crs=crs, unit=self._length)
             width = self._to_distance(

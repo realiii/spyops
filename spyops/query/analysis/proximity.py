@@ -21,7 +21,6 @@ from numpy import array, asarray, isfinite, ones_like, unique
 from shapely import GeometryCollection, MultiPolygon
 from shapely.linear import shortest_line
 from shapely.measurement import length
-from shapely.predicates import is_empty
 from shapely.strtree import STRtree
 
 from spyops.crs.enumeration import DistanceUnit, LengthUnit
@@ -36,8 +35,7 @@ from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.multi import build_dissolved
 from spyops.geometry.proximity import geodesic_buffer, planar_buffer
-from spyops.geometry.util import (
-    filter_features, get_validity, to_shapely)
+from spyops.geometry.util import get_validity, to_shapely
 from spyops.query.base import (
     AbstractQueryDissolve, AbstractSourceUpdateQuery, BaseQuerySelect,
     QueryFeatureIntermediate)
@@ -55,7 +53,7 @@ from spyops.shared.hint import (
 from spyops.shared.keywords import (
     CRS_KEY, END_OPTION, GROUP_VALUE, INCLUDE_LINE, RESOLUTION, SHAPE_TYPE_KEY,
     SIDE_OPTION)
-from spyops.shared.util import get_smallest_indexes, make_none_mask
+from spyops.shared.util import get_smallest_indexes, is_empty_or_none
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -152,7 +150,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         return f"{distance} || ' {unit}' AS {name}"
     # End _build_distance_field method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -181,9 +179,10 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         start = 1 + (step * size)
         end = (step + 1) * size
         cursor = connection.execute(sql, (start, end))
-        features = filter_features(cursor.fetchall())
+        features = cursor.fetchall()
         return to_shapely(
-            features, transformer=None, option=DimensionOption.TWO_D)
+            features, transformer=None, option=DimensionOption.TWO_D,
+            filter_empty=True)
     # End _fetch_features method
 
     def show_warning(self) -> None:
@@ -251,7 +250,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         Filter out None and Empty Geometries, Dissolve groups of Polygons,
         and then Apply Transform
         """
-        mask = ~(make_none_mask(geoms) | is_empty(geoms))
+        mask = ~is_empty_or_none(geoms)
         if not mask.any():
             return {}
         geometries, ids = self._dissolve_polygons(geoms[mask], ids[mask])
@@ -350,12 +349,12 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}{distance}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -369,6 +368,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         """
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -400,6 +400,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         dissolved = {}
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -447,11 +448,11 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
-            SELECT {geom}{distance} 
+            SELECT {geom_type}{distance} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
@@ -472,13 +473,15 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         counter = 0
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 units, valid = self._get_units(features)
                 if not valid.any():
                     continue
@@ -504,13 +507,15 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         is_geodesic = self.buffer_type == BufferTypeOption.GEODESIC
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
                     continue
-                _, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
                 # noinspection bad-argument-type
                 distances = self._convert_unit(
                     is_geodesic, crs=crs, geoms=geometries, unit=unit)
@@ -587,12 +592,12 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
-        geom_and_fid = self._concatenate(geom, name)
+        geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid}{distance} 
             FROM {elm.escaped_name} {index_where}
@@ -614,13 +619,15 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         """
         dissolved = {}
         bufferer = self._buffer_function
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 units, valid = self._get_units(features)
                 if not valid.any():
                     continue
@@ -646,13 +653,15 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         dissolved = {}
         bufferer = self._buffer_function
         unit = self._config.distance
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
+                    continue
                 # noinspection bad-argument-type
                 distances, valid = self._get_distances_broadcast(
                     geometries, unit=unit)
@@ -852,13 +861,15 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         """
         geoms = []
         shape_type = self.source.shape_type
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select_geometry)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, option=DimensionOption.TWO_D,
+                    filter_empty=True)
+                if not features:
                     continue
-                _, geometries = to_shapely(
-                    features, transformer=None, option=DimensionOption.TWO_D)
                 geom = build_dissolved(
                     geometries, shape_type=shape_type,
                     grid_size=self._xy_tolerance)
@@ -873,10 +884,12 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             shape_type = f'{MULTI}{shape_type}'
         fc = memory.create_feature_class(
             name=f'memory_{shape_type}_dissolved', overwrite=True,
-            shape_type=shape_type, srs=self.source.spatial_reference_system)
+            shape_type=ShapeType(shape_type),
+            srs=self.source.spatial_reference_system)
         if geom is None:
             return fc
         cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][False, False]
+        # noinspection bad-context-manager
         with fc.geopackage.connection as cout:
             srs_id = fc.spatial_reference_system.srs_id
             cout.executemany(f"""
@@ -970,11 +983,11 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         distance = self._build_distance_field()
         return f"""
-            SELECT {geom}{distance} 
+            SELECT {geom_type}{distance} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
@@ -1058,7 +1071,7 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
         self._include_attributes: bool = include_attributes
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type reducing from multi to single
         """
@@ -1354,6 +1367,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
         fields = self._get_operator_fields()
         with MemoryGeoPackage.create() as scratch:
             intermediate, sql_insert = self._configure_intermediate(scratch)
+            # noinspection bad-context-manager
             with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, self._distance_crs),
                   intermediate.geopackage.connection as cin):
                 for i, operator in enumerate(self._operator):
@@ -1609,7 +1623,7 @@ class QueryGenerateOriginDestinationLinks(AbstractQueryGenerate):
         return 'gen_ori_dest_link'
     # End _short_name property
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

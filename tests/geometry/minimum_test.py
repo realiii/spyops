@@ -4,6 +4,7 @@ Test module for minimum geometry functions.
 """
 
 
+from fudgeo.enumeration import GeometryOption
 from pytest import approx, mark
 
 from spyops.geometry.enumeration import DimensionOption
@@ -45,7 +46,7 @@ def test_geometry_minimum_multi_point(inputs, option, expected):
     Test geometry minimum for multipoint
     """
     source = inputs['mbg_mp']
-    features = source.select(include_primary=True).fetchall()
+    features = source.select(include_primary=True, geometry_option=GeometryOption.wkb).fetchall()
     _, geoms = to_shapely(
         features, transformer=None, option=DimensionOption.TWO_D)
     func = GEOMETRY_MINIMUM[option]
@@ -86,7 +87,7 @@ def test_geometry_minimum_line(inputs, option, expected):
     Test geometry minimum for line
     """
     source = inputs['mbg_l']
-    features = source.select(include_primary=True).fetchall()
+    features = source.select(include_primary=True, geometry_option=GeometryOption.wkb).fetchall()
     _, geoms = to_shapely(
         features, transformer=None, option=DimensionOption.TWO_D)
     func = GEOMETRY_MINIMUM[option]
@@ -127,7 +128,7 @@ def test_geometry_minimum_polygon(inputs, option, expected):
     Test geometry minimum for polygon
     """
     source = inputs['mbg_a']
-    features = source.select(include_primary=True).fetchall()
+    features = source.select(include_primary=True, geometry_option=GeometryOption.wkb).fetchall()
     _, geoms = to_shapely(
         features, transformer=None, option=DimensionOption.TWO_D)
     func = GEOMETRY_MINIMUM[option]
@@ -149,7 +150,7 @@ def test_geometry_minimum_attributes(inputs, option, expected):
     Test geometry minimum attributes
     """
     source = inputs['mbg_mp']
-    features = source.select(include_primary=True).fetchall()
+    features = source.select(include_primary=True, geometry_option=GeometryOption.wkb).fetchall()
     _, geoms = to_shapely(
         features, transformer=None, option=DimensionOption.TWO_D)
     func = GEOMETRY_MINIMUM[option]

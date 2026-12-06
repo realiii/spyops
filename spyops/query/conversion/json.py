@@ -31,8 +31,7 @@ from spyops.shared.constant import (
     COLON, EMPTY, FEATURE, FEATURE_COLLECTION, UNDERSCORE)
 from spyops.shared.enumeration import GeoJSONGeometryType
 from spyops.shared.field import (
-    find_field_data_type, get_geometry_column_name, make_field_names,
-    validate_fields)
+    find_field_data_type, make_field_names, validate_fields)
 from spyops.shared.hint import FIELDS, NAMES, POINT_TYPE
 from spyops.shared.keywords import (
     COORDINATES_KEY, CRS_KEY, FEATURES_KEY, GEOMETRY_KEY, HASM_KEY, HASZ_KEY,
@@ -85,8 +84,7 @@ class QueryFeaturesToGeoJSON(BaseQuerySelect):
         fields = validate_fields(
             element, fields=element.fields, exclude_primary=False)
         select_names = make_field_names(fields)
-        geom_type = get_geometry_column_name(
-            element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         select_names = self._concatenate(geom_type, select_names)
         return 0, EMPTY, select_names
     # End _field_names_and_count method
@@ -396,9 +394,9 @@ class AbstractQueryGeoJSONToFeatures(AbstractSourceQuery):
         for feature in features:
             coords = feature[GEOMETRY_KEY][COORDINATES_KEY]
             coords = self._adjust_coordinates(coords, count)
-            geom = cls(coords, srs_id=srs_id)
+            wkb = cls(coords, srs_id=srs_id).wkb
             attrs = feature[PROPERTIES_KEY].values()
-            records.append((geom, *attrs))
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
@@ -407,8 +405,7 @@ class AbstractQueryGeoJSONToFeatures(AbstractSourceQuery):
         """
         Make Shapely Records
         """
-        features, geometries = to_shapely(
-            records, transformer=None)
+        features, geometries = to_shapely(records, transformer=None)
         return [(g, *attrs) for g, (_, *attrs) in zip(geometries, features)]
     # End _make_shapely_records method
 
@@ -467,9 +464,9 @@ class AbstractQueryGeoJSONToFeaturesMulti(AbstractQueryGeoJSONToFeatures):
             if not geometry[TYPE_KEY].casefold().startswith('m'):
                 coords = [coords]
             coords = self._adjust_coordinates(coords, count)
-            geom = cls(coords, srs_id=srs_id)
+            wkb = cls(coords, srs_id=srs_id).wkb
             attrs = feature[PROPERTIES_KEY].values()
-            records.append((geom, *attrs))
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
@@ -487,7 +484,7 @@ class QueryGeoJSONToFeaturesPoint(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features Point
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -514,8 +511,8 @@ class QueryGeoJSONToFeaturesPoint(AbstractQueryGeoJSONToFeatures):
             coords = self._adjust_coordinates(coords, count)
             attrs = feature[PROPERTIES_KEY].values()
             # noinspection bad-argument-type
-            geom = cls.from_tuple(coords, srs_id=srs_id)
-            records.append((geom, *attrs))
+            wkb = cls.from_tuple(coords, srs_id=srs_id).wkb
+            records.append((wkb, *attrs))
         return self._make_shapely_records(records)
     # End features method
 
@@ -539,14 +536,14 @@ class QueryGeoJSONToFeaturesMultiPoint(AbstractQueryGeoJSONToFeaturesMulti):
     """
     Query GeoJSON to Features MultiPoint
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_point
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """
@@ -566,7 +563,7 @@ class QueryGeoJSONToFeaturesLineString(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features LineString
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -587,14 +584,14 @@ class QueryGeoJSONToFeaturesMultiLineString(
     """
     Query GeoJSON to Features Multi-LineString
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_linestring
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """
@@ -618,14 +615,14 @@ class QueryGeoJSONToFeaturesPolygon(AbstractQueryGeoJSONToFeatures):
     """
     Query GeoJSON to Features Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.polygon
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType]:
         """
         Filter Shape Types
         """
@@ -649,14 +646,14 @@ class QueryGeoJSONToFeaturesMultiPolygon(AbstractQueryGeoJSONToFeaturesMulti):
     """
     Query GeoJSON to Features Multi-Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
         return ShapeType.multi_polygon
     # End _get_target_shape_type method
 
-    def _filter_shape_types(self) -> NAMES:
+    def _filter_shape_types(self) -> tuple[ShapeType, ShapeType]:
         """
         Filter Shape Types
         """

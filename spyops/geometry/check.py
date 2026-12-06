@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING, Union
 
 from bottleneck import allnan, anynan
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from fudgeo.util import get_extent
 from numpy import array, isclose, isfinite, isnan
 from shapely import LineString as ShapelyLineString, Polygon as ShapelyPolygon
@@ -110,7 +110,7 @@ def _check_empty_feature(features: FEATURES, *, options: GeometryCheck,
 
 
 def _check_empty_part(features: FEATURES, *, options: GeometryCheck,
-                      shape_type: str, records: RECORDS, **kwargs) -> None:
+                      shape_type: ShapeType, records: RECORDS, **kwargs) -> None:
     """
     Check Empty Part, applies to MultiLineString and MultiPolygon
     """
@@ -134,7 +134,7 @@ def _check_empty_part(features: FEATURES, *, options: GeometryCheck,
 
 
 def _check_empty_ring(features: FEATURES, *, options: GeometryCheck,
-                      shape_type: str, records: RECORDS, **kwargs) -> None:
+                      shape_type: ShapeType, records: RECORDS, **kwargs) -> None:
     """
     Check Empty Ring, applies to Polygon and MultiPolygon only
     """
@@ -159,7 +159,7 @@ def _check_empty_ring(features: FEATURES, *, options: GeometryCheck,
 
 
 def _check_empty_point(features: FEATURES, *, options: GeometryCheck,
-                       shape_type: str, records: RECORDS, **kwargs) -> None:
+                       shape_type: ShapeType, records: RECORDS, **kwargs) -> None:
     """
     Check Empty Point
     """
@@ -200,7 +200,7 @@ def _check_empty_point(features: FEATURES, *, options: GeometryCheck,
 
 
 def _check_polygon(features: FEATURES, *, options: GeometryCheck,
-                   shape_type: str, records: RECORDS, **kwargs) -> None:
+                   shape_type: ShapeType, records: RECORDS, **kwargs) -> None:
     """
     Check Polygon Orientation, Closed Rings, and Self Intersection
     """
@@ -290,8 +290,8 @@ def _get_polygon_state(polygon: 'Polygon') \
 # End _get_polygon_state function
 
 
-def _check_line(features: FEATURES, *, options: GeometryCheck, shape_type: str,
-                records: RECORDS, **kwargs) -> None:
+def _check_line(features: FEATURES, *, options: GeometryCheck,
+                shape_type: ShapeType, records: RECORDS, **kwargs) -> None:
     """
     Check Line
     """
@@ -317,8 +317,9 @@ def _check_line(features: FEATURES, *, options: GeometryCheck, shape_type: str,
 # End _check_line function
 
 
-def _check_nan_z(features: FEATURES, *, options: GeometryCheck, shape_type: str,
-                 has_z: bool, records: RECORDS, **kwargs) -> None:
+def _check_nan_z(features: FEATURES, *, options: GeometryCheck,
+                 shape_type: ShapeType, has_z: bool, records: RECORDS,
+                 **kwargs) -> None:
     """
     Check NaN Z
     """
@@ -359,8 +360,9 @@ def _check_nan_z(features: FEATURES, *, options: GeometryCheck, shape_type: str,
 # End _check_nan_z function
 
 
-def _check_nan_m(features: FEATURES, *, options: GeometryCheck, shape_type: str,
-                 has_z: bool, has_m: bool, records: RECORDS, **kwargs) -> None:
+def _check_nan_m(features: FEATURES, *, options: GeometryCheck,
+                 shape_type: ShapeType, has_z: bool, has_m: bool,
+                 records: RECORDS, **kwargs) -> None:
     """
     Check NaN M
     """
@@ -401,7 +403,7 @@ def _check_nan_m(features: FEATURES, *, options: GeometryCheck, shape_type: str,
 
 
 def _check_coordinates(features: FEATURES, *, options: GeometryCheck,
-                       shape_type: str, has_z: bool, has_m: bool,
+                       shape_type: ShapeType, has_z: bool, has_m: bool,
                        grid_size: GRID_SIZE, records: RECORDS,
                        **kwargs) -> None:
     """
@@ -418,7 +420,7 @@ def _check_coordinates(features: FEATURES, *, options: GeometryCheck,
     check_mismatch_m = GeometryCheck.MISMATCH_M in options and has_m
     wkb, fids = zip(*[(geom.wkb, fid) for geom, fid in features])
     # noinspection bad-argument-type
-    geoms: 'ndarray' = from_wkb(wkb, on_invalid='ignore')
+    geoms: 'ndarray' = from_wkb(wkb, on_invalid=OnInvalid.ignore.value)
     mask_keep = ~make_none_mask(geoms)
     if not mask_keep.any():  # pragma: no cover
         return

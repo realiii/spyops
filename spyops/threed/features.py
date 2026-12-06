@@ -30,7 +30,39 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
 
 
-__all__ = ['generate_points_along_3d_lines', 'calculate_missing_z_values']
+__all__ = [
+    'calculate_missing_z_values',
+    'generate_points_along_3d_lines',
+]
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS), has_z=True)
+def calculate_missing_z_values(source: 'FeatureClass',
+                               matcher: Callable[['ndarray'], 'ndarray'],
+                               *, where_clause: str = '') -> 'FeatureClass':
+    """
+    Calculate Missing Z Values
+
+    Calculates missing Z values for lines or polygons based on linear
+    interpolation in the XY plane.  The matcher function is used to identify
+    Z values that are missing, it must return a Boolean array.
+    """
+    with QueryCalculateMissingZValues(source, matcher=matcher,
+                                      where_clause=where_clause) as query:
+        query_insert = query.insert
+        filler = query.z_filler
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            cursor = cin.execute(query.select)
+            while features := cursor.fetchmany(FETCH_SIZE):
+                if not (features := filter_features(features)):
+                    continue
+                cin.executemany(query_insert, filler(features))
+            cin.execute(query.update)
+    return query.target
+# End calculate_missing_z_values function
 
 
 @validate_result()
@@ -95,34 +127,6 @@ def generate_points_along_3d_lines(
                 where_clause=where_clause)
     return generate_along_lines(query)
 # End generate_points_along_3d_lines function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS), has_z=True)
-def calculate_missing_z_values(source: 'FeatureClass',
-                               matcher: Callable[['ndarray'], 'ndarray'],
-                               *, where_clause: str = '') -> 'FeatureClass':
-    """
-    Calculate Missing Z Values
-
-    Calculates missing Z values for lines or polygons based on linear
-    interpolation in the XY plane.  The matcher function is used to identify
-    Z values that are missing, it must return a Boolean array.
-    """
-    with QueryCalculateMissingZValues(source, matcher=matcher,
-                                      where_clause=where_clause) as query:
-        query_insert = query.insert
-        filler = query.z_filler
-        with query.source.geopackage.connection as cin:
-            cursor = cin.execute(query.select)
-            while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
-                cin.executemany(query_insert, filler(features))
-            cin.execute(query.update)
-    return query.target
-# End calculate_missing_z_values function
 
 
 if __name__ == '__main__':  # pragma: no cover

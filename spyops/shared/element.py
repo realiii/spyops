@@ -9,6 +9,7 @@ from sqlite3 import OperationalError
 from fudgeo import FeatureClass, SpatialReferenceSystem
 from fudgeo.constant import COMMA_SPACE, SHAPE
 from fudgeo.context import ExecuteMany
+from fudgeo.enumeration import GeometryOption, ShapeType
 from pyproj import CRS
 
 from spyops.crs.transform import (
@@ -76,16 +77,19 @@ def copy_feature_class(source: FeatureClass, target: FeatureClass, *,
             VALUES ({params})
         """
         geom_config = geometry_config(target, cast_geom=True)
+        # noinspection bad-context-manager
         with (target.geopackage.connection as cout,
               ExecuteMany(connection=cout, table=target) as executor):
-            cursor = source.select(fields=fields, where_clause=where_clause)
+            cursor = source.select(
+                fields=fields, where_clause=where_clause,
+                geometry_option=GeometryOption.wkb)
             bulk_features(cursor, config=geom_config, executor=executor,
                           insert_sql=insert_sql, transformer=transformer)
     return target
 # End copy_feature_class function
 
 
-def create_feature_class(geopackage: GPKG, name: str, shape_type: str,
+def create_feature_class(geopackage: GPKG, name: str, shape_type: ShapeType,
                          srs: SpatialReferenceSystem, *, fields: FIELDS = (),
                          z_enabled: bool = False, m_enabled: bool = False,
                          description: str = '', geom_name: str = SHAPE,

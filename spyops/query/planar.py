@@ -274,7 +274,7 @@ class AbstractPlanarize(AbstractSpatialAttribute, metaclass=ABCMeta):
         """
         fields = self._get_fields(element)
         select_names = make_field_names(fields)
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         alias = self.temporary_fid_field.escaped_name
         # noinspection unresolved-references
         primary = f'{element.primary_key_field.escaped_name} AS {alias}'

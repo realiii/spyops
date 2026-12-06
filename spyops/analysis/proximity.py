@@ -11,7 +11,7 @@ from fudgeo.context import ExecuteMany
 
 from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.geometry.proximity import build_voronoi
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.util import to_shapely
 from spyops.query.analysis.proximity import (
     QueryBufferDissolveAll, QueryBufferDissolveList, QueryBufferDissolveNone,
     QueryCreateThiessenPolygons, QueryGenerateNearTable,
@@ -42,8 +42,14 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass, Table
 
 
-__all__ = ['buffer', 'multiple_buffer', 'create_thiessen_polygons',
-           'near', 'generate_near_table', 'generate_origin_destination_links']
+__all__ = [
+    'buffer',
+    'create_thiessen_polygons',
+    'generate_near_table',
+    'generate_origin_destination_links',
+    'multiple_buffer',
+    'near',
+]
 
 
 @validate_result()
@@ -90,6 +96,7 @@ def buffer(source: 'FeatureClass', target: 'FeatureClass', distance: DISTANCE,
         query = QueryBufferDissolveAll(**kwargs)
     insert_sql = query.insert
     config = query.geometry_config
+    # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -113,66 +120,6 @@ def buffer(source: 'FeatureClass', target: 'FeatureClass', distance: DISTANCE,
 
 
 @validate_result()
-@validate_source_feature_class()
-@validate_target_feature_class()
-@validate_str_enumeration(DISTANCE_UNIT, DistanceUnit)
-@validate_values(DISTANCES)
-@validate_str_enumeration(BUFFER_TYPE, BufferTypeOption)
-@validate_range(RESOLUTION, default=32, min_value=8, max_value=256, type_=int)
-@validate_xy_tolerance()
-@validate_overwrite_source()
-def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
-                    distance_unit: DistanceUnit, distances: list[float], *,
-                    buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
-                    overlapping: bool = False, only_outside: bool = False,
-                    field_name: str | None = DISTANCE_ARG, resolution: int = 32,
-                    xy_tolerance: XY_TOL = None) -> 'FeatureClass':
-    """
-    Multiple Buffer
-
-    Generate polygons around the input features using the input distances.  The
-    polygons can be created as overlapping or non-overlapping.
-
-    All geometry types are supported.  For polygon feature classes the input
-    feature can be removed from the buffer by using the only outside option
-    set to True.
-
-    The output will not have Z or M values unless the OUTPUT_Z_OPTION or
-    OUTPUT_M_OPTION environment variables are set.
-    """
-    records = []
-    query = QueryMultipleBuffer(
-        source=source, target=target, distance_unit=distance_unit,
-        distances=distances, buffer_type=buffer_type, overlapping=overlapping,
-        only_outside=only_outside, field_name=field_name, resolution=resolution,
-        xy_tolerance=xy_tolerance)
-    insert_sql = query.insert
-    select_sql = query.select
-    config = query.geometry_config
-    with (query.source.geopackage.connection as cin,
-          query.target.geopackage.connection as cout,
-          ExecuteMany(connection=cout, table=query.target) as executor):
-        if overlapping:
-            for sub, update_sql in query:
-                cursor = cin.execute(select_sql)
-                while rows := cursor.fetchmany(FETCH_SIZE):
-                    geoms = next(sub.dissolved_geometries(), {})
-                    results = [(geoms.pop(i, None), attrs) for i, *attrs in rows]
-                    extend_records(results, records=records, config=config)
-                    executor(sql=insert_sql, data=records)
-                    records.clear()
-                    if update_sql:
-                        cout.execute(update_sql)
-        else:
-            results = query.dissolved_geometries()
-            extend_records(results, records=records, config=config)
-            executor(sql=insert_sql, data=records)
-            records.clear()
-    return query.target
-# End multiple_buffer function
-
-
-@validate_result()
 @validate_source_feature_class(geometry_types=GEOM_TYPE_POINTS)
 @validate_target_feature_class()
 @validate_xy_tolerance()
@@ -190,15 +137,16 @@ def create_thiessen_polygons(source: 'FeatureClass', target: 'FeatureClass',
     query = QueryCreateThiessenPolygons(
         source=source, target=target, include_attributes=include_attributes,
         xy_tolerance=xy_tolerance)
+    # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
         cursor = cin.execute(query.select)
         features = cursor.fetchall()
-        if not (features := filter_features(features)):
-            return query.target
         features, geometries = to_shapely(
-            features, transformer=query.source_transformer)
+            features, transformer=query.source_transformer, filter_empty=True)
+        if not features:
+            return query.target
         ids = [fid for _, fid, *_ in features]
         polygons, xref = build_voronoi(
             geometries, ids, grid_size=query.grid_size, extent=query.extent)
@@ -217,39 +165,6 @@ def create_thiessen_polygons(source: 'FeatureClass', target: 'FeatureClass',
         records.clear()
     return query.target
 # End create_thiessen_polygons function
-
-
-@validate_result()
-@validate_source_feature_class()
-@validate_feature_classes(OPERATOR)
-@validate_linear_unit(SEARCH_RADIUS, feature_class_name=SOURCE,
-                      is_optional=True)
-@validate_str_enumeration(SEARCH_OPTION, SearchRadiusOption)
-@validate_str_enumeration(LENGTH_UNIT, LengthUnit)
-@validate_supported_crs(SOURCE, OPERATOR)
-def near(source: 'FeatureClass', operator: FEATURE_CLASSES, *,
-         search_radius: RADIUS | None = None,
-         search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
-         length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
-    """
-    Near
-
-    Adds proximity attributes to a feature class that capture the nearest
-    feature from another feature class along with coordinates of the nearest
-    point on that feature, the distance to the feature, and the angle to
-    the nearest feature.
-    """
-    search_radius: UNIT | None
-    with QueryNear(source, operator=operator, search_radius=search_radius,
-                   search_option=search_option,
-                   length_unit=length_unit) as query:
-        query_insert = query.insert
-        with query.source.geopackage.connection as cin:
-            for records in query.find_nearest():
-                cin.executemany(query_insert, records)
-            cin.execute(query.update)
-    return query.target
-# End near function
 
 
 @validate_result()
@@ -290,6 +205,7 @@ def generate_near_table(source: 'FeatureClass', operator: FEATURE_CLASSES,
         source, operator=operator, target=target,
         closest_count=closest_count, search_radius=search_radius,
         search_option=search_option, length_unit=length_unit)
+    # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         for records in query.find_nearest():
             cout.executemany(query.insert, records)
@@ -344,11 +260,107 @@ def generate_origin_destination_links(
         source_field=source_field, operator_field=operator_field,
         closest_count=closest_count, search_radius=search_radius,
         search_option=search_option, length_unit=length_unit)
+    # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         for records in query.find_nearest():
             cout.executemany(query.insert, records)
     return query.target
 # End generate_origin_destination_links function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(DISTANCE_UNIT, DistanceUnit)
+@validate_values(DISTANCES)
+@validate_str_enumeration(BUFFER_TYPE, BufferTypeOption)
+@validate_range(RESOLUTION, default=32, min_value=8, max_value=256, type_=int)
+@validate_xy_tolerance()
+@validate_overwrite_source()
+def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
+                    distance_unit: DistanceUnit, distances: list[float], *,
+                    buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
+                    overlapping: bool = False, only_outside: bool = False,
+                    field_name: str | None = DISTANCE_ARG, resolution: int = 32,
+                    xy_tolerance: XY_TOL = None) -> 'FeatureClass':
+    """
+    Multiple Buffer
+
+    Generate polygons around the input features using the input distances.  The
+    polygons can be created as overlapping or non-overlapping.
+
+    All geometry types are supported.  For polygon feature classes the input
+    feature can be removed from the buffer by using the only outside option
+    set to True.
+
+    The output will not have Z or M values unless the OUTPUT_Z_OPTION or
+    OUTPUT_M_OPTION environment variables are set.
+    """
+    records = []
+    query = QueryMultipleBuffer(
+        source=source, target=target, distance_unit=distance_unit,
+        distances=distances, buffer_type=buffer_type, overlapping=overlapping,
+        only_outside=only_outside, field_name=field_name, resolution=resolution,
+        xy_tolerance=xy_tolerance)
+    insert_sql = query.insert
+    select_sql = query.select
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.source.geopackage.connection as cin,
+          query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        if overlapping:
+            for sub, update_sql in query:
+                cursor = cin.execute(select_sql)
+                while rows := cursor.fetchmany(FETCH_SIZE):
+                    geoms = next(sub.dissolved_geometries(), {})
+                    results = [(geoms.pop(i, None), attrs) for i, *attrs in rows]
+                    extend_records(results, records=records, config=config)
+                    executor(sql=insert_sql, data=records)
+                    records.clear()
+                    if update_sql:
+                        cout.execute(update_sql)
+        else:
+            results = query.dissolved_geometries()
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End multiple_buffer function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_feature_classes(OPERATOR)
+@validate_linear_unit(SEARCH_RADIUS, feature_class_name=SOURCE,
+                      is_optional=True)
+@validate_str_enumeration(SEARCH_OPTION, SearchRadiusOption)
+@validate_str_enumeration(LENGTH_UNIT, LengthUnit)
+@validate_supported_crs(SOURCE, OPERATOR)
+def near(source: 'FeatureClass', operator: FEATURE_CLASSES, *,
+         search_radius: RADIUS | None = None,
+         search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
+         length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
+    """
+    Near
+
+    Adds proximity attributes to a feature class that capture the nearest
+    feature from another feature class along with coordinates of the nearest
+    point on that feature, the distance to the feature, and the angle to
+    the nearest feature.
+    """
+    search_radius: UNIT | None
+    with QueryNear(source, operator=operator, search_radius=search_radius,
+                   search_option=search_option,
+                   length_unit=length_unit) as query:
+        query_insert = query.insert
+        # noinspection bad-context-manager
+        with query.source.geopackage.connection as cin:
+            for records in query.find_nearest():
+                cin.executemany(query_insert, records)
+            cin.execute(query.update)
+    return query.target
+# End near function
 
 
 if __name__ == '__main__':  # pragma: no cover

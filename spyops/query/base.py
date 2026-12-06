@@ -12,7 +12,7 @@ from warnings import warn
 
 from fudgeo import FeatureClass, MemoryGeoPackage
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from pyproj import CRS
 from shapely import GeometryCollection
 from shapely.constructive import boundary
@@ -30,7 +30,7 @@ from spyops.environment.util import get_geographic_transformation, get_grid_size
 from spyops.geometry.config import geometry_config
 from spyops.geometry.extent import extent_from_feature_class, is_degenerate
 from spyops.geometry.planar import planarize
-from spyops.geometry.util import filter_features, get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter, to_shapely
 from spyops.geometry.wa.poly import polygonize
 from spyops.query.mixin import (
     GroupQueryMixin, IntermediateTableContextMixin, OperatorMixin)
@@ -116,13 +116,19 @@ class AbstractElementQuery(metaclass=ABCMeta):
         field_count = len(fields)
         if isinstance(element, FeatureClass):
             geom = get_geometry_column_name(element)
-            geom_type = get_geometry_column_name(
-                element, include_geom_type=True)
+            geom_type = self._get_geom_col_and_type(element)
             select_names = self._concatenate(geom_type, select_names)
             insert_names = self._concatenate(geom, insert_names)
             field_count += 1
         return field_count, insert_names, select_names
     # End _field_names_and_count method
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(element, include_geom_type=True)
+    # End _get_geom_col_and_type method
 
     def _get_element_fields(self, element: ELEMENT) -> FIELDS:
         """
@@ -223,7 +229,7 @@ class AbstractFeatureClassQuery(AbstractElementQuery, metaclass=ABCMeta):
         return polygon
     # End _get_extent_polygon method
 
-    def _spatial_index_where(self, element: FeatureClass,
+    def _spatial_index_where(self, element: ELEMENT,
                              extent: EXTENT = (0, 0, 0, 0)) -> str:
         """
         Make a where clause stub that can be used to select features which
@@ -346,14 +352,14 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         return validate_fields(self.source, fields=self.source.fields)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
         return self.source.shape_type
     # End _get_target_shape_type method
 
-    def _create_feature_class(self, shape_type: str,
+    def _create_feature_class(self, shape_type: ShapeType,
                               has_zm: HasZM) -> FeatureClass:
         """
         Create Feature Class
@@ -466,8 +472,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
         """
         select_names = make_field_names(fields)
         try:
-            geom_type = get_geometry_column_name(
-                self.source, include_geom_type=True)
+            geom_type = self._get_geom_col_and_type(self.source)
         except AttributeError:
             pass
         else:
@@ -681,8 +686,7 @@ class AbstractSourceUpdateQuery(IntermediateTableContextMixin,
         """
         Select Geometry and FID
         """
-        geom_type = get_geometry_column_name(
-            self.source, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(self.source)
         # noinspection unresolved-references
         key_name = self.source.primary_key_field.escaped_name
         select_names = self._concatenate(geom_type, key_name)
@@ -754,7 +758,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
         """
         fields = self._get_fields(element)
         select_names = make_field_names(fields)
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         return 0, EMPTY, self._concatenate(geom_type, select_names)
     # End _field_names_and_count method
 
@@ -1073,7 +1077,7 @@ class QueryFeatureIntermediate(BaseQuerySelect):
         insert_names = self._concatenate(
             get_geometry_column_name(element), ORIG_FID.name)
         select_names = self._concatenate(
-            get_geometry_column_name(element, include_geom_type=True),
+            self._get_geom_col_and_type(element),
             element.primary_key_field.name)
         return 2, insert_names, select_names
     # End _field_names_and_count method
@@ -1169,7 +1173,7 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
                 fc = etl_source(query)
                 if not len(fc):
                     continue
-                self._fetch_geoms(query, geometries=geoms)
+                self._fetch_geoms(query, geoms=geoms)
         if not geoms:
             return geoms, queries, None
         sizes = [q.grid_size for q in queries]
@@ -1181,24 +1185,26 @@ class AbstractQueryFeatureClasses(AbstractSourceQuery):
 
     @staticmethod
     def _fetch_geoms(query: QueryFeatureIntermediate,
-                     geometries: list['BaseGeometry']) -> None:
+                     geoms: list['BaseGeometry']) -> None:
         """
         Fetch Geometries from memory feature classes
         """
         fc = query.target
-        cursor = fc.select(include_primary=True)
+        cursor = fc.select(
+            include_primary=True, geometry_option=GeometryOption.wkb)
         is_polygon = ShapeType.polygon in fc.shape_type
         while features := cursor.fetchmany(FETCH_SIZE):
-            if not (features := filter_features(features)):
+            features, geometries = to_shapely(
+                features, transformer=None, filter_empty=True)
+            if not features:
                 continue
-            _, geoms = to_shapely(features, transformer=None)
             if is_polygon:
-                geoms = boundary(geoms)
+                geometries = boundary(geometries)
             if fc.is_multi_part or is_polygon:
-                for geom in geoms:
-                    geometries.extend(get_geoms_iter(geom))
+                for geom in geometries:
+                    geoms.extend(get_geoms_iter(geom))
             else:
-                geometries.extend(geoms)
+                geoms.extend(geometries)
     # End _fetch_geoms method
 
     def _get_null_record(self) -> tuple:
@@ -1214,7 +1220,7 @@ class AbstractQueryFeatureClassesPolygon(AbstractQueryFeatureClasses):
     """
     Abstract Query Feature Classes Polygon
     """
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1236,7 +1242,7 @@ class AbstractQueryFeatureClassesPolygon(AbstractQueryFeatureClasses):
     # End build_features method
 
     @abstractmethod
-    def _add_attributes(self, geometries: list['Polygon'],
+    def _add_attributes(self, geoms: list['Polygon'],
                         queries: list[QueryFeatureIntermediate],
                         grid_size: GRID_SIZE) \
             -> list[tuple['Polygon', tuple]]:

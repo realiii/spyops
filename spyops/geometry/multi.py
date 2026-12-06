@@ -7,6 +7,7 @@ Build Multi Geometry
 from typing import Callable
 
 from fudgeo import FeatureClass
+from fudgeo.enumeration import ShapeType
 from numpy import asarray, ndarray
 from shapely import MultiLineString, MultiPoint, MultiPolygon, force_2d
 from shapely.creation import prepare
@@ -55,7 +56,7 @@ def build_multi(features: FeatureClass | ndarray | None, select_sql: str | None,
 # End build_multi function
 
 
-def build_dissolved(geoms: ndarray, shape_type: str,
+def build_dissolved(geoms: ndarray, shape_type: ShapeType,
                     grid_size: GRID_SIZE) \
         -> MultiPoint | MultiLineString | MultiPolygon | None:
     """
@@ -75,11 +76,11 @@ def build_dissolved(geoms: ndarray, shape_type: str,
         dissolver = _dissolve_polygon
     else:  # pragma: no cover
         raise ValueError(f'Unsupported shape type: {shape_type}')
-    gs = []
-    _check_geometries(geoms, checker=checker, geoms=gs)
-    if len(gs) <= 1:
-        return cls(gs)
-    return dissolver(gs, grid_size=grid_size)
+    geometries = []
+    _check_geometries(geoms, checker=checker, geoms=geometries)
+    if len(geometries) <= 1:
+        return cls(geometries)
+    return dissolver(geometries, grid_size=grid_size)
 # End build_dissolved function
 
 

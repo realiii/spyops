@@ -86,7 +86,15 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
         super().__init__(source, target=target)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type reducing from multi to single
         """
@@ -159,6 +167,14 @@ class QueryCheckGeometry(BaseQuerySelect):
         """
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
     # End init built-in
+
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
 
     @property
     def _fields(self) -> FIELDS:
@@ -534,7 +550,7 @@ class QueryXYTablePoint(AbstractSourceQuery):
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -665,7 +681,7 @@ class QueryXYTableLine(QueryXYTablePoint):
                          coordinate_system=coordinate_system)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -730,7 +746,7 @@ class QueryFeatureEnvelopeToPolygon(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -848,7 +864,7 @@ class AbstractQueryMinimumBoundingGeometry(AbstractQueryGroup,
         return GEOMETRY_MINIMUM_ATTRS[self._geometry_type]
     # End _attribute_function property
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -951,11 +967,11 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
             SELECT * 
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -979,6 +995,7 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         steps, remainder = divmod(self.group_count, size)
         steps += bool(remainder)
         sql = self.select_geometry
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 features, geometries = self._fetch_features(
@@ -1005,10 +1022,10 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         start = 1 + (step * size)
         end = (step + 1) * size
         cursor = connection.execute(sql, (start, end))
-        features = filter_features(cursor.fetchall())
+        features = cursor.fetchall()
         return to_shapely(
             features, transformer=self.source_transformer,
-            option=DimensionOption.TWO_D)
+            option=DimensionOption.TWO_D, filter_empty=True)
     # End _fetch_features method
 # End QueryMinimumBoundingGeometryList class
 
@@ -1047,10 +1064,10 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         return f"""
-            SELECT {geom} 
+            SELECT {geom_type} 
             FROM {elm.escaped_name} {index_where}
         """
     # End select_geometry property
@@ -1079,14 +1096,13 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         steps += bool(remainder)
         sql = self.select_geometry
         collections = []
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
                     features, transformer=self.source_transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 collections.append(GeometryCollection(geometries))
@@ -1157,11 +1173,11 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
-        geom_and_fid = self._concatenate(geom, name)
+        geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid} 
             FROM {elm.escaped_name} {index_where}
@@ -1191,14 +1207,13 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         grouped = {}
         size = FETCH_SIZE // 5
         sql = self.select_geometry
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(sql)
             while features := cursor.fetchmany(size):
-                if not (features := filter_features(features)):
-                    continue
                 features, geometries = to_shapely(
                     features, transformer=self.source_transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 ids = array([i for _, i in features], dtype=int)
@@ -1231,7 +1246,7 @@ class QueryFeatureToPoint(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1300,6 +1315,14 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
         self._point_type: PointTypeOption = point_type
     # End init built-in
 
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
     def _get_unique_fields(self) -> FIELDS:
         """
         Get Unique Fields and add ORIG_FID
@@ -1307,7 +1330,7 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1371,7 +1394,15 @@ class QuerySplitLineAtVertices(BaseQuerySelect):
         return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1423,7 +1454,15 @@ class QueryPolygonToLine(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1495,7 +1534,7 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         return validate_fields(label, fields=label.fields)
     # End _get_unique_fields method
 
-    def _add_attributes(self, geometries: list[Polygon],
+    def _add_attributes(self, geoms: list[Polygon],
                         queries: list[QueryFeatureIntermediate],
                         grid_size: GRID_SIZE) -> list[tuple[Polygon, tuple]]:
         """
@@ -1504,12 +1543,12 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         nulls = self._get_null_record()
         points, attributes = self._get_geoms_attributes(self._label)
         if not attributes:
-            return [(polygon, nulls) for polygon in geometries]
-        tree = STRtree(geometries)
+            return [(polygon, nulls) for polygon in geoms]
+        tree = STRtree(geoms)
         if not (grouper := self._index_overlay(tree, points, grid_size)):
-            return [(polygon, nulls) for polygon in geometries]
+            return [(polygon, nulls) for polygon in geoms]
         results = []
-        for i, polygon in enumerate(geometries):
+        for i, polygon in enumerate(geoms):
             if i in grouper:
                 results.extend(
                     [(polygon, attributes[idx]) for idx in grouper[i]])
@@ -1531,15 +1570,14 @@ class QueryFeatureToPolygon(AbstractQueryFeatureClassesPolygon):
         query = QueryCopyFeatures(feature_class, target=None)
         transformer = query.source_transformer
         srs = self.spatial_reference_system
+        # noinspection bad-context-manager
         with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, srs),
               feature_class.geopackage.connection as cin):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
                 features, geoms = to_shapely(
                     features, transformer=transformer,
-                    option=DimensionOption.TWO_D)
+                    option=DimensionOption.TWO_D, filter_empty=True)
                 if not features:
                     continue
                 points.extend(geoms)
@@ -1561,7 +1599,7 @@ class QueryFeatureToLine(AbstractQueryFeatureClasses):
         super().__init__(source, target=target, xy_tolerance=xy_tolerance)
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type based on Output Type Option and Source Shape Type
         """
@@ -1608,7 +1646,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         self._is_continuous: bool = is_continuous
     # End init built-in
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """
@@ -1642,7 +1680,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         Build Select Names
         """
         fields = validate_fields(element, fields=fields)
-        geom_type = get_geometry_column_name(element, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(element)
         return fields, self._concatenate(geom_type, make_field_names(fields))
     # End _build_select_names method
 
@@ -1687,7 +1725,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             if id_ not in attributes:
                 continue
             features.extend([
-                (cls([start, end], srs_id=srs_id), *attrs)
+                (cls([start, end], srs_id=srs_id).wkb, *attrs)
                 for start, end, attrs in
                 zip(coords[:-1], coords[1:], attributes[id_])])
         features, geoms = to_shapely(features, transformer=None)
@@ -1711,7 +1749,7 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             if id_ not in attributes:
                 continue
             # noinspection bad-argument-type
-            features.append((cls(coords, srs_id=srs_id), *attributes[id_]))
+            features.append((cls(coords, srs_id=srs_id).wkb, *attributes[id_]))
         features, geoms = to_shapely(features, transformer=None)
         # noinspection bad-return
         return [(g, attrs) for g, (_, *attrs) in zip(geoms, features)]
@@ -1751,12 +1789,12 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         Select Geometry
         """
         elm = self.source
-        geom = get_geometry_column_name(elm, include_geom_type=True)
+        geom_type = self._get_geom_col_and_type(elm)
         index_where = self._spatial_index_where(elm)
         *_, select_names = self._field_names_and_count(elm)
         sql = f"""
             SELECT *  
-            FROM (SELECT {geom}, dense_rank() OVER (
+            FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {select_names}
                   FROM {elm.escaped_name} {index_where})
             WHERE {DRID} BETWEEN ? AND ?
@@ -1781,14 +1819,16 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
             builder = self._build_lines
         else:
             builder = self._build_segments
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             for step in range(steps):
                 start = 1 + (step * size)
                 end = (step + 1) * size
                 cursor = cin.execute(sql, (start, end))
-                features = filter_features(cursor.fetchall())
+                features = cursor.fetchall()
                 features, points = to_shapely(
-                    features, transformer=self.source_transformer)
+                    features, transformer=self.source_transformer,
+                    filter_empty=True)
                 if not features:
                     continue
                 point_grouper = defaultdict(list)
@@ -1962,6 +2002,14 @@ class QueryAdjust3DZ(AbstractSourceUpdateQuery):
         self._adjuster: Callable[['ndarray'], 'ndarray'] = adjuster
     # End init built-in
 
+    def _get_geom_col_and_type(self, element: ELEMENT) -> str:
+        """
+        Get Geometry Column Name including geometry type
+        """
+        return get_geometry_column_name(
+            element, include_geom_type=True, as_wkb=False)
+    # End _get_geom_col_and_type method
+
     def _get_field_names(self) -> NAMES:
         """
         Get Field Names
@@ -2007,7 +2055,7 @@ class QueryUnsplitLine(AbstractQueryDissolveStatistics):
     """
     Queries for Unsplit Line
     """
-    def _get_builder(self, shape_type: str) -> Callable:
+    def _get_builder(self, shape_type: ShapeType) -> Callable:
         """
         Get Builder
         """
@@ -2049,7 +2097,7 @@ class QuerySplitLineAtPoint(AbstractSpatialQuery):
         return add_key_fields(list(fields), [ORIG_FID, ORIG_SEQ])
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> str:
+    def _get_target_shape_type(self) -> ShapeType:
         """
         Get Target Shape Type
         """

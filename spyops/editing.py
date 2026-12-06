@@ -38,6 +38,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 __all__ = [
     'densify',
+    'erase_point',
     'flip',
     'generalize',
 
@@ -70,44 +71,6 @@ __all__ = [
 @validate_result()
 @validate_source_feature_class(geometry_types=(
         *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
-@validate_linear_unit(TOLERANCE, feature_class_name=SOURCE, as_number=True)
-def generalize(source: 'FeatureClass', tolerance: UNIT_TOLERANCE, *,
-               preserve_topology: bool = True,
-               where_clause: str = '') -> 'FeatureClass':
-    """
-    Generalize
-
-    Performs a Douglas-Peucker simplification of line or polygon features using
-    the specified tolerance.  This is an in place operation with no undo.
-    """
-    records = []
-    tolerance: float
-    with QueryGeneralize(source, where_clause=where_clause) as query:
-        config = query.geometry_config
-        with (query.source.geopackage.connection as cin,
-              ExecuteMany(connection=cin, table=query.target) as executor):
-            cursor = cin.execute(query.select)
-            while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
-                features, geometries = to_shapely(features, transformer=None)
-                geometries = simplify(
-                    geometries, tolerance=tolerance,
-                    preserve_topology=preserve_topology)
-                results = [(geom, (id_,)) for (_, id_), geom in
-                           zip(features, geometries)]
-                extend_records(results, records=records, config=config)
-            updates = [(geom, id_) for id_, geom in records]
-            executor(sql=query.insert, data=updates)
-            cin.execute(query.update)
-            query.source.extent = get_extent(query.source)
-    return query.source
-# End generalize function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=(
-        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_linear_unit(DISTANCE_ARG, feature_class_name=SOURCE, as_number=True)
 def densify(source: 'FeatureClass', distance: UNIT_INPUT, *,
             where_clause: str = '') -> 'FeatureClass':
@@ -121,13 +84,15 @@ def densify(source: 'FeatureClass', distance: UNIT_INPUT, *,
     distance: float
     with QueryDensify(source, where_clause=where_clause) as query:
         config = query.geometry_config
+        # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               ExecuteMany(connection=cin, table=query.target) as executor):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, filter_empty=True)
+                if not features:
                     continue
-                features, geometries = to_shapely(features, transformer=None)
                 geometries = segmentize(
                     geometries, max_segment_length=distance)
                 results = [(geom, (id_,)) for (_, id_), geom in
@@ -138,36 +103,6 @@ def densify(source: 'FeatureClass', distance: UNIT_INPUT, *,
             cin.execute(query.update)
     return query.source
 # End densify function
-
-
-@validate_result()
-@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
-def flip(source: 'FeatureClass', *, where_clause: str = '') -> 'FeatureClass':
-    """
-    Flip
-
-    Reverse the point order for line features.  This is an in place operation
-    with no undo.
-    """
-    records = []
-    with QueryFlip(source, where_clause=where_clause) as query:
-        config = query.geometry_config
-        with (query.source.geopackage.connection as cin,
-              ExecuteMany(connection=cin, table=query.target) as executor):
-            cursor = cin.execute(query.select)
-            while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
-                    continue
-                features, geometries = to_shapely(features, transformer=None)
-                geometries = reverse(geometries)
-                results = [(geom, (id_,)) for (_, id_), geom in
-                           zip(features, geometries)]
-                extend_records(results, records=records, config=config)
-            updates = [(geom, id_) for id_, geom in records]
-            executor(sql=query.insert, data=updates)
-            cin.execute(query.update)
-    return query.source
-# End flip function
 
 
 @validate_result()
@@ -191,13 +126,15 @@ def erase_point(source: 'FeatureClass', operator: 'FeatureClass',
                          where_clause=where_clause) as query:
         eraser = query.eraser
         config = query.geometry_config
+        # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               ExecuteMany(connection=cin, table=query.target) as executor):
             cursor = cin.execute(query.select)
             while features := cursor.fetchmany(FETCH_SIZE):
-                if not (features := filter_features(features)):
+                features, geometries = to_shapely(
+                    features, transformer=None, filter_empty=True)
+                if not features:
                     continue
-                features, geometries = to_shapely(features, transformer=None)
                 ids = [id_ for _, id_ in features]
                 results, ids = eraser(geometries, ids)
                 identifiers.extend(ids)
@@ -210,6 +147,78 @@ def erase_point(source: 'FeatureClass', operator: 'FeatureClass',
             query.source.extent = get_extent(query.source)
     return query.source
 # End erase_point function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_LINES)
+def flip(source: 'FeatureClass', *, where_clause: str = '') -> 'FeatureClass':
+    """
+    Flip
+
+    Reverse the point order for line features.  This is an in place operation
+    with no undo.
+    """
+    records = []
+    with QueryFlip(source, where_clause=where_clause) as query:
+        config = query.geometry_config
+        # noinspection bad-context-manager
+        with (query.source.geopackage.connection as cin,
+              ExecuteMany(connection=cin, table=query.target) as executor):
+            cursor = cin.execute(query.select)
+            while features := cursor.fetchmany(FETCH_SIZE):
+                features, geometries = to_shapely(
+                    features, transformer=None, filter_empty=True)
+                if not features:
+                    continue
+                geometries = reverse(geometries)
+                results = [(geom, (id_,)) for (_, id_), geom in
+                           zip(features, geometries)]
+                extend_records(results, records=records, config=config)
+            updates = [(geom, id_) for id_, geom in records]
+            executor(sql=query.insert, data=updates)
+            cin.execute(query.update)
+    return query.source
+# End flip function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=(
+        *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
+@validate_linear_unit(TOLERANCE, feature_class_name=SOURCE, as_number=True)
+def generalize(source: 'FeatureClass', tolerance: UNIT_TOLERANCE, *,
+               preserve_topology: bool = True,
+               where_clause: str = '') -> 'FeatureClass':
+    """
+    Generalize
+
+    Performs a Douglas-Peucker simplification of line or polygon features using
+    the specified tolerance.  This is an in place operation with no undo.
+    """
+    records = []
+    tolerance: float
+    with QueryGeneralize(source, where_clause=where_clause) as query:
+        config = query.geometry_config
+        # noinspection bad-context-manager
+        with (query.source.geopackage.connection as cin,
+              ExecuteMany(connection=cin, table=query.target) as executor):
+            cursor = cin.execute(query.select)
+            while features := cursor.fetchmany(FETCH_SIZE):
+                features, geometries = to_shapely(
+                    features, transformer=None, filter_empty=True)
+                if not features:
+                    continue
+                geometries = simplify(
+                    geometries, tolerance=tolerance,
+                    preserve_topology=preserve_topology)
+                results = [(geom, (id_,)) for (_, id_), geom in
+                           zip(features, geometries)]
+                extend_records(results, records=records, config=config)
+            updates = [(geom, id_) for id_, geom in records]
+            executor(sql=query.insert, data=updates)
+            cin.execute(query.update)
+            query.source.extent = get_extent(query.source)
+    return query.source
+# End generalize function
 
 
 if __name__ == '__main__':  # pragma: no cover

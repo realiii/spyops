@@ -4,6 +4,7 @@ Test Compare Geometry
 """
 
 
+from fudgeo.enumeration import GeometryOption
 from numpy import array
 from pytest import mark
 from shapely import (
@@ -33,7 +34,8 @@ class TestCompareGeometry:
         Test compare on points
         """
         source = identical['point_p']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)
@@ -57,7 +59,8 @@ class TestCompareGeometry:
         Test compare on multi-points
         """
         source = identical['multipoint_mp']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)
@@ -84,7 +87,8 @@ class TestCompareGeometry:
         Test compare on line strings
         """
         source = identical['linestring_l']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)
@@ -110,7 +114,8 @@ class TestCompareGeometry:
         Test compare on multi line strings
         """
         source = identical['multilinestring_ml']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)
@@ -137,7 +142,8 @@ class TestCompareGeometry:
         Test compare on polygon
         """
         source = identical['polygon_a']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)
@@ -159,7 +165,8 @@ class TestCompareGeometry:
         Test compare on multi polygon
         """
         source = identical['multipolygon_ma']
-        cursor = source.select(include_geometry=True, include_primary=True)
+        cursor = source.select(include_geometry=True, include_primary=True,
+                               geometry_option=GeometryOption.wkb)
         features = cursor.fetchall()
         results = compare_feature_geometry(
             features, has_z=has_z, has_m=has_m, xy_tolerance=xy_tolerance)

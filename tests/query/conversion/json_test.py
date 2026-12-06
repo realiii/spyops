@@ -63,7 +63,7 @@ class TestQueryFeaturesToGeoJSON:
         assert count == 0
         assert insert_names == ''
         assert select_names == (
-            'geom "[PolygonZM]", fid, FEATURE_ID, PART_ID, OBJECTID_1, ENTITY, '
+            'geom "[WKBPolygonZM]", fid, FEATURE_ID, PART_ID, OBJECTID_1, ENTITY, '
             'ENTITY_NAME, VALDATE, PROVIDER, DATANAME, ACCURACY, '
             'FILE_NAME, CODE')
     # End test_field_names_and_count method

@@ -56,9 +56,9 @@ class TestQueryIntersectPairwise:
     Test Query Intersect Pairwise
     """
     @mark.parametrize('option, names', [
-        (AttributeOption.ALL, 'geom "[Polygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
-        (AttributeOption.ONLY_FID, 'geom "[Polygon]", fid'),
-        (AttributeOption.SANS_FID, 'geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ALL, 'geom "[WKBPolygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ONLY_FID, 'geom "[WKBPolygon]", fid'),
+        (AttributeOption.SANS_FID, 'geom "[WKBPolygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
     ])
     def test_field_names_and_count(self, inputs, world_features, mem_gpkg, option, names):
         """
@@ -227,9 +227,9 @@ class TestQueryIntersectClassic:
     # End test_target_fields method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Polygon]", fid_int_flavor_a, id'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Polygon]", id'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Polygon]", fid_int_flavor_a'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPolygon]", fid_int_flavor_a, id'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPolygon]", id'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPolygon]", fid_int_flavor_a'),
     ])
     def test_select_source(self, inputs, mem_gpkg, option, sql):
         """
@@ -245,9 +245,9 @@ class TestQueryIntersectClassic:
     # End test_select_source method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Polygon]", fid_intersect_a, ID, NAME, "WHEN"'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Polygon]", ID, NAME, "WHEN"'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Polygon]", fid_intersect_a'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPolygon]", fid_intersect_a, ID, NAME, "WHEN"'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPolygon]", ID, NAME, "WHEN"'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPolygon]", fid_intersect_a'),
     ])
     def test_select_operator(self, inputs, mem_gpkg, option, sql):
         """
@@ -303,9 +303,9 @@ class TestQuerySymmetricalDifferencePairwise:
     Test QuerySymmetricalDifferencePairwise
     """
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Polygon]", fid, ID'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Polygon]", fid'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Polygon]", ID'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPolygon]", fid, ID'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPolygon]", fid'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPolygon]", ID'),
     ])
     def test_disjoint_source(self, inputs, mem_gpkg, option, sql):
         """
@@ -323,9 +323,9 @@ class TestQuerySymmetricalDifferencePairwise:
     # End test_disjoint_source method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT geom "[Polygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
-        (AttributeOption.ONLY_FID, 'SELECT geom "[Polygon]", fid'),
-        (AttributeOption.SANS_FID, 'SELECT geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ALL, 'SELECT geom "[WKBPolygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ONLY_FID, 'SELECT geom "[WKBPolygon]", fid'),
+        (AttributeOption.SANS_FID, 'SELECT geom "[WKBPolygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
     ])
     def test_disjoint_operator(self, inputs, mem_gpkg, option, sql):
         """
@@ -478,9 +478,9 @@ class TestQuerySymmetricalDifferenceClassic:
     # End test_extent method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Polygon]", fid_clipper_a, ID'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Polygon]", fid_clipper_a'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Polygon]", ID'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPolygon]", fid_clipper_a, ID'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPolygon]", fid_clipper_a'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPolygon]", ID'),
     ])
     def test_disjoint_source(self, inputs, mem_gpkg, option, sql):
         """
@@ -498,9 +498,9 @@ class TestQuerySymmetricalDifferenceClassic:
     # End test_disjoint_source method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Polygon]", fid_intersect_a, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Polygon]", fid_intersect_a'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPolygon]", fid_intersect_a, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPolygon]", fid_intersect_a'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPolygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
     ])
     def test_disjoint_operator(self, inputs, mem_gpkg, option, sql):
         """
@@ -558,9 +558,9 @@ class TestQuerySymmetricalDifferenceClassic:
     # End test_insert_operator method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Point]", fid_cities_p, CITY_NAME, GMI_ADMIN'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Point]", fid_cities_p'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Point]", CITY_NAME, GMI_ADMIN'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPoint]", fid_cities_p, CITY_NAME, GMI_ADMIN'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPoint]", fid_cities_p'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPoint]", CITY_NAME, GMI_ADMIN'),
     ])
     def test_disjoint_source_general(self, world_features, mem_gpkg, option, sql):
         """
@@ -578,9 +578,9 @@ class TestQuerySymmetricalDifferenceClassic:
     # End test_disjoint_source_general method
 
     @mark.parametrize('option, sql', [
-        (AttributeOption.ALL, 'SELECT SHAPE "[Point]", fid_airports_p, ISO_CC, Name, ICAO,'),
-        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[Point]", fid_airports_p'),
-        (AttributeOption.SANS_FID, 'SELECT SHAPE "[Point]", ISO_CC, Name, ICAO,'),
+        (AttributeOption.ALL, 'SELECT SHAPE "[WKBPoint]", fid_airports_p, ISO_CC, Name, ICAO,'),
+        (AttributeOption.ONLY_FID, 'SELECT SHAPE "[WKBPoint]", fid_airports_p'),
+        (AttributeOption.SANS_FID, 'SELECT SHAPE "[WKBPoint]", ISO_CC, Name, ICAO,'),
     ])
     def test_disjoint_operator_general(self, world_features, mem_gpkg, option, sql):
         """
@@ -717,9 +717,9 @@ class TestQueryUnionPairwise:
     # End test_extent method
 
     @mark.parametrize('option, names', [
-        (AttributeOption.ALL, 'geom "[Polygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
-        (AttributeOption.ONLY_FID, 'geom "[Polygon]", fid'),
-        (AttributeOption.SANS_FID, 'geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ALL, 'geom "[WKBPolygon]", fid, ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        (AttributeOption.ONLY_FID, 'geom "[WKBPolygon]", fid'),
+        (AttributeOption.SANS_FID, 'geom "[WKBPolygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
     ])
     def test_field_names_and_count(self, inputs, world_features, mem_gpkg, option, names):
         """
@@ -1013,9 +1013,9 @@ class TestQueryUpdate:
     # End test_get_element_fields method
 
     @mark.parametrize('src_name, op_name, expected', [
-        ('intersect_holes_a', 'intersect_holes_a', 'SELECT geom "[Polygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
-        ('intersect_holes_a', 'intersect_holes_shifted_a', 'SELECT geom "[Polygon]", ID, NAME, NOT_NOW'),
-        ('intersect_holes_a', 'intersect_sans_attr_a', 'SELECT geom "[Polygon]"'),
+        ('intersect_holes_a', 'intersect_holes_a', 'SELECT geom "[WKBPolygon]", ID, NAME, "WHEN", EXAMPLE_JSON, BOB, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_holes_shifted_a', 'SELECT geom "[WKBPolygon]", ID, NAME, NOT_NOW'),
+        ('intersect_holes_a', 'intersect_sans_attr_a', 'SELECT geom "[WKBPolygon]"'),
     ])
     def test_select_operator(self, inputs, mem_gpkg, src_name, op_name, expected):
         """

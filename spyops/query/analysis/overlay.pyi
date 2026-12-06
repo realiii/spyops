@@ -10,6 +10,7 @@ from functools import cache
 from typing import Any
 
 from fudgeo import FeatureClass, Field, Table
+from fudgeo.enumeration import ShapeType
 from shapely import LineString, Point
 from shapely.geometry.base import BaseGeometry
 from shapely.strtree import STRtree
@@ -50,7 +51,7 @@ class QueryIntersectPairwise(AbstractSpatialAttribute):
                  operator: FeatureClass, *, attribute_option: AttributeOption,
                  output_type_option: OutputTypeOption,
                  xy_tolerance: XY_TOL) -> None: ...
-    def _get_target_shape_type(self) -> str: ...
+    def _get_target_shape_type(self) -> ShapeType: ...
     @property
     def source(self) -> FeatureClass: ...
 

@@ -114,13 +114,13 @@ class RectangleRecord(NamedTuple):
 # End RectangleRecord class
 
 
-def get_equidistant_details(geometries: 'ndarray', *, crs: 'CRS',
-                            target_shape_type: str, has_z: bool, has_m: bool) \
+def get_equidistant_details(geoms: 'ndarray', *, crs: 'CRS',
+                            target_shape_type: ShapeType, has_z: bool, has_m: bool) \
         -> list[tuple[list[int], 'CRS', Callable | None, Callable | None]]:
     """
     Get Equidistant Projections and Transformers
     """
-    coords = get_coordinates(centroid(geometries))
+    coords = get_coordinates(centroid(geoms))
     projections = get_equidistant_projections(crs, coordinates=coords)
     grouped = defaultdict(list)
     for i, prj in enumerate(projections):
@@ -518,7 +518,7 @@ def _get_dimension_indexes(has_z: bool, has_m: bool) -> tuple[int, ...]:
 
 @lru_cache(maxsize=1000)
 def _equidistant_transformers(crs: 'CRS', equidistant_crs: 'CRS',
-                              target_shape_type: str, has_z: bool,
+                              target_shape_type: ShapeType, has_z: bool,
                               has_m: bool) \
         -> tuple[Callable, Callable] | tuple[None, None]:
     """
