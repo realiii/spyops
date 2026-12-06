@@ -8,7 +8,7 @@ from typing import Callable, Optional, TYPE_CHECKING
 
 from fudgeo import FeatureClass
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import GeometryOption, OnInvalid, ShapeType
+from fudgeo.enumeration import OnInvalid, ShapeType
 from numpy import array
 from shapely import (
     LineString, MultiLineString, MultiPolygon, Polygon, get_num_points)
@@ -61,9 +61,11 @@ def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
     cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][has_z, has_m]
     kwargs = dict(deletes=deletes, updates=updates, empties=empties,
                   has_m=has_m)
-    cursor = source.select(
-        include_primary=True, geometry_option=GeometryOption.wkb)
+    # NOTE using fudgeo geometry to get wkb instead of directly accessing
+    #  the raw WKB so that we additional checks on emptiness
+    cursor = source.select(include_primary=True)
     while features := cursor.fetchmany(FETCH_SIZE):
+        features = [(g.wkb, id_) for g, id_ in features]
         features, geometries = to_shapely(
             features, transformer=None, on_invalid=OnInvalid.fix)
         ids = array([fid for _, fid in features], dtype=int)
