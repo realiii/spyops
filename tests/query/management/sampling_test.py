@@ -89,7 +89,7 @@ class TestQueryGeneratePointsAlongLinesPercentage:
         count, insert, select = query._field_names_and_count(query.source)
         assert count == 4
         assert insert == 'SHAPE, ORIG_FID, SEQ_NUM, ALONG'
-        assert select == 'SHAPE "[LineString]", fid, fid'
+        assert select == 'SHAPE "[WKBLineString]", fid, fid'
     # End test_field_names_and_count method
 
     @mark.parametrize('name, distance_type, expected', [
@@ -376,7 +376,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         count, insert, select = query._field_names_and_count(query.source)
         assert count == 5
         assert insert == 'SHAPE, ORIG_FID, SEQ_NUM, ALONG, ORIENTATION'
-        assert select == 'SHAPE "[LineString]", fid, fid'
+        assert select == 'SHAPE "[WKBLineString]", fid, fid'
     # End test_field_names_and_count method
 
     @mark.parametrize('name, distance_type, expected', [
@@ -643,7 +643,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         count, insert, select = query._field_names_and_count(query.source)
         assert count == 8
         assert insert == 'SHAPE, ORIG_FID, SEQ_NUM, BEGIN_ALONG, END_ALONG, ORIENTATION, PREV_NUM, NEXT_NUM'
-        assert select == 'SHAPE "[LineString]", fid, fid'
+        assert select == 'SHAPE "[WKBLineString]", fid, fid'
     # End test_field_names_and_count method
 
     @mark.parametrize('name, distance_type, expected', [

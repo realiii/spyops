@@ -345,7 +345,7 @@ class TestQueryBufferDissolveAll:
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
             resolution=1, xy_tolerance=None)
         sql = query.select_geometry
-        assert 'SELECT geom "[Polygon]", ' in sql
+        assert 'SELECT geom "[WKBPolygon]", ' in sql
         assert "NUM_DIST || ' degree' AS NUM_DIST" in sql
     # End test_select_geometry method
 # End TestQueryBufferDissolveAll class
@@ -512,7 +512,7 @@ class TestQueryBufferDissolveNone:
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
             resolution=1, xy_tolerance=None)
         sql = query.select_geometry
-        assert 'SELECT geom "[Polygon]", fid, NUM_DIST || ' in sql
+        assert 'SELECT geom "[WKBPolygon]", fid, NUM_DIST || ' in sql
     # End test_select_geometry method
 # End TestQueryBufferDissolveNone class
 
@@ -605,7 +605,7 @@ class TestQueryMultipleBuffer:
             overlapping=overlap,
         )
         assert source.name in query.select
-        assert 'geom "[Polygon]"' in query.select_geometry
+        assert 'geom "[WKBPolygon]"' in query.select_geometry
         assert target.name in query.insert
     # End test_sql method
 
@@ -709,8 +709,8 @@ class TestQueryCreateThiessenPolygons:
     # End test_extent_source method
 
     @mark.parametrize('include, content', [
-        (True, 'SELECT SHAPE "[Polygon]", fid, FEATURE_ID, PART_ID, NAME'),
-        (False, 'SELECT SHAPE "[Polygon]", fid\n'),
+        (True, 'SELECT SHAPE "[WKBPolygon]", fid, FEATURE_ID, PART_ID, NAME'),
+        (False, 'SELECT SHAPE "[WKBPolygon]", fid\n'),
     ])
     def test_select(self, world_features, include, content):
         """

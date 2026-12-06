@@ -70,21 +70,18 @@ def test_make_field_names_empty():
 # End test_make_field_names_empty function
 
 
-@mark.parametrize('include, as_shapely, on_invalid, expected', [
-    (False, False, OnInvalid.ignore, 'SHAPE'),
-    (True, False, OnInvalid.ignore, 'SHAPE "[Point]"'),
-    (True, True, OnInvalid.ignore, 'SHAPE "[ShapelyPointIgnore]"'),
-    (True, True, OnInvalid.raise_, 'SHAPE "[ShapelyPointRaise]"'),
-    (True, True, OnInvalid.fix, 'SHAPE "[ShapelyPointFix]"'),
+@mark.parametrize('include, as_wkb, expected', [
+    (False, False, 'SHAPE'),
+    (True, False, 'SHAPE "[Point]"'),
+    (True, True, 'SHAPE "[WKBPoint]"'),
 ])
-def test_get_geometry_column_name(world_features, include, as_shapely, on_invalid, expected):
+def test_get_geometry_column_name(world_features, include, as_wkb, expected):
     """
     Test get_geometry_column_name
     """
     fc = world_features['cities_p']
     assert get_geometry_column_name(
-        fc, include_geom_type=include, as_shapely=as_shapely,
-        on_invalid=on_invalid) == expected
+        fc, include_geom_type=include, as_wkb=as_wkb) == expected
 # End test_get_geometry_column_name function
 
 

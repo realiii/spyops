@@ -177,7 +177,7 @@ class TestQuerySortFeatureClass:
         sql = query.select
         assert 'ORDER BY' not in sql
         assert sql.strip().startswith(
-            'SELECT geom "[Point]", fid, NAME, SYSTEM')
+            'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
     # End test_select_sans_sort method
 
     def test_select_sans_sort_extent(self, inputs):
@@ -192,7 +192,7 @@ class TestQuerySortFeatureClass:
             sql = query.select
             assert 'ORDER BY' not in sql
             assert sql.strip().startswith(
-                'SELECT geom "[Point]", fid, NAME, SYSTEM')
+                'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
             assert 'minx <= 0.0' in sql
     # End test_select_sans_sort_extent method
 
@@ -210,7 +210,7 @@ class TestQuerySortFeatureClass:
         assert 'B.maxy DESC, B.maxx DESC' in sql
         assert 'ORDER BY' in sql
         assert sql.strip().startswith(
-            'SELECT geom "[Point]", fid, NAME, SYSTEM')
+            'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
         assert 'WHERE ' not in sql
     # End test_select_sans_sort_and_spatial method
 
@@ -229,7 +229,7 @@ class TestQuerySortFeatureClass:
             assert 'B.maxy DESC, B.maxx DESC' in sql
             assert 'ORDER BY' in sql
             assert sql.strip().startswith(
-                'SELECT geom "[Point]", fid, NAME, SYSTEM')
+                'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
             assert 'WHERE ' in sql
             assert 'minx <= 0.0' in sql
     # End test_select_sans_sort_and_spatial_extent method
@@ -248,7 +248,7 @@ class TestQuerySortFeatureClass:
         assert 'ORDER BY' in sql
         assert 'NAME DESC, vertex_index ASC' in sql
         assert sql.strip().startswith(
-            'SELECT geom "[Point]", fid, NAME, SYSTEM')
+            'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
     # End test_select_with_sort method
 
     def test_select_with_sort_and_spatial(self, inputs):
@@ -267,7 +267,7 @@ class TestQuerySortFeatureClass:
         assert 'B.maxy DESC, B.maxx DESC, ' in sql
         assert 'A.NAME DESC, A.vertex_index ASC' in sql
         assert sql.strip().startswith(
-            'SELECT geom "[Point]", fid, NAME, SYSTEM')
+            'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
         assert 'WHERE ' not in sql
     # End test_select_with_sort_and_spatial method
 
@@ -288,7 +288,7 @@ class TestQuerySortFeatureClass:
             assert 'B.maxy DESC, B.maxx DESC, ' in sql
             assert 'A.NAME DESC, A.vertex_index ASC' in sql
             assert sql.strip().startswith(
-                'SELECT geom "[Point]", fid, NAME, SYSTEM')
+                'SELECT geom "[WKBPoint]", fid, NAME, SYSTEM')
             assert 'WHERE ' in sql
             assert 'minx <= 0.0' in sql
     # End test_select_with_sort_and_spatial_and_extent method
@@ -392,11 +392,11 @@ class TestQueryAppendFeatureClass:
 
     @mark.parametrize('source_name, target_name, match_option, compare_option, expected', [
         ('airports_p', 'airports_mp_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.STRICT, ' *'),
-        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ' SHAPE "[Point]", ISO_CC'),
+        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.STRICT, ' SHAPE "[WKBPoint]", ISO_CC'),
         ('airports_p', 'airports_mp_p', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
-        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[Point]", ISO_CC'),
+        ('airports_p', 'airports_mp_p', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[WKBPoint]", ISO_CC'),
         ('airports_p', 'admin_a', FieldMatchOption.TEST_AND_SKIP, FieldCompareOption.COMPATIBLE, ' *'),
-        ('airports_p', 'admin_a', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[Point]", NAME, ISO_CC'),
+        ('airports_p', 'admin_a', FieldMatchOption.NO_TEST, FieldCompareOption.COMPATIBLE, ' SHAPE "[WKBPoint]", NAME, ISO_CC'),
     ])
     def test_select(self, world_features, source_name, target_name, match_option, compare_option, expected):
         """

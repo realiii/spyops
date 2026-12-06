@@ -6,6 +6,7 @@ Repair Geometry
 
 from math import nan
 
+from fudgeo.enumeration import OnInvalid
 from fudgeo.geometry import (
     LineString, LineStringZM, MultiLineString, MultiPointZM, MultiPolygon,
     Point, Polygon, MultiPointZ, LineStringZ, PolygonZ, PolygonZM,
@@ -331,9 +332,9 @@ def test_repair_points():
     points = [Point(x=nan, y=nan, srs_id=4326),
               Point(x=1, y=2, srs_id=4326),
               Point.empty(srs_id=4326)]
-    features = [(pt, i) for i, pt in enumerate(points, 1)]
+    features = [(pt.wkb, i) for i, pt in enumerate(points, 1)]
     features, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     assert is_valid(geometries).tolist() == [True, True, True]
     assert is_empty(geometries).tolist() == [True, False, True]
     ids = array([fid for _, fid in features], dtype=int)
@@ -367,9 +368,9 @@ def test_repair_multipoints(has_m):
         multi6 = MultiPointZ([(nan, nan, nan), (5, 6, 7)], srs_id=4326)
 
     multi = multi1, multi2, multi3, multi4, multi5, multi6
-    features = [(mpt, i) for i, mpt in enumerate(multi, 1)]
+    features = [(mpt.wkb, i) for i, mpt in enumerate(multi, 1)]
     features, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     assert is_valid(geometries).tolist() == [True, True, True, True, True, True]
     assert is_empty(geometries).tolist() == [False, True, False, False, True, False]
 
@@ -419,9 +420,9 @@ def test_repair_linestrings(has_m):
         line8 = LineStringZ([(1, 2, 3), (nan, nan, nan), (10, 20, 30)], srs_id=4326)
         line9 = LineStringZ([(7, 8, 9), (70, 80, 90)], srs_id=4326)
     lines = line1, line2, line3, line4, line5, line6, line7, line8, line9
-    features = [(line, i) for i, line in enumerate(lines, 1)]
+    features = [(line.wkb, i) for i, line in enumerate(lines, 1)]
     features, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     assert is_valid(geometries).tolist() == [
         False, True, False, False, False, False, False, False, True]
     assert is_valid_reason(geometries).tolist() == [
@@ -525,9 +526,9 @@ def test_repair_polygons(has_m):
     polys = (poly1, poly2, poly3, poly4, poly5, poly6, poly7, poly8, poly9,
              poly10, poly11, poly12, poly13, poly14, poly15, poly16, poly17,
              poly18, poly19, poly20)
-    features = [(poly, i) for i, poly in enumerate(polys, 1)]
+    features = [(poly.wkb, i) for i, poly in enumerate(polys, 1)]
     features, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     assert is_valid(geometries).tolist() == [
         False, True, False, False, False,
         False, False, False, True, True,
@@ -608,9 +609,9 @@ def test_repair_multi_linestrings(has_m):
         cls = MultiLineStringZ
     lines = line1, line2, line3, line4, line5, line6, line7, line8, line9
     multi = cls([line.coordinates for line in lines], srs_id=4326)
-    features = [(multi, 0)]
+    features = [(multi.wkb, 0)]
     features, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     assert is_valid(geometries).tolist() == [False]
     assert is_valid_reason(geometries).tolist() == [
         'Invalid Coordinate[nan nan]']
@@ -706,9 +707,9 @@ def test_repair_multi_polygons(has_m):
     polys = (poly1, poly2, poly3, poly4, poly5, poly6, poly7, poly8, poly9,
              poly10, poly11, poly12, poly13, poly14, poly15, poly16, poly17,
              poly18, poly19, poly20)
-    features = [(poly, i) for i, poly in enumerate(polys, 1)]
+    features = [(poly.wkb, i) for i, poly in enumerate(polys, 1)]
     _, geometries = to_shapely(
-        features=features, transformer=None, on_invalid='fix')
+        features=features, transformer=None, on_invalid=OnInvalid.fix)
     geometries = [geom for geom in geometries if geom is not None]
     geometries = array([ShapelyMultiPolygon(geometries)], dtype=object)
 
