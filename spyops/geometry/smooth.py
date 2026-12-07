@@ -7,18 +7,17 @@ Smoothing
 from collections import Counter
 from typing import Callable
 
-from fudgeo.enumeration import OnInvalid, ShapeType
+from fudgeo.enumeration import ShapeType
 from numpy import (
-    array, asarray, clip, column_stack, exp, linspace, ndarray, ones_like,
-    zeros_like)
+    array, asarray, clip, column_stack, exp, linspace, ndarray, ones_like, zeros_like)
 from numpy.linalg import norm, solve
 from shapely import get_rings
 from shapely.geometry.base import BaseGeometry
-from shapely.io import from_wkb
 
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import get_coords_and_slices, get_geoms_iter
+from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms_iter
 from spyops.shared.constant import EMPTY, SRS_ID_WKB
+from spyops.shared.hint import LINE, POLY
 
 
 def smooth_bezier(geometry: ndarray | list | BaseGeometry,
@@ -36,10 +35,8 @@ def smooth_bezier(geometry: ndarray | list | BaseGeometry,
     if density <= 0:
         # noinspection bad-return
         return geometry
-    geometry, has_m, has_z, is_iterable, shape_type = _smooth_config(geometry)
-    if shape_type in GEOMETRY_SMOOTH_BEZIER:
-        func = GEOMETRY_SMOOTH_BEZIER[shape_type]
-        geometry = func(geometry, density=density, has_z=has_z, has_m=has_m)
+    geometry, is_iterable = _smoother(
+        geometry, lookup=GEOMETRY_SMOOTH_BEZIER, density=density)
     if is_iterable:  # pragma: no cover
         return asarray(geometry)
     return geometry[0]
@@ -62,23 +59,36 @@ def smooth_paek(geometry: ndarray | list | BaseGeometry,
     if tolerance <= 0:
         # noinspection bad-return
         return geometry
-    geometry, has_m, has_z, is_iterable, shape_type = _smooth_config(geometry)
-    if shape_type in GEOMETRY_SMOOTH_PAEK:
-        func = GEOMETRY_SMOOTH_PAEK[shape_type]
-        geometry = func(geometry, tolerance=tolerance, has_z=has_z, has_m=has_m)
+    geometry, is_iterable = _smoother(
+        geometry, lookup=GEOMETRY_SMOOTH_PAEK, tolerance=tolerance)
     if is_iterable:
         return asarray(geometry)
     return geometry[0]
 # End smooth_paek function
 
 
+def _smoother(geometry: ndarray | list | BaseGeometry,
+              lookup: dict[str, Callable], **kwargs) \
+        -> tuple[ndarray, bool]:
+    """
+    Smoothing Helper
+    """
+    geometry, has_m, has_z, is_iterable, shape_type = _smooth_config(geometry)
+    if shape_type in lookup:
+        func = lookup[shape_type]
+        geoms = func(geometry, has_z=has_z, has_m=has_m, **kwargs)
+        geometry = fix_geometries(geoms)
+    return geometry, is_iterable
+# End smooth_bezier function
+
+
 def _smooth_config(geometry: ndarray | list | BaseGeometry) \
-        -> tuple[ndarray| list, bool, bool, bool, str]:
+        -> tuple[ndarray, bool, bool, bool, str]:
     """
     Shared Configuration
     """
     if not (is_iterable := isinstance(geometry, (list, tuple, ndarray))):
-        geometry = [geometry]
+        geometry = array([geometry], dtype=object)
     if not len(geometry):  # pragma: no cover
         shape_type = EMPTY
         has_z = has_m = False
@@ -88,123 +98,120 @@ def _smooth_config(geometry: ndarray | list | BaseGeometry) \
         has_m = any(g.has_m for g in geoms)
         (geom_type, _), = Counter([g.geom_type for g in geoms]).most_common(1)
         shape_type = geom_type.upper()
+    # noinspection bad-return
     return geometry, has_m, has_z, is_iterable, shape_type
 # End _smooth_config function
 
 
 def _smooth_bezier_linestring(geometry: ndarray | list, *, density: int,
-                              has_z: bool, has_m: bool) -> ndarray:
+                              has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth LineString using Bezier curves
     """
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.linestring][has_z, has_m]
     coordinates = _smooth_bezier(
         geometry, density=density, has_z=has_z, has_m=has_m)
-    wkb = [cls(coords, srs_id=SRS_ID_WKB).wkb for coords in coordinates]
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+    return [cls(coords, srs_id=SRS_ID_WKB) for coords in coordinates]
 # End _smooth_bezier_linestring function
 
 
 def _smooth_bezier_multi_linestring(geometry: ndarray | list, *, density: int,
-                                    has_z: bool, has_m: bool) -> ndarray:
+                                    has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth MultiLineString using Bezier curves
     """
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.multi_linestring][has_z, has_m]
     # noinspection bad-argument-type
-    wkb = [cls(_smooth_bezier(
+    return [cls(_smooth_bezier(
         get_geoms_iter(geom), density=density, has_z=has_z, has_m=has_m),
-        srs_id=SRS_ID_WKB).wkb for geom in geometry]
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        srs_id=SRS_ID_WKB) for geom in geometry]
 # End _smooth_bezier_multi_linestring function
 
 
 def _smooth_bezier_polygon(geometry: ndarray | list, *, density: int,
-                           has_z: bool, has_m: bool) -> ndarray:
+                           has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth Polygon using Bezier curves
     """
-    wkb = []
+    polygons = []
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.polygon][has_z, has_m]
     for poly in geometry:
         coordinates = _smooth_bezier(
             get_rings(poly), density=density, has_z=has_z, has_m=has_m)
-        wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
+    return polygons
 # End _smooth_bezier_polygon function
 
 
 def _smooth_bezier_multi_polygon(geometry: ndarray | list, *, density: int,
-                                 has_z: bool, has_m: bool) -> ndarray:
+                                 has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth MultiPolygon using Bezier curves
     """
-    wkb = []
+    polygons = []
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.multi_polygon][has_z, has_m]
     for geom in geometry:
         coordinates = [_smooth_bezier(
             get_rings(poly), density=density, has_z=has_z, has_m=has_m)
             for poly in get_geoms_iter(geom)]
-        wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
+    return polygons
 # End _smooth_bezier_multi_polygon function
 
 
 def _smooth_paek_linestring(geometry: ndarray | list, *, tolerance: float,
-                            has_z: bool, has_m: bool) -> ndarray:
+                            has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth LineString using PAEK
     """
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.linestring][has_z, has_m]
     coordinates = _smooth_paek(
         geometry, tolerance=tolerance, has_z=has_z, has_m=has_m)
-    wkb = [cls(coords, srs_id=SRS_ID_WKB).wkb for coords in coordinates]
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+    return [cls(coords, srs_id=SRS_ID_WKB) for coords in coordinates]
 # End _smooth_paek_linestring function
 
 
 def _smooth_paek_multi_linestring(geometry: ndarray | list, *, tolerance: float,
-                                  has_z: bool, has_m: bool) -> ndarray:
+                                  has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth MultiLineString using PAEK
     """
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.multi_linestring][has_z, has_m]
     # noinspection bad-argument-type
-    wkb = [cls(_smooth_paek(
+    return [cls(_smooth_paek(
         get_geoms_iter(geom), tolerance=tolerance, has_z=has_z, has_m=has_m),
-        srs_id=SRS_ID_WKB).wkb for geom in geometry]
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        srs_id=SRS_ID_WKB) for geom in geometry]
 # End _smooth_paek_multi_linestring function
 
 
 def _smooth_paek_polygon(geometry: ndarray | list, *, tolerance: float,
-                         has_z: bool, has_m: bool) -> ndarray:
+                         has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth Polygon using PAEK
     """
-    wkb = []
+    polygons = []
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.polygon][has_z, has_m]
     for poly in geometry:
         coordinates = _smooth_paek(
             get_rings(poly), tolerance=tolerance, has_z=has_z, has_m=has_m)
-        wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
+    return polygons
 # End _smooth_paek_polygon function
 
 
 def _smooth_paek_multi_polygon(geometry: ndarray | list, *, tolerance: float,
-                               has_z: bool, has_m: bool) -> ndarray:
+                               has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth MultiPolygon using PAEK
     """
-    wkb = []
+    polygons = []
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.multi_polygon][has_z, has_m]
     for geom in geometry:
         coordinates = [_smooth_paek(
             get_rings(poly), tolerance=tolerance, has_z=has_z, has_m=has_m)
             for poly in get_geoms_iter(geom)]
-        wkb.append(cls(coordinates, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
+    return polygons
 # End _smooth_paek_multi_polygon function
 
 
