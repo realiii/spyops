@@ -26,7 +26,7 @@ class TestCheckFeatureClassGeometry:
         ('polygon_a',
          {'EMPTY': 3, 'EMPTY_POINT': 4, 'EMPTY_RING': 1, 'EXTENT': 1,
           'ORIENTATION': 15, 'OUTSIDE_RING': 1, 'OVERLAP_RING': 1,
-          'POINT_COUNT': 5, 'REPEATED_XY': 5, 'SELF_INTERSECTION': 4,
+          'POINT_COUNT': 5, 'REPEATED_XY': 10, 'SELF_INTERSECTION': 4,
           'UNCLOSED': 7}),
         ('multipoint_mp', {'EXTENT': 1, 'EMPTY': 1, 'EMPTY_POINT': 3}),
         ('multilinestring_ml',
@@ -35,7 +35,7 @@ class TestCheckFeatureClassGeometry:
         ('multipolygon_ma',
          {'EMPTY': 5, 'EMPTY_PART': 1, 'EMPTY_POINT': 5, 'EMPTY_RING': 1,
           'EXTENT': 1, 'ORIENTATION': 17, 'OUTSIDE_RING': 1, 'OVERLAP_RING': 1,
-          'POINT_COUNT': 5, 'REPEATED_XY': 6, 'SELF_INTERSECTION': 4,
+          'POINT_COUNT': 5, 'REPEATED_XY': 12, 'SELF_INTERSECTION': 4,
           'UNCLOSED': 7}),
     ])
     def test_check_repair(self, check_repair, fc_name, counts):

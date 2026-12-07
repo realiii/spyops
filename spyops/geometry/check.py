@@ -9,15 +9,14 @@ from typing import Any, TYPE_CHECKING, Union
 
 from bottleneck import allnan, anynan
 from fudgeo.constant import FETCH_SIZE
-from fudgeo.enumeration import OnInvalid, ShapeType
+from fudgeo.enumeration import ShapeType
 from fudgeo.util import get_extent
 from numpy import array, isclose, isfinite, isnan
 from shapely import LineString as ShapelyLineString, Polygon as ShapelyPolygon
 from shapely.constructive import make_valid
-from shapely.io import from_wkb
 from shapely.predicates import is_ccw, is_closed, is_valid
 
-from spyops.geometry.util import get_coords_and_slices, get_geoms_iter
+from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms_iter
 from spyops.shared.enumeration import GeometryCheck
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import FEATURES, GRID_SIZE
@@ -418,9 +417,8 @@ def _check_coordinates(features: FEATURES, *, options: GeometryCheck,
     check_repeated_m = GeometryCheck.REPEATED_M in options and has_m
     check_mismatch_z = GeometryCheck.MISMATCH_Z in options and has_z
     check_mismatch_m = GeometryCheck.MISMATCH_M in options and has_m
-    wkb, fids = zip(*[(geom.wkb, fid) for geom, fid in features])
-    # noinspection bad-argument-type
-    geoms: 'ndarray' = from_wkb(wkb, on_invalid=OnInvalid.ignore.value)
+    geoms, fids = zip(*features)
+    geoms = fix_geometries(geoms)
     mask_keep = ~make_none_mask(geoms)
     if not mask_keep.any():  # pragma: no cover
         return
