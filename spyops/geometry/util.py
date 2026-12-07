@@ -25,6 +25,7 @@ from spyops.shared.util import find_slice_indexes, is_empty_or_none
 
 
 if TYPE_CHECKING:  # pragma: no cover
+    from fudgeo.geometry.base import AbstractGeometry
     from numpy import ndarray
     from shapely import LinearRing, Polygon
     from shapely.geometry.base import (
@@ -213,6 +214,14 @@ def interpolate_zs(*, xs: VALUES, ys: VALUES, zs: VALUES, value: float = 0.,
         zs[mask] = interp(lengths[mask], lengths[~mask], zs[~mask])
     return zs
 # End interpolate_zs method
+
+
+def fix_geometries(geoms: list['AbstractGeometry']) -> 'ndarray':
+    """
+    Fix Geometries
+    """
+    return from_wkb([g.wkb for g in geoms], on_invalid=OnInvalid.fix.value)
+# End fix_geometries function
 
 
 if __name__ == '__main__':  # pragma: no cover
