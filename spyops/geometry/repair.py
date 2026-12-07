@@ -61,7 +61,8 @@ def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
     cls = FUDGEO_GEOMETRY_LOOKUP[shape_type][has_z, has_m]
     kwargs = dict(deletes=deletes, updates=updates, empties=empties,
                   has_m=has_m)
-    cursor = source.select(include_primary=True, geometry_option=GeometryOption.wkb)
+    cursor = source.select(
+        include_primary=True, geometry_option=GeometryOption.wkb)
     while features := cursor.fetchmany(FETCH_SIZE):
         features, geometries = to_shapely(
             features, transformer=None, on_invalid=OnInvalid.fix)
