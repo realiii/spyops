@@ -31,7 +31,6 @@ if TYPE_CHECKING:  # pragma: no cover
         MultiPointM, MultiPointZ, MultiPointZM, MultiPolygon, MultiPolygonM,
         MultiPolygonZ, MultiPolygonZM, PointM, PointZ, PointZM, Polygon,
         PolygonM, PolygonZ, PolygonZM)
-    from numpy import ndarray
 
 
 type RECORDS = list[tuple[int, str]]
