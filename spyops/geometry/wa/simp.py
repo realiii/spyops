@@ -6,13 +6,12 @@ Simplify Workaround
 from math import nan
 from typing import Callable, Type
 
-from fudgeo.enumeration import OnInvalid, ShapeType
+from fudgeo.enumeration import ShapeType
 from numpy import arange, ndarray
-from shapely import (
-    MultiPoint, Point, from_wkb, get_rings, simplify as _simplify)
+from shapely import MultiPoint, Point, get_rings, simplify as _simplify
 
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import get_coords_and_slices, get_geoms_iter
+from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms_iter
 from spyops.geometry.wa.util import ensure_iterable, get_shape_type_from_geom
 from spyops.geometry.wa.uwa import USE_WORKAROUNDS
 from spyops.shared.constant import SRS_ID_WKB
@@ -121,16 +120,15 @@ def _simplify_linestrings(geoms: list, *, tolerance: float,
     missing, cls_geom, cls_idx = _simplify_config(ShapeType.linestring, has_z)
     ids, lookup, xy_index = _build_xy_and_lookup(
         geoms, has_z=has_z, max_id=0, getter=getter)
-    wkb = [cls_idx(xy_index[b:e], srs_id=SRS_ID_WKB).wkb
-           for b, e in zip(ids[:-1], ids[1:])]
-    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
-                      tolerance=tolerance, preserve_topology=preserve_topology,
-                      **kwargs)
+    geoms = [cls_idx(xy_index[b:e], srs_id=SRS_ID_WKB)
+             for b, e in zip(ids[:-1], ids[1:])]
+    geoms = _simplify(fix_geometries(geoms), tolerance=tolerance,
+                      preserve_topology=preserve_topology, **kwargs)
     coords, ids = _rebuild_coordinates(
         geoms, lookup=lookup, missing=missing, getter=getter)
-    wkb = [cls_geom(coords[b:e], srs_id=SRS_ID_WKB).wkb
-           for b, e in zip(ids[:-1], ids[1:])]
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+    geoms = [cls_geom(coords[b:e], srs_id=SRS_ID_WKB)
+             for b, e in zip(ids[:-1], ids[1:])]
+    return fix_geometries(geoms)
 # End _simplify_linestrings function
 
 
@@ -166,7 +164,7 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
     """
     Simplify MultiPolygons that have Measures
     """
-    wkb = []
+    polygons = []
     max_id = 0
     lookup = {}
     poly_coords = []
@@ -181,21 +179,20 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
             max_id += max(ids)
             poly_coords.append(
                 [xy_index[b:e] for b, e in zip(ids[:-1], ids[1:])])
-        wkb.append(cls_idx(poly_coords, srs_id=SRS_ID_WKB).wkb)
+        polygons.append(cls_idx(poly_coords, srs_id=SRS_ID_WKB))
         poly_coords.clear()
-    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
-                      tolerance=tolerance, preserve_topology=preserve_topology,
-                      **kwargs)
-    wkb = []
+    geoms = _simplify(fix_geometries(polygons), tolerance=tolerance,
+                      preserve_topology=preserve_topology, **kwargs)
+    polygons = []
     for geom in geoms:
         for poly in get_geoms_iter(geom):
             coords, ids = _rebuild_coordinates(
                 poly, lookup=lookup, missing=missing, getter=getter)
             poly_coords.append(
                 [coords[b:e] for b, e in zip(ids[:-1], ids[1:])])
-        wkb.append(cls_geom(poly_coords, srs_id=SRS_ID_WKB).wkb)
+        polygons.append(cls_geom(poly_coords, srs_id=SRS_ID_WKB))
         poly_coords.clear()
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+    return fix_geometries(polygons)
 # End _simplify_multi_polygons function
 
 
@@ -205,8 +202,8 @@ def _simplify_groups(geoms: list, *, tolerance: float,
     """
     Simplify Groups (Multi LineStrings and Polygons) that have Measures
     """
-    wkb = []
     max_id = 0
+    groups = []
     lookup = {}
     missing, cls_geom, cls_idx = _simplify_config(shape_type, has_z)
     for geom in geoms:
@@ -214,18 +211,17 @@ def _simplify_groups(geoms: list, *, tolerance: float,
             geom, has_z=has_z, max_id=max_id, getter=getter)
         lookup.update(lut)
         max_id += max(ids)
-        wkb.append(cls_idx([xy_index[b:e] for b, e in
-                            zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB).wkb)
-    geoms = _simplify(from_wkb(wkb, on_invalid=OnInvalid.fix.value),
-                      tolerance=tolerance, preserve_topology=preserve_topology,
-                      **kwargs)
-    wkb = []
+        groups.append(cls_idx([xy_index[b:e] for b, e in
+                      zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB))
+    geoms = _simplify(fix_geometries(groups), tolerance=tolerance,
+                      preserve_topology=preserve_topology, **kwargs)
+    groups = []
     for geom in geoms:
         coords, ids = _rebuild_coordinates(
             geom, lookup=lookup, missing=missing, getter=getter)
-        wkb.append(cls_geom([coords[b:e] for b, e in zip(ids[:-1], ids[1:])],
-                            srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        groups.append(cls_geom([coords[b:e] for b, e in zip(ids[:-1], ids[1:])],
+                      srs_id=SRS_ID_WKB))
+    return fix_geometries(groups)
 # End _simplify_groups function
 
 
