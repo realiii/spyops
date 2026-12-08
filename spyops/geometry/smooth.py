@@ -38,7 +38,7 @@ def smooth_bezier(geometry: ndarray | list | BaseGeometry,
     geometry, is_iterable = _smoother(
         geometry, lookup=GEOMETRY_SMOOTH_BEZIER, density=density)
     if is_iterable:  # pragma: no cover
-        return asarray(geometry)
+        return asarray(geometry, dtype=object)
     return geometry[0]
 # End smooth_bezier function
 
@@ -62,7 +62,7 @@ def smooth_paek(geometry: ndarray | list | BaseGeometry,
     geometry, is_iterable = _smoother(
         geometry, lookup=GEOMETRY_SMOOTH_PAEK, tolerance=tolerance)
     if is_iterable:
-        return asarray(geometry)
+        return asarray(geometry, dtype=object)
     return geometry[0]
 # End smooth_paek function
 

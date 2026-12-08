@@ -186,7 +186,7 @@ def get_smallest_indexes(ids: 'ndarray', values: 'ndarray', n: int = 1) \
     identifiers
     """
     if not len(ids):
-        return array([]), array([], dtype=int)
+        return array([], dtype=int), array([], dtype=int)
     indexes = lexsort((values, ids))
     uids, starts, counts = unique(
         ids[indexes], return_index=True, return_counts=True)
@@ -203,7 +203,7 @@ def get_smallest_values(ids: 'ndarray', values: 'ndarray', n: int = 1) \
     Extract the smallest n values for each group of unique identifiers
     """
     if not len(ids):
-        return array([]), array([])
+        return array([], dtype=int), array([], dtype=float)
     indexes = lexsort((values, ids))
     uids, starts, counts = unique(
         ids[indexes], return_index=True, return_counts=True)

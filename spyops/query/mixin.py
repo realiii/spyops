@@ -796,8 +796,9 @@ class NearMixin:
         crs = get_crs_from_source(self.source)
         # noinspection unresolved-references
         srs_id = self.source.spatial_reference_system.srs_id
-        lines = asarray([segmentize(line, max_segment_length=dist)
-                         for line, dist in zip(lines, distances / 10.)])
+        lines = [segmentize(line, max_segment_length=dist)
+                 for line, dist in zip(lines, distances / 10.)]
+        lines = asarray(lines, dtype=object)
         # noinspection unresolved-references
         transformer = self._get_transformer_or_guess(self._distance_crs, crs)
         # noinspection unresolved-references
@@ -829,7 +830,8 @@ class NearMixin:
             query = self._make_query(operator, scratch, id_)
             fc = etl_source(query)
             if not len(fc):
-                return exclusive, array([]), array([]), []
+                return (exclusive, array([], dtype=object),
+                        array([], dtype=int), [])
             op_geoms, op_fids, op_grps = self._get_geoms_and_ids(fc, fields)
         return exclusive, op_geoms, op_fids, op_grps
     # End _get_operator_data method
@@ -909,7 +911,7 @@ class NearMixin:
                 geometries.extend(geoms)
         if not groups:
             groups = ones_like(geometries, dtype=int).tolist()
-        return asarray(geometries), array(fids, dtype=int), groups
+        return asarray(geometries, dtype=object), array(fids, dtype=int), groups
     # End _get_source_data method
 
     def _get_distance_transformer(self, feature_class: FeatureClass) \
@@ -973,7 +975,7 @@ class NearMixin:
             geoms.extend(geometries)
         if not groups:
             groups = ones_like(geoms, dtype=int).tolist()
-        return asarray(geoms), array(fids, dtype=int), groups
+        return asarray(geoms, dtype=object), array(fids, dtype=int), groups
     # End _get_geoms_and_ids method
 
     def _calculate_geodesic(self, distances: 'ndarray', coords: 'ndarray') \

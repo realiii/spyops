@@ -403,7 +403,7 @@ class QuerySummarizeWithinFeatureClass(BaseQuerySelect):
             cursor = cin.execute(self.select_only_fid)
             features = cursor.fetchall()
         if not features:
-            return array([]), array([])
+            return array([], dtype=object), array([], dtype=int)
         geometries, fids = zip(*features)
         return asarray(geometries, dtype=object), array(fids, dtype=int)
     # End _get_source_data method
