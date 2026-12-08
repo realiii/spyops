@@ -8,8 +8,8 @@ from fudgeo.enumeration import GeometryOption
 from pytest import approx, mark
 
 from spyops.geometry.enumeration import DimensionOption
+from spyops.geometry.format import to_shapely
 from spyops.geometry.minimum import GEOMETRY_MINIMUM, GEOMETRY_MINIMUM_ATTRS
-from spyops.geometry.util import to_shapely
 from spyops.shared.enumeration import MinimumGeometryOption
 
 

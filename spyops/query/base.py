@@ -29,8 +29,9 @@ from spyops.environment.core import HasZM, zm_config
 from spyops.environment.util import get_geographic_transformation, get_grid_size
 from spyops.geometry.config import geometry_config
 from spyops.geometry.extent import extent_from_feature_class, is_degenerate
+from spyops.geometry.format import to_shapely
 from spyops.geometry.planar import planarize
-from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.wa.poly import polygonize
 from spyops.query.mixin import (
     GroupQueryMixin, IntermediateTableContextMixin, OperatorMixin)

@@ -14,7 +14,7 @@ from fudgeo.enumeration import ShapeType
 from numpy import array
 
 from spyops.geometry.config import geometry_config
-from spyops.geometry.util import to_shapely
+from spyops.geometry.format import to_shapely
 from spyops.query.base import AbstractQueryDissolve
 from spyops.query.mixin import StatisticsMixin
 from spyops.shared.constant import DRID

@@ -22,8 +22,8 @@ from spyops.environment.core import zm_config
 from spyops.environment.enumeration import OutputMOption, OutputZOption, Setting
 from spyops.geometry.config import geometry_config
 from spyops.geometry.convert import get_geometry_converters
+from spyops.geometry.format import to_shapely
 from spyops.geometry.multi import build_multi
-from spyops.geometry.util import to_shapely
 from spyops.geometry.validate import get_validated_geometries
 from spyops.geometry.wa.sp import set_precision
 from spyops.query.analysis.extract import (

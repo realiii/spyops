@@ -40,11 +40,12 @@ from spyops.geometry.config import get_combiner
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.extent import (
     extent_from_geometry, extent_from_parts, extent_maximum, extent_minimum)
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.minimum import GEOMETRY_MINIMUM, GEOMETRY_MINIMUM_ATTRS
 from spyops.geometry.multi import build_multi, join_linestring
 from spyops.geometry.segment import GEOMETRY_SEGMENT
-from spyops.geometry.util import filter_features, get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.vertex import (
     GEOMETRY_VERTICES_ALL, GEOMETRY_VERTICES_BOTH_ENDS, GEOMETRY_VERTICES_END,
     GEOMETRY_VERTICES_MIDDLE, GEOMETRY_VERTICES_START)

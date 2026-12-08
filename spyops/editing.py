@@ -17,7 +17,7 @@ from spyops.crs.unit import (
     NauticalMiles, NauticalMilesInternational, NauticalMilesUS, StatuteMiles,
     USNauticalMiles, USSurveyFeet, USSurveyMiles, USSurveyYards, Yards,
     YardsInternational, YardsUS)
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.format import to_shapely
 from spyops.geometry.wa.seg import segmentize
 from spyops.geometry.wa.simp import simplify
 from spyops.query.editing import (

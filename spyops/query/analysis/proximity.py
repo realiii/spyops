@@ -32,10 +32,11 @@ from spyops.environment import ANALYSIS_SETTINGS, Extent, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
 from spyops.geometry.enumeration import DimensionOption
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.multi import build_dissolved
 from spyops.geometry.proximity import geodesic_buffer, planar_buffer
-from spyops.geometry.util import get_validity, to_shapely
+from spyops.geometry.util import get_validity
 from spyops.query.base import (
     AbstractQueryDissolve, AbstractSourceUpdateQuery, BaseQuerySelect,
     QueryFeatureIntermediate)

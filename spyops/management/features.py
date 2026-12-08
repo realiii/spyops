@@ -18,8 +18,9 @@ from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.util import get_crs_from_source
 from spyops.geometry.check import check_feature_class_geometry
 from spyops.geometry.enumeration import DimensionOption
+from spyops.geometry.format import to_shapely
 from spyops.geometry.repair import repair_feature_class_geometry
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.util import filter_features
 from spyops.management.util import _build_lines_factory
 from spyops.query.management.features import (
     QueryAddXYCoordinates, QueryAdjust3DZ, QueryCalculateGeometryAttributes,

@@ -20,8 +20,8 @@ from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.distance import (
     get_equidistant_details, interpolate_locations, interpolate_rectangles,
     interpolate_transects, make_lines, make_points, make_rectangles)
-from spyops.geometry.util import (
-    get_coords_and_slices, get_geoms, to_shapely)
+from spyops.geometry.format import to_shapely
+from spyops.geometry.util import get_coords_and_slices, get_geoms
 from spyops.query.base import AbstractSourceQuery
 from spyops.query.mixin import UnitTypeMixin
 from spyops.shared.constant import SEMI, SKIP_FILE_PREFIXES

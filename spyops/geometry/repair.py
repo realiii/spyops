@@ -18,8 +18,9 @@ from shapely.predicates import is_empty, is_valid, is_valid_reason
 from spyops.geometry.constant import (
     REASON_HOLE_OUTSIDE_SHELL, REASON_INVALID_COORDINATE,
     REASON_SELF_INTERSECTION, REASON_TOO_FEW_POINTS, REASON_VALID_GEOMETRY)
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.hint import UPDATES_FUDGEO, UPDATES_SHAPELY
 from spyops.shared.util import is_empty_or_none, make_none_mask

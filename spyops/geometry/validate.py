@@ -15,7 +15,8 @@ from shapely import (
     LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon)
 
 from spyops.geometry.enumeration import DimensionOption
-from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.format import to_shapely
+from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.wa.valid import make_valid_structure
 from spyops.shared.constant import EMPTY
 from spyops.shared.exception import GeometryDimensionError

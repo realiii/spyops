@@ -16,7 +16,8 @@ from shapely import LineString as ShapelyLineString, Polygon as ShapelyPolygon
 from shapely.constructive import make_valid
 from shapely.predicates import is_ccw, is_closed, is_valid
 
-from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms_iter
+from spyops.geometry.util import (
+    fix_geometries, get_coords_and_slices, get_geoms_iter)
 from spyops.shared.enumeration import GeometryCheck
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import FEATURES, GRID_SIZE

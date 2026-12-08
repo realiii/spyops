@@ -21,10 +21,9 @@ from pyproj.exceptions import CRSError
 from spyops.crs.authority import to_authority
 from spyops.crs.constant import WGS84
 from spyops.crs.util import from_authority, srs_from_crs
-from spyops.environment.core import HasZM
-from spyops.environment.core import ZMConfig
+from spyops.environment.core import HasZM, ZMConfig
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import to_shapely
 from spyops.query.base import AbstractSourceQuery, BaseQuerySelect
 from spyops.query.conversion.util import _make_unique_fields
 from spyops.shared.constant import (

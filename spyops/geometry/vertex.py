@@ -11,8 +11,8 @@ from typing import Callable, TYPE_CHECKING, Union
 
 from fudgeo.enumeration import ShapeType
 
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import to_shapely
 from spyops.geometry.wa.lip import line_interpolate_point
 from spyops.shared.hint import POINT
 

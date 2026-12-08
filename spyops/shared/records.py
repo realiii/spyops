@@ -15,7 +15,8 @@ from shapely import GeometryCollection
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
 
-from spyops.geometry.util import get_geoms, get_geoms_iter, to_shapely
+from spyops.geometry.format import to_shapely
+from spyops.geometry.util import get_geoms, get_geoms_iter
 from spyops.geometry.wa.uwa import USE_WORKAROUNDS
 from spyops.geometry.wa.sp import set_precision
 from spyops.shared.constant import SRS_ID_WKB

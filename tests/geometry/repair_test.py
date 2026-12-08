@@ -23,7 +23,7 @@ from spyops.geometry.repair import (
     _repair_linestrings, _repair_multi_points, _repair_points, _repair_polygons,
     _repair_multi_linestrings, _repair_multi_polygons,
     repair_feature_class_geometry)
-from spyops.geometry.util import to_shapely
+from spyops.geometry.format import to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
 
 
