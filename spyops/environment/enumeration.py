@@ -12,6 +12,7 @@ class Setting(StrEnum):
     Analysis Settings
     """
     OVERWRITE = auto()
+    ON_INVALID = auto()
 
     XY_TOLERANCE = auto()
     Z_VALUE = auto()
