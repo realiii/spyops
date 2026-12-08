@@ -284,11 +284,11 @@ class UnitTypeMixin:
         meters = array([getattr(unit, METERS_ATTR, nan)
                         for unit in units], dtype=float)
         if is_geodesic:
-            degrees = [(i, unit.value) for i, unit in enumerate(units)
-                       if isinstance(unit, DecimalDegrees)]
-            if not degrees:
+            dd = [(i, unit.value) for i, unit in enumerate(units)
+                  if isinstance(unit, DecimalDegrees)]
+            if not dd:
                 return meters
-            ids, values = zip(*degrees)
+            ids, values = zip(*dd)
             ids = array(ids, dtype=int)
             coordinates = get_coordinates(centroid(geoms[ids]))
             meters[ids] = degrees_to_meters(
