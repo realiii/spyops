@@ -36,7 +36,7 @@ from spyops.environment import ANALYSIS_SETTINGS, Extent
 from spyops.environment.core import HasZM, zm_config
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.extent import extent_from_feature_class
-from spyops.geometry.util import filter_features, get_validity, to_shapely
+from spyops.geometry.util import get_validity, to_shapely
 from spyops.geometry.wa.seg import segmentize
 from spyops.shared.constant import (
     DOT, DRID, EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES, TIMESTAMP)
