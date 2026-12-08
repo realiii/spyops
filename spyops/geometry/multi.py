@@ -39,9 +39,9 @@ def build_multi(features: FeatureClass | ndarray | None, select_sql: str | None,
         features: ndarray
         shape_type = features[0].geom_type.upper()
         features = force_2d(features)
-        if transformer:
+        if not (skip := transformer is None):
             features = transformer(features)
-            features = features[get_validity(features, transformer=transformer)]
+            features = features[get_validity(features, skip=skip)]
     if shape_type in GEOM_TYPE_POINTS:
         return _multi_point(
             features, select_sql=select_sql, transformer=transformer)

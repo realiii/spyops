@@ -73,7 +73,7 @@ def test_transform_points_invalid():
     points = from_wkb([p.wkb for p in points])
     points = transform_points(points, **kwargs)
     assert len(points) == 5
-    assert get_validity(points, transformer=lambda x: x).tolist() == [True, True, False, False, True]
+    assert get_validity(points, skip=False).tolist() == [True, True, False, False, True]
 # End test_transform_points_invalid function
 
 
@@ -91,7 +91,7 @@ def test_transform_linestring_invalid():
     lines = [from_wkb(p.wkb) for p in lines]
     lines = transform_linestrings(lines, **kwargs)
     assert len(lines) == 4
-    assert get_validity(lines, transformer=lambda x: x).tolist() == [True, True, False, False]
+    assert get_validity(lines, skip=False).tolist() == [True, True, False, False]
 # End test_transform_linestring_invalid function
 
 
@@ -108,7 +108,7 @@ def test_transform_polygon_invalid():
     polys = from_wkb([p.wkb for p in polys])
     polys = transform_polygons(polys, **kwargs)
     assert len(polys) == 3
-    assert get_validity(polys, transformer=lambda x: x).tolist() == [True, False, False]
+    assert get_validity(polys, skip=False).tolist() == [True, False, False]
 # End test_transform_polygon_invalid function
 
 
@@ -116,7 +116,7 @@ def test_get_validity():
     """
     Test get_validity, no transformer
     """
-    assert get_validity([1, 2, 3], None).tolist() == [True, True, True]
+    assert get_validity([1, 2, 3], skip=True).tolist() == [True, True, True]
 # End test_get_validity function
 
 

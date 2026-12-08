@@ -116,20 +116,20 @@ def validated_transform(transformer: Callable | None, features: list[tuple],
     """
     Transform Geometries and Filter Invalid
     """
-    if not transformer:
+    if skip := transformer is None:
         return features, geoms
     geoms = transformer(geoms)
-    validity = get_validity(geoms, transformer=transformer)
+    validity = get_validity(geoms, skip=skip)
     features = [feature for feature, v in zip(features, validity) if v]
     return features, geoms[validity]
 # End validated_transform function
 
 
-def get_validity(geoms: 'ndarray', transformer: Callable | None) -> 'ndarray':
+def get_validity(geoms: 'ndarray', skip: bool) -> 'ndarray':
     """
     Get Validity, True if geometry is valid and not empty and not None
     """
-    if transformer is None:
+    if skip:
         return ones(len(geoms), dtype=bool)
     mask_invalid = ~is_valid(geoms)
     return ~(is_empty_or_none(geoms) | mask_invalid)

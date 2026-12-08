@@ -804,11 +804,9 @@ class NearMixin:
         transformer = make_transformer_function(
             self._get_target_shape_type(), has_z=False,
             has_m=False, transformer=transformer)
-        if transformer is None:
-            validity = ones_like(lines, dtype=bool)
-        else:
+        if not (skip := transformer is None):
             lines = transformer(lines)
-            validity = get_validity(lines, transformer=transformer)
+        validity = get_validity(lines, skip)
         lines = [LineString.from_wkb(line.wkb, srs_id=srs_id) for line in lines]
         return lines, validity
     # End _prepare_lines method

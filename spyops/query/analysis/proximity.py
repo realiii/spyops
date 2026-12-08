@@ -256,7 +256,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         geometries, ids = self._dissolve_polygons(geoms[mask], ids[mask])
         if transformer := self.source_transformer:
             geometries = transformer(geometries)
-            validity = get_validity(geometries, transformer=transformer)
+            validity = get_validity(geometries, skip=transformer is None)
             ids = ids[validity]
             geometries = geometries[validity]
         return dict(zip(ids, geometries))
