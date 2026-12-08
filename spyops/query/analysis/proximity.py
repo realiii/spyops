@@ -256,7 +256,7 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
         geometries, ids = self._dissolve_polygons(geoms[mask], ids[mask])
         if transformer := self.source_transformer:
             geometries = transformer(geometries)
-            validity = get_validity(geometries, transformer=transformer)
+            validity = get_validity(geometries, skip=transformer is None)
             ids = ids[validity]
             geometries = geometries[validity]
         return dict(zip(ids, geometries))
@@ -878,7 +878,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             geom, = geoms
         else:
             geom = build_dissolved(
-                asarray(geoms), shape_type=shape_type,
+                asarray(geoms, dtype=object), shape_type=shape_type,
                 grid_size=self._xy_tolerance)
         if not self.source.is_multi_part:
             shape_type = f'{MULTI}{shape_type}'
@@ -1361,7 +1361,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
         if not len(src_geoms):
             return
         src_keys = set(src_grps)
-        src_grps = array(src_grps)
+        src_grps = asarray(src_grps, dtype=int)
         finder = self._get_finder()
         kwargs = self._get_record_kwargs()
         fields = self._get_operator_fields()
@@ -1377,7 +1377,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
                         src_fids=src_fids, src_grps=src_grps, fields=fields)
                     if not len(op_geoms):
                         continue
-                    op_grps = asarray(op_grps)
+                    op_grps = asarray(op_grps, dtype=int)
                     for key in src_keys:
                         ops_mask = op_grps == key
                         if not ops_mask.any():

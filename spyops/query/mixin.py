@@ -36,7 +36,7 @@ from spyops.environment import ANALYSIS_SETTINGS, Extent
 from spyops.environment.core import HasZM, zm_config
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.extent import extent_from_feature_class
-from spyops.geometry.util import filter_features, get_validity, to_shapely
+from spyops.geometry.util import get_validity, to_shapely
 from spyops.geometry.wa.seg import segmentize
 from spyops.shared.constant import (
     DOT, DRID, EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES, TIMESTAMP)
@@ -284,11 +284,11 @@ class UnitTypeMixin:
         meters = array([getattr(unit, METERS_ATTR, nan)
                         for unit in units], dtype=float)
         if is_geodesic:
-            degrees = [(i, unit.value) for i, unit in enumerate(units)
-                       if isinstance(unit, DecimalDegrees)]
-            if not degrees:
+            dd = [(i, unit.value) for i, unit in enumerate(units)
+                  if isinstance(unit, DecimalDegrees)]
+            if not dd:
                 return meters
-            ids, values = zip(*degrees)
+            ids, values = zip(*dd)
             ids = array(ids, dtype=int)
             coordinates = get_coordinates(centroid(geoms[ids]))
             meters[ids] = degrees_to_meters(
@@ -796,19 +796,18 @@ class NearMixin:
         crs = get_crs_from_source(self.source)
         # noinspection unresolved-references
         srs_id = self.source.spatial_reference_system.srs_id
-        lines = asarray([segmentize(line, max_segment_length=dist)
-                         for line, dist in zip(lines, distances / 10.)])
+        lines = [segmentize(line, max_segment_length=dist)
+                 for line, dist in zip(lines, distances / 10.)]
+        lines = asarray(lines, dtype=object)
         # noinspection unresolved-references
         transformer = self._get_transformer_or_guess(self._distance_crs, crs)
         # noinspection unresolved-references
         transformer = make_transformer_function(
             self._get_target_shape_type(), has_z=False,
             has_m=False, transformer=transformer)
-        if transformer is None:
-            validity = ones_like(lines, dtype=bool)
-        else:
+        if not (skip := transformer is None):
             lines = transformer(lines)
-            validity = get_validity(lines, transformer=transformer)
+        validity = get_validity(lines, skip)
         lines = [LineString.from_wkb(line.wkb, srs_id=srs_id) for line in lines]
         return lines, validity
     # End _prepare_lines method
@@ -831,7 +830,8 @@ class NearMixin:
             query = self._make_query(operator, scratch, id_)
             fc = etl_source(query)
             if not len(fc):
-                return exclusive, array([]), array([]), []
+                return (exclusive, array([], dtype=object),
+                        array([], dtype=int), [])
             op_geoms, op_fids, op_grps = self._get_geoms_and_ids(fc, fields)
         return exclusive, op_geoms, op_fids, op_grps
     # End _get_operator_data method
@@ -911,7 +911,7 @@ class NearMixin:
                 geometries.extend(geoms)
         if not groups:
             groups = ones_like(geometries, dtype=int).tolist()
-        return asarray(geometries), array(fids, dtype=int), groups
+        return asarray(geometries, dtype=object), array(fids, dtype=int), groups
     # End _get_source_data method
 
     def _get_distance_transformer(self, feature_class: FeatureClass) \
@@ -975,7 +975,7 @@ class NearMixin:
             geoms.extend(geometries)
         if not groups:
             groups = ones_like(geoms, dtype=int).tolist()
-        return asarray(geoms), array(fids, dtype=int), groups
+        return asarray(geoms, dtype=object), array(fids, dtype=int), groups
     # End _get_geoms_and_ids method
 
     def _calculate_geodesic(self, distances: 'ndarray', coords: 'ndarray') \
