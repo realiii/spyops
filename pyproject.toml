@@ -41,3 +41,48 @@ include-package-data = true
 [tool.setuptools.packages.find]
 include = ["spyops*"]
 exclude = ["tests*", "compare*", "data*", "grids*"]
+
+[tool.pytest]
+minversion = "9.0"
+addopts = ["--strict-markers", "-m", "not (large or slow or benchmark)"]
+markers = [
+    "analysis: Analysis Tests",
+    "benchmark: Benchmark Tests",
+    "cartography: Cartography Tests",
+    "conversion: Conversion Tests",
+    "crs: Coordinate Reference System Tests",
+    "database: Database Tests",
+    "delimited: Delimited File Tests",
+    "editing: Editing Tests",
+    "element: Element Tests",
+    "environment: Environment / Analysis Settings Tests",
+    "extract: Extract Operations",
+    "feature_class: Feature Class Tests",
+    "features: Features Tests",
+    "field: Field Tests",
+    "general: General Tests",
+    "generalization: Generalization Tests",
+    "geometry: Geometry Tests",
+    "geopackage: GeoPackage Tests",
+    "gps: GPS Tests",
+    "index: Index Tests",
+    "json: JSON Tests",
+    "large: Large number of parameters",
+    "management: Data Management Tests",
+    "overlay: Overlay Tests",
+    "planarization: Planarization Tests",
+    "projections: Projections Tests",
+    "proximity: Proximity Tests",
+    "query: Query Tests",
+    "reclass: Reclassification Tests",
+    "sampling: Sampling Tests",
+    "slow: Slow Tests",
+    "statistics: Statistics Tests",
+    "table: Table Tests",
+    "threed: 3D Tests",
+    "transform: Transformation Tests",
+    "utility: Utility Tests",
+    "validation: Validation Tests",
+    "workspace: Workspace Tests",
+    "zm: ZM tests",
+]
