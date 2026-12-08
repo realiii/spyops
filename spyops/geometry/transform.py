@@ -11,14 +11,13 @@ function in spyops.crs.util.
 
 from typing import Callable, TYPE_CHECKING
 
-from fudgeo.enumeration import OnInvalid, ShapeType
+from fudgeo.enumeration import ShapeType
 from numpy import isfinite
 from shapely import get_rings
 from shapely.coordinates import get_coordinates
-from shapely.io import from_wkb
 
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import get_coords_and_slices, get_geoms
+from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms
 from spyops.shared.constant import SRS_ID_WKB
 
 
@@ -37,9 +36,8 @@ def transform_points(geoms: 'ndarray', transformer: 'Transformer',
     coords = get_coordinates(geoms, include_z=has_z, include_m=has_m)
     validity = _transform_coords(
         coords, transformer=transformer, include_vertical=include_vertical)
-    geometries = from_wkb([cls.from_tuple(values, srs_id=SRS_ID_WKB).wkb
-                           for values in coords],
-                          on_invalid=OnInvalid.fix.value)
+    points = [cls.from_tuple(values, srs_id=SRS_ID_WKB) for values in coords]
+    geometries = fix_geometries(points)
     geometries[~validity] = None
     return geometries
 # End transform_points function
@@ -101,7 +99,7 @@ def transform_multi_polygons(geoms: 'ndarray', transformer: 'Transformer',
     """
     Transform shapely MultiPolygons including Z and M values if present.
     """
-    wkb = []
+    polygons = []
     cls = FUDGEO_GEOMETRY_LOOKUP[ShapeType.multi_polygon][has_z, has_m]
     for geom in geoms:
         poly_coords = []
@@ -117,8 +115,8 @@ def transform_multi_polygons(geoms: 'ndarray', transformer: 'Transformer',
             if not rings:  # pragma: no cover
                 continue
             poly_coords.append(rings)
-        wkb.append(cls(poly_coords, srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        polygons.append(cls(poly_coords, srs_id=SRS_ID_WKB))
+    return fix_geometries(polygons)
 # End transform_multi_polygons function
 
 
@@ -132,9 +130,9 @@ def _transform_linear(geoms: 'ndarray', transformer: 'Transformer',
     coords, ids = get_coords_and_slices(geoms, include_z=has_z, include_m=has_m)
     validity = _transform_coords(
         coords, transformer=transformer, include_vertical=include_vertical)
-    return from_wkb([cls(coords[b:e][validity[b:e]], srs_id=SRS_ID_WKB).wkb
-                     for b, e in zip(ids[:-1], ids[1:])],
-                    on_invalid=OnInvalid.fix.value)
+    lines = [cls(coords[b:e][validity[b:e]], srs_id=SRS_ID_WKB)
+             for b, e in zip(ids[:-1], ids[1:])]
+    return fix_geometries(lines)
 # End _transform_linear function
 
 
@@ -144,16 +142,16 @@ def _transform_groups(geoms: 'ndarray', transformer: 'Transformer',
     """
     Transform Groups of Geometries
     """
-    wkb = []
+    groups = []
     cls = FUDGEO_GEOMETRY_LOOKUP[geom_type][has_z, has_m]
     for geom in geoms:
         coords, ids = get_coords_and_slices(
             getter(geom), include_z=has_z, include_m=has_m)
         validity = _transform_coords(
             coords, transformer=transformer, include_vertical=include_vertical)
-        wkb.append(cls([coords[b:e][validity[b:e]] for b, e in
-                        zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB).wkb)
-    return from_wkb(wkb, on_invalid=OnInvalid.fix.value)
+        groups.append(cls([coords[b:e][validity[b:e]]
+                           for b, e in zip(ids[:-1], ids[1:])], srs_id=SRS_ID_WKB))
+    return fix_geometries(groups)
 # End _transform_groups function
 
 
