@@ -39,8 +39,8 @@ def compare_feature_geometry(features: list[tuple], *,
                              z_tolerance: Z_TOL = None,
                              m_tolerance: M_TOL = None) -> list:
     """
-    Compare Feature Geometry, empty features are filtered out and not considered
-    in the comparison.
+    Compare Feature Geometry, empty features, Null features, and invalid features, are
+    filtered out and not considered in the comparison.
     """
     records = []
     features, geometries = to_shapely(
