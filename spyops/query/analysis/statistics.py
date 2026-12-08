@@ -399,6 +399,7 @@ class QuerySummarizeWithinFeatureClass(BaseQuerySelect):
         Get Source Data -- returning fudgeo geometry and FID integers, this
         will only be the features within the extent.
         """
+        # noinspection bad-context-manager
         with self.source.geopackage.connection as cin:
             cursor = cin.execute(self.select_only_fid)
             features = cursor.fetchall()
