@@ -9,13 +9,15 @@ from typing import Callable
 
 from fudgeo.enumeration import ShapeType
 from numpy import (
-    array, asarray, clip, column_stack, exp, linspace, ndarray, ones_like, zeros_like)
+    array, asarray, clip, column_stack, exp, linspace, ndarray, ones_like,
+    zeros_like)
 from numpy.linalg import norm, solve
 from shapely import get_rings
 from shapely.geometry.base import BaseGeometry
 
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms_iter
+from spyops.geometry.util import (
+    fix_geometries, get_coords_and_slices, get_geoms_iter)
 from spyops.shared.constant import EMPTY, SRS_ID_WKB
 from spyops.shared.hint import LINE, POLY
 

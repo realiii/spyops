@@ -32,10 +32,11 @@ from spyops.environment import ANALYSIS_SETTINGS, Extent, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
 from spyops.geometry.enumeration import DimensionOption
+from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.multi import build_dissolved
 from spyops.geometry.proximity import geodesic_buffer, planar_buffer
-from spyops.geometry.util import get_validity, to_shapely
+from spyops.geometry.util import get_validity
 from spyops.query.base import (
     AbstractQueryDissolve, AbstractSourceUpdateQuery, BaseQuerySelect,
     QueryFeatureIntermediate)
@@ -1361,7 +1362,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
         if not len(src_geoms):
             return
         src_keys = set(src_grps)
-        src_grps = asarray(src_grps, dtype=int)
+        src_grps = asarray(src_grps)
         finder = self._get_finder()
         kwargs = self._get_record_kwargs()
         fields = self._get_operator_fields()
@@ -1377,7 +1378,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
                         src_fids=src_fids, src_grps=src_grps, fields=fields)
                     if not len(op_geoms):
                         continue
-                    op_grps = asarray(op_grps, dtype=int)
+                    op_grps = asarray(op_grps)
                     for key in src_keys:
                         ops_mask = op_grps == key
                         if not ops_mask.any():

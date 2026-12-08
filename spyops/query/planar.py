@@ -21,8 +21,9 @@ from shapely.strtree import STRtree
 from spyops.environment.core import zm_config
 from spyops.environment.util import tolerance_scale_factor
 from spyops.geometry.config import geometry_config
+from spyops.geometry.format import to_shapely
 from spyops.geometry.planar import planarize
-from spyops.geometry.util import get_geoms_iter, to_shapely
+from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.vertex import get_midpoints
 from spyops.geometry.wa.poly import polygonize
 from spyops.query.base import AbstractSpatialAttribute

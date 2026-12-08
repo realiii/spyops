@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 
-from spyops.geometry.util import filter_features, to_shapely
+from spyops.geometry.format import to_shapely
 from spyops.geometry.wa.sp import set_precision
 from spyops.shared.records import extend_records
 

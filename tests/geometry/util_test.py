@@ -19,8 +19,8 @@ from shapely.geometry.polygon import LinearRing
 from spyops.geometry.enumeration import DimensionOption
 from spyops.geometry.util import (
     ring_area_and_centroid,
-    get_geoms, get_geoms_iter,
-    to_shapely)
+    get_geoms, get_geoms_iter)
+from spyops.geometry.format import to_shapely
 
 pytestmark = [mark.geometry]
 

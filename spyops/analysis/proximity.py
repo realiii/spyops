@@ -10,8 +10,8 @@ from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 
 from spyops.crs.enumeration import DistanceUnit, LengthUnit
+from spyops.geometry.format import to_shapely
 from spyops.geometry.proximity import build_voronoi
-from spyops.geometry.util import to_shapely
 from spyops.query.analysis.proximity import (
     QueryBufferDissolveAll, QueryBufferDissolveList, QueryBufferDissolveNone,
     QueryCreateThiessenPolygons, QueryGenerateNearTable,

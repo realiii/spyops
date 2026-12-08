@@ -17,7 +17,8 @@ from shapely import get_rings
 from shapely.coordinates import get_coordinates
 
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
-from spyops.geometry.util import fix_geometries, get_coords_and_slices, get_geoms
+from spyops.geometry.util import (
+    fix_geometries, get_coords_and_slices, get_geoms)
 from spyops.shared.constant import SRS_ID_WKB
 
 

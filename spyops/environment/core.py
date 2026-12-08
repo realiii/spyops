@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from fudgeo import FeatureClass, SpatialReferenceSystem
+from fudgeo.enumeration import OnInvalid
 from pyproj import CRS
 from pyproj.transformer import Transformer
 
@@ -17,13 +18,15 @@ from spyops.environment.enumeration import OutputMOption, OutputZOption
 from spyops.environment.geometry import _GeometryDimensions
 from spyops.environment.workspace import _Workspace
 from spyops.shared.hint import GPKG, XY_TOL
+from spyops.shared.util import check_str_enum
 
 
 class _AnalysisSettings:
     """
     Analysis Settings
     """
-    __slots__ = ['_overwrite', '_dimensions', '_workspace', '_coordinates']
+    __slots__ = ['_overwrite', '_on_invalid',
+                 '_dimensions', '_workspace', '_coordinates']
 
     def __init__(self) -> None:
         """
@@ -31,6 +34,7 @@ class _AnalysisSettings:
         """
         super().__init__()
         self._overwrite: bool = False
+        self._on_invalid: OnInvalid | None = None
         self._dimensions: _GeometryDimensions = _GeometryDimensions()
         self._workspace: _Workspace = _Workspace()
         self._coordinates: _Coordinates = _Coordinates()
@@ -167,6 +171,23 @@ class _AnalysisSettings:
     def output_coordinate_system(self, value: CRS | SpatialReferenceSystem | FeatureClass | None) -> None:
         self._coordinates.output = value
     # End output_coordinate_system property
+
+    @property
+    def on_invalid(self) -> OnInvalid | None:
+        """
+        On Invalid, handling for Geometry format Conversion
+        """
+        return self._on_invalid
+
+    @on_invalid.setter
+    def on_invalid(self, value: OnInvalid | None) -> None:
+        if value is not None:
+            try:
+                value = check_str_enum(value, OnInvalid)
+            except ValueError:
+                value = None
+        self._on_invalid = value
+    # End on_invalid property
 # End _AnalysisSettings class
 
 
