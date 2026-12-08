@@ -1361,7 +1361,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
         if not len(src_geoms):
             return
         src_keys = set(src_grps)
-        src_grps = asarray(src_grps, dtype=int)
+        src_grps = asarray(src_grps)
         finder = self._get_finder()
         kwargs = self._get_record_kwargs()
         fields = self._get_operator_fields()
@@ -1377,7 +1377,7 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
                         src_fids=src_fids, src_grps=src_grps, fields=fields)
                     if not len(op_geoms):
                         continue
-                    op_grps = asarray(op_grps, dtype=int)
+                    op_grps = asarray(op_grps)
                     for key in src_keys:
                         ops_mask = op_grps == key
                         if not ops_mask.any():
