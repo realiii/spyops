@@ -15,13 +15,6 @@ from spyops.analysis.proximity import (
     generate_origin_destination_links, multiple_buffer, near)
 from spyops.analysis.statistics import (
     frequency, statistics, summarize_within, tabulate_intersection)
-from spyops.crs.enumeration import AreaUnit, DistanceUnit, LengthUnit
-from spyops.crs.unit import (
-    DecimalDegrees, Degrees, Feet, FeetInternational, FeetUS, Kilometers,
-    Kilometres, Meters, Metres, Miles, MilesInternational, MilesUS,
-    NauticalMiles, NauticalMilesInternational, NauticalMilesUS, StatuteMiles,
-    USNauticalMiles, USSurveyFeet, USSurveyMiles, USSurveyYards, Yards,
-    YardsInternational, YardsUS)
 from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, BufferTypeOption, DissolveOption,
     EndOption, OutputTypeOption, SearchRadiusOption, SideOption)
@@ -32,6 +25,13 @@ from spyops.shared.stats import (
     Mean, Median, Min, Minimum, Mode, Most, MostCommon, Outliers, Q1, Q3, Range,
     Skew, Skewness, StandardDeviation, StdDev, Sum, Summation, ThirdQuartile,
     Unique, Var, Variance, Variation)
+from spyops.unit.enumeration import AreaUnit, DistanceUnit, LengthUnit
+from spyops.unit.linear import (
+    DecimalDegrees, Degrees, Feet, FeetInternational, FeetUS, Kilometers,
+    Kilometres, Meters, Metres, Miles, MilesInternational, MilesUS,
+    NauticalMiles, NauticalMilesInternational, NauticalMilesUS, StatuteMiles,
+    USNauticalMiles, USSurveyFeet, USSurveyMiles, USSurveyYards, Yards,
+    YardsInternational, YardsUS)
 
 
 __all__ = [

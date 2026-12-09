@@ -19,7 +19,6 @@ from pyproj import CRS
 from shapely import Polygon, Point as ShapelyPoint, LineString, MultiPoint
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.environment.core import HasZM, ZMConfig
 from spyops.query.base import (
     AbstractQueryFeatureClassesPolygon, AbstractQueryGroup, AbstractSourceQuery,
@@ -32,6 +31,7 @@ from spyops.shared.enumeration import (
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, POINT_TYPE,
     SORT_FIELDS, XY_TOL)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 class QueryMultiPartToSinglePart(AbstractSourceQuery):

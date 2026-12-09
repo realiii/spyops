@@ -23,10 +23,7 @@ from shapely.linear import shortest_line
 from shapely.measurement import length
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.crs.transform import make_transformer_function
-from spyops.crs.unit import (
-    DISTANCE_UNIT_LUT, Meters, get_unit_name, unit_factory)
 from spyops.crs.util import crs_from_srs
 from spyops.environment import ANALYSIS_SETTINGS, Extent, Setting
 from spyops.environment.context import Swap
@@ -55,6 +52,9 @@ from spyops.shared.keywords import (
     CRS_KEY, END_OPTION, GROUP_VALUE, INCLUDE_LINE, RESOLUTION, SHAPE_TYPE_KEY,
     SIDE_OPTION)
 from spyops.shared.util import get_smallest_indexes, is_empty_or_none
+from spyops.unit.enumeration import DistanceUnit, LengthUnit
+from spyops.unit.linear import DISTANCE_UNIT_LUT, Meters
+from spyops.unit.util import get_unit_name, unit_factory
 
 
 if TYPE_CHECKING:  # pragma: no cover

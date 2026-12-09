@@ -11,8 +11,6 @@ from warnings import warn
 from fudgeo import Field
 from fudgeo.enumeration import FieldType
 
-from spyops.crs.unit import (
-    DecimalDegrees, LinearUnit, unit_factory, unit_from_number)
 from spyops.geometry.validate import (
     check_dimension, check_zm, get_geometry_dimension, get_geometry_zm)
 from spyops.shared.constant import PADDED_PIPE, SKIP_FILE_PREFIXES
@@ -26,6 +24,8 @@ from spyops.shared.hint import ELEMENT, NAMES
 from spyops.shared.sort import AbstractSortField
 from spyops.shared.stats import AbstractStatisticField
 from spyops.shared.util import safe_float
+from spyops.unit.linear import DecimalDegrees, LinearUnit
+from spyops.unit.util import unit_factory, unit_from_number
 from spyops.validation.base import AbstractValidate, AbstractValidateType
 
 

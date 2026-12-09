@@ -9,7 +9,6 @@ from fudgeo.context import ExecuteMany
 
 from spyops.analysis.util import (
     _combine_inputs, _summarize_by_class, _summarize_by_feature)
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.query.analysis.statistics import (
     QueryFrequency, QueryStatistics, QuerySummarizeWithinFeatureClass,
     QuerySummarizeWithinTable, QueryTabulateIntersection)
@@ -23,6 +22,7 @@ from spyops.shared.keywords import (
     LENGTH_UNIT, OPERATOR, SOURCE, STATS_FIELDS_ARG, TARGET, TARGET_TABLE)
 from spyops.shared.records import bulk_records, insert_many_features
 from spyops.shared.stats import Least, Most
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.validation import (
     validate_field, validate_geometry_dimension,
     validate_operator_feature_class, validate_overwrite_input,

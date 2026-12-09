@@ -4,7 +4,6 @@ Package Initialization
 """
 
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.management.feature_class import (
     create_feature_class, recalculate_feature_class_extent)
 from spyops.management.features import (
@@ -51,6 +50,7 @@ from spyops.shared.stats import (
     Mean, Median, Min, Minimum, Mode, Most, MostCommon, Outliers, Q1, Q3, Range,
     Skew, Skewness, StandardDeviation, StdDev, Sum, Summation, ThirdQuartile,
     Unique, Var, Variance, Variation)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 __all__ = [

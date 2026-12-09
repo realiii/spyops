@@ -9,7 +9,7 @@ from pytest import approx, mark
 
 from spyops.crs.constant import WGS84
 from spyops.crs.transform import get_transform_best_guess
-from spyops.crs.unit import get_unit_name
+from spyops.unit.util import get_unit_name
 from spyops.crs.util import get_crs_from_source, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.context import Swap

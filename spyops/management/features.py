@@ -14,7 +14,6 @@ from fudgeo.enumeration import ShapeType
 from fudgeo.util import get_extent
 from pyproj import CRS
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.util import get_crs_from_source
 from spyops.geometry.check import check_feature_class_geometry
 from spyops.geometry.enumeration import DimensionOption
@@ -49,6 +48,7 @@ from spyops.shared.hint import (
     SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
     etl_source, extend_records, insert_many_features)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.validation import (
     validate_coordinate_system, validate_feature_classes, validate_field,
     validate_geometry_group_option, validate_group_option,

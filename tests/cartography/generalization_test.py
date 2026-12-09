@@ -12,7 +12,7 @@ from pytest import mark
 from spyops.cartography import (
     simplify_line, simplify_polygon, smooth_line,
     smooth_polygon)
-from spyops.crs.unit import Meters
+from spyops.unit.linear import Meters
 from spyops.environment import OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import add_field, calculate_geometry_attributes

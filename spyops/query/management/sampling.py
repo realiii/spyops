@@ -14,7 +14,6 @@ from fudgeo.enumeration import ShapeType
 from numpy import arange, array, cumsum, isfinite, isnan
 from shapely.measurement import length as length_
 
-from spyops.crs.unit import UNIT_CLASS_MAP, get_unit_name, unit_factory
 from spyops.crs.util import crs_from_srs
 from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.distance import (
@@ -32,6 +31,8 @@ from spyops.shared.field import (
     SEQ_NUM, get_geometry_column_name, make_field_names)
 from spyops.shared.hint import FIELDS, PLACEMENT, UNIT
 from spyops.shared.util import nada, safe_float
+from spyops.unit.linear import UNIT_CLASS_MAP
+from spyops.unit.util import get_unit_name, unit_factory
 
 
 if TYPE_CHECKING:  # pragma: no cover

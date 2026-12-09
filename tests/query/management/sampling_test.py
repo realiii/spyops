@@ -18,7 +18,7 @@ from shapely.geometry.polygon import Polygon
 from shapely.measurement import length
 
 from spyops.crs.constant import WGS84
-from spyops.crs.unit import DecimalDegrees, Feet, Kilometers, Meters
+from spyops.unit.linear import DecimalDegrees, Feet, Kilometers, Meters
 from spyops.crs.util import crs_from_srs
 from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.util import get_geoms

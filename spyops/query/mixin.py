@@ -24,12 +24,8 @@ from shapely.creation import box
 from shapely.linear import shortest_line
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import LengthUnit
 from spyops.crs.transform import make_transformer_function
-from spyops.crs.unit import (
-    DecimalDegrees, LinearUnit, UNIT_CLASS_MAP, degrees_to_meters,
-    get_linear_unit_conversion_factor, get_unit_conversion, get_unit_name,
-    unit_factory)
+from spyops.crs.unit import degrees_to_meters
 from spyops.crs.util import (
     crs_from_srs, get_crs_from_source, get_equidistant_from_extent, xy_to_dd)
 from spyops.environment import ANALYSIS_SETTINGS, Extent
@@ -41,7 +37,6 @@ from spyops.geometry.util import get_validity
 from spyops.geometry.wa.seg import segmentize
 from spyops.shared.constant import (
     DOT, DRID, EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES, TIMESTAMP)
-
 from spyops.shared.database import (
     add_aggregates, check_same_element, remove_aggregates)
 from spyops.shared.enumeration import SearchRadiusOption
@@ -56,6 +51,11 @@ from spyops.shared.keywords import (
     GROUP_VALUE, INCLUDE_LINE, METERS_ATTR, VALUE_ATTR)
 from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, TEMP_SCHEMA
+from spyops.unit.enumeration import LengthUnit
+from spyops.unit.linear import DecimalDegrees, LinearUnit, UNIT_CLASS_MAP
+from spyops.unit.util import (
+    get_linear_unit_conversion_factor, get_unit_conversion, get_unit_name,
+    unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover

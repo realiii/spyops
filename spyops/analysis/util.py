@@ -14,7 +14,6 @@ from fudgeo.enumeration import FieldType, ShapeType
 from numpy import concatenate
 from shapely import STRtree, difference
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.context import Swap
@@ -44,6 +43,7 @@ from spyops.shared.sql import SQL_NO_ID
 from spyops.shared.stats import Count
 from spyops.shared.util import (
     element_names, make_unique_name, make_valid_table_name)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 if TYPE_CHECKING:  # pragma: no cover

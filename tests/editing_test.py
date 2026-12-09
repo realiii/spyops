@@ -8,7 +8,7 @@ from fudgeo import Field
 from fudgeo.enumeration import FieldType
 from pytest import approx, mark
 
-from spyops.crs.unit import DecimalDegrees, Feet, Meters
+from spyops.unit.linear import DecimalDegrees, Feet, Meters
 from spyops.editing import densify, erase_point, flip, generalize
 from spyops.management import add_field, calculate_geometry_attributes
 from spyops.shared.enumeration import GeometryAttribute

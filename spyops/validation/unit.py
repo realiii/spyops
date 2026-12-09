@@ -10,10 +10,7 @@ from typing import Any, Callable, TYPE_CHECKING
 from bottleneck import nanmean
 from numpy import array
 
-from spyops.crs.unit import (
-    DecimalDegrees, LinearUnit, degrees_to_meters,
-    get_linear_unit_conversion_factor,
-    get_unit_name, unit_factory, unit_from_number)
+from spyops.crs.unit import degrees_to_meters
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.util import tolerance_scale_factor
@@ -22,6 +19,10 @@ from spyops.shared.constant import METRE
 from spyops.shared.hint import UNIT, UNIT_TOLERANCE
 from spyops.shared.keywords import METERS_ATTR, VALUE_ATTR
 from spyops.validation.base import AbstractValidate
+from spyops.unit.linear import DecimalDegrees, LinearUnit
+from spyops.unit.util import (
+    get_linear_unit_conversion_factor, get_unit_name, unit_factory,
+    unit_from_number)
 
 
 if TYPE_CHECKING:  # pragma: no cover

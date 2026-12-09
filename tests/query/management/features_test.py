@@ -16,7 +16,7 @@ from pytest import approx, mark, raises
 from shapely.strtree import STRtree
 
 from spyops.crs.constant import WGS84
-from spyops.crs.enumeration import AreaUnit, LengthUnit
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.environment import Extent, Setting
 from spyops.environment.context import Swap
 from spyops.geometry.config import GeometryConfig

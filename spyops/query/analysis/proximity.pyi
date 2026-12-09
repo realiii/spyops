@@ -15,7 +15,6 @@ from fudgeo.enumeration import ShapeType
 from numpy import ndarray
 from shapely import MultiPolygon, Polygon
 
-from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.environment.core import ZMConfig
 from spyops.query.base import (
     AbstractQueryDissolve, AbstractSourceUpdateQuery,
@@ -25,6 +24,7 @@ from spyops.shared.enumeration import (
     BufferTypeOption, EndOption, SearchRadiusOption, SideOption)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, NAMES, OPT_FIELD, UNIT, XY_TOL)
+from spyops.unit.enumeration import DistanceUnit, LengthUnit
 
 
 

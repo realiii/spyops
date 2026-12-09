@@ -24,7 +24,6 @@ from shapely.constructive import split
 from shapely.coordinates import get_coordinates
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.transform import make_transformer_function
 from spyops.crs.util import get_crs_from_source, srs_from_crs
 from spyops.environment import ANALYSIS_SETTINGS, Setting
@@ -68,6 +67,7 @@ from spyops.shared.hint import (
     SORT_FIELDS, XY_TOL)
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY, SRS_ID_KEY
 from spyops.shared.sql import SQL_ALL_ID
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 if TYPE_CHECKING:  # pragma: no cover

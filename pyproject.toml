@@ -81,6 +81,7 @@ markers = [
     "table: Table Tests",
     "threed: 3D Tests",
     "transform: Transformation Tests",
+    "unit: Unit Conversion Tests",
     "utility: Utility Tests",
     "validation: Validation Tests",
     "workspace: Workspace Tests",
