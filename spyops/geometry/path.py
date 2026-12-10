@@ -41,10 +41,10 @@ def _to_ecef(*, a: float, es: float, lon: float, lat: float) -> 'ndarray':
     lat = radians(lat)
     sin_lat = sin(lat)
     cos_lat = cos(lat)
-    prime_vertical = a / sqrt(1 - es * sin_lat ** 2)
+    prime_vertical = a / sqrt(1. - es * sin_lat ** 2)
     return array([prime_vertical * cos_lat * cos(lon),
                   prime_vertical * cos_lat * sin(lon),
-                  prime_vertical * (1 - es) * sin_lat], dtype=float)
+                  prime_vertical * (1. - es) * sin_lat], dtype=float)
 # End _to_ecef function
 
 
@@ -119,31 +119,34 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     second_direction = in_plane / in_plane_length
     central_angle = atan2(in_plane_length, along_first)
 
-    points = [(lon1, lat1)]
+    points = []
     for i in range(1, count - 1):
         angle = central_angle * i / (count - 1)
         direction = cos(angle) * first_direction + sin(angle) * second_direction
-        scale = 1 / sqrt((direction[0] / semi_major) ** 2
-                         + (direction[1] / semi_major) ** 2
-                         + (direction[2] / (semi_major * (1 - flattening))) ** 2)
-        xyz = scale * direction
-        longitude = (degrees(atan2(xyz[1], xyz[0])) + 180) % 360 - 180
-        horizontal = hypot(xyz[0], xyz[1])
-        latitude = atan2(xyz[2], horizontal * (1 - es))
+        xd, yd, zd = direction
+        x, y, z = direction / sqrt((xd / semi_major) ** 2 + (
+                yd / semi_major) ** 2 + (
+                zd / (semi_major * (1. - flattening))) ** 2)
+        lon = (degrees(atan2(y, x)) + 180) % 360 - 180
+        horizontal = hypot(x, y)
+        lat = atan2(z, horizontal * (1. - es))
         for _ in range(10):
-            sin_latitude = sin(latitude)
-            prime_vertical = (semi_major / sqrt(
-                1 - es * sin_latitude ** 2))
-            next_latitude = atan2(
-                xyz[2] + es * prime_vertical * sin_latitude,
-                horizontal)
-            if abs(next_latitude - latitude) < 1e-15:
-                latitude = next_latitude
+            sin_lat = sin(lat)
+            prime_vertical = (semi_major / sqrt(1 - es * sin_lat ** 2))
+            next_lat = atan2(z + es * prime_vertical * sin_lat, horizontal)
+            lat = next_lat
+            if abs(next_lat - lat) < 1e-15:
                 break
-            latitude = next_latitude
-        points.append((longitude, degrees(latitude)))
-    points.append((lon2, lat2))
-    return array(points, dtype=float)
+        points.append((lon, degrees(lat)))
+
+    xy = full((len(points) + 2, 2), fill_value=nan, dtype=float)
+    xy[0] = (lon1, lat1)
+    if points:
+        longitudes, latitudes = zip(*points)
+        xy[1:-1][:, 0] = longitudes
+        xy[1:-1][:, 1] = latitudes
+    xy[-1] = (lon2, lat2)
+    return xy
 # End great_elliptic function
 
 
