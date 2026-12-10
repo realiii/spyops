@@ -31,8 +31,7 @@ def _iso_latitude(latitude: Union[float, 'ndarray'],
 # End _iso_latitude function
 
 
-def _to_ecef(*, a: float, es: float, lon: float, lat: float) \
-        -> tuple[float, float, float]:
+def _to_ecef(*, a: float, es: float, lon: float, lat: float) -> 'ndarray':
     """
     Convert a Latitude / Longitude pair to Earth Centered Earth Fixed (ECEF)
     coordinates for a specific ellipsoid (using semi major axis and
@@ -43,9 +42,9 @@ def _to_ecef(*, a: float, es: float, lon: float, lat: float) \
     sin_lat = sin(lat)
     cos_lat = cos(lat)
     prime_vertical = a / sqrt(1 - es * sin_lat ** 2)
-    return (prime_vertical * cos_lat * cos(lon),
-            prime_vertical * cos_lat * sin(lon),
-            prime_vertical * (1 - es) * sin_lat)
+    return array([prime_vertical * cos_lat * cos(lon),
+                  prime_vertical * cos_lat * sin(lon),
+                  prime_vertical * (1 - es) * sin_lat], dtype=float)
 # End _to_ecef function
 
 
@@ -96,24 +95,20 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     """
     if count <= 2:
         return array([(lon1, lat1), (lon2, lat2)], dtype=float)
-
     es = geod.es
     semi_major = geod.a
     flattening = geod.f
-
     first = _to_ecef(a=semi_major, es=es, lon=lon1, lat=lat1)
     last = _to_ecef(a=semi_major, es=es, lon=lon2, lat=lat2)
-    difference = tuple(b - a for a, b in zip(first, last))
+    difference = last - first
     if sqrt(dot(difference, difference)) < 1e-7:
         return array([(lon1, lat1), (lon2, lat2)], dtype=float)
-
     first_length = sqrt(dot(first, first))
     last_length = sqrt(dot(last, last))
-    first_direction = tuple(value / first_length for value in first)
-    last_direction = tuple(value / last_length for value in last)
+    first_direction = first / first_length
+    last_direction = last / last_length
     along_first = dot(last_direction, first_direction)
-    in_plane = tuple(value - along_first * axis
-                     for value, axis in zip(last_direction, first_direction))
+    in_plane = last_direction - along_first * first_direction
     in_plane_length = sqrt(dot(in_plane, in_plane))
     if in_plane_length < 1e-14:
         if along_first <= 0:
@@ -121,18 +116,17 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
                  category=GeodeticPathWarning,
                  skip_file_prefixes=SKIP_FILE_PREFIXES)
         return array([(lon1, lat1), (lon2, lat2)], dtype=float)
-    second_direction = tuple(value / in_plane_length for value in in_plane)
+    second_direction = in_plane / in_plane_length
     central_angle = atan2(in_plane_length, along_first)
 
     points = [(lon1, lat1)]
     for i in range(1, count - 1):
         angle = central_angle * i / (count - 1)
-        direction = tuple(cos(angle) * axis + sin(angle) * other
-                          for axis, other in zip(first_direction, second_direction))
+        direction = cos(angle) * first_direction + sin(angle) * second_direction
         scale = 1 / sqrt((direction[0] / semi_major) ** 2
                          + (direction[1] / semi_major) ** 2
                          + (direction[2] / (semi_major * (1 - flattening))) ** 2)
-        xyz = tuple(scale * value for value in direction)
+        xyz = scale * direction
         longitude = (degrees(atan2(xyz[1], xyz[0])) + 180) % 360 - 180
         horizontal = hypot(xyz[0], xyz[1])
         latitude = atan2(xyz[2], horizontal * (1 - es))
