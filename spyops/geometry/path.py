@@ -54,8 +54,9 @@ def loxodrome(geod: 'Geod', *, lon1: float, lat1: float,
     Return equally spaced points along the shortest loxodrome (rhumb line).
     Coordinates are in degrees, minimum count is 2 (just returns the endpoints).
     """
+    edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
     if count <= 2:
-        return array([(lon1, lat1), (lon2, lat2)], dtype=float)
+        return edge_case
     ecc = sqrt(geod.es)
     delta_lon = (lon2 - lon1 + 180) % 360 - 180
     psi1 = _iso_latitude(lat1, ecc)
@@ -77,10 +78,10 @@ def loxodrome(geod: 'Geod', *, lon1: float, lat1: float,
             dist=portions * meridian_distance)
         lon_portions = (_iso_latitude(latitudes, ecc) - psi1) / delta_psi
     xy = full((count, 2), fill_value=nan, dtype=float)
-    xy[0] = (lon1, lat1)
+    xy[0] = edge_case[0]
     xy[1:-1][:, 0] = (lon1 + delta_lon * lon_portions + 180) % 360 - 180
     xy[1:-1][:, 1] = latitudes
-    xy[-1] = (lon2, lat2)
+    xy[-1] = edge_case[-1]
     return xy
 # End loxodrome function
 
