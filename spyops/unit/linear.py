@@ -4,7 +4,7 @@ Linear Units
 """
 
 
-from typing import Self, Type
+from typing import Any, Type
 
 from spyops.shared.constant import EMPTY, SPACE, UNDERSCORE
 from spyops.shared.hint import UNIT
@@ -39,13 +39,14 @@ class LinearUnit:
         return f'{self.__class__.__name__}({self.value})'
     # End repr built-in
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """
         Equals Override
         """
-        if not isinstance(other, self.__class__):
+        if not isinstance(other, LinearUnit):
             return NotImplemented
-        return self.value == other.value and self.unit == other.unit
+        return (self.value == other.value and self.unit == other.unit) or (
+                self.meters == other.meters)
     # End eq built-in
 
     @property
@@ -238,11 +239,11 @@ class DecimalDegrees:
         return f'{self.__class__.__name__}({self.value})'
     # End repr built-in
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """
         Equals Override
         """
-        if not isinstance(other, self.__class__):
+        if not isinstance(other, DecimalDegrees):
             return NotImplemented
         return self.value == other.value
     # End eq built-in

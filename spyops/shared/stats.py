@@ -582,11 +582,11 @@ class AbstractStatisticField(metaclass=ABCMeta):
         self._stat: Statistic = stat
     # End init built-in
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """
         Equals Override
         """
-        if not isinstance(other, self.__class__):  # pragma: no cover
+        if not isinstance(other, AbstractStatisticField):  # pragma: no cover
             return NotImplemented
         return self.field == other.field and self.statistic == other.statistic
     # End eq built-in
