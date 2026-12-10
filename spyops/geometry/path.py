@@ -9,12 +9,11 @@ from typing import TYPE_CHECKING, Union
 from warnings import warn
 
 from numpy import (
-    arange, arcsinh, arctanh, array, atan2, cos, degrees, full, full_like,
+    arange, arcsinh, arctanh, array, atan2, cos, degrees, dot, full, full_like,
     hypot, radians, sin, sqrt, tan, zeros_like)
 
 from spyops.shared.constant import SKIP_FILE_PREFIXES
 from spyops.shared.exception import GeodeticPathWarning
-from spyops.shared.hint import VALUES
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -30,14 +29,6 @@ def _iso_latitude(latitude: Union[float, 'ndarray'],
     phi = radians(latitude)
     return arcsinh(tan(phi)) - eccentricity * arctanh(eccentricity * sin(phi))
 # End _iso_latitude function
-
-
-def _dot(first: VALUES, second: VALUES) -> float:
-    """
-    Dot Product
-    """
-    return sum(a * b for a, b in zip(first, second))
-# End _dot function
 
 
 def _to_ecef(*, a: float, es: float, lon: float, lat: float) \
@@ -113,17 +104,17 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     first = _to_ecef(a=semi_major, es=es, lon=lon1, lat=lat1)
     last = _to_ecef(a=semi_major, es=es, lon=lon2, lat=lat2)
     difference = tuple(b - a for a, b in zip(first, last))
-    if sqrt(_dot(difference, difference)) < 1e-7:
+    if sqrt(dot(difference, difference)) < 1e-7:
         return array([(lon1, lat1), (lon2, lat2)], dtype=float)
 
-    first_length = sqrt(_dot(first, first))
-    last_length = sqrt(_dot(last, last))
+    first_length = sqrt(dot(first, first))
+    last_length = sqrt(dot(last, last))
     first_direction = tuple(value / first_length for value in first)
     last_direction = tuple(value / last_length for value in last)
-    along_first = _dot(last_direction, first_direction)
+    along_first = dot(last_direction, first_direction)
     in_plane = tuple(value - along_first * axis
                      for value, axis in zip(last_direction, first_direction))
-    in_plane_length = sqrt(_dot(in_plane, in_plane))
+    in_plane_length = sqrt(dot(in_plane, in_plane))
     if in_plane_length < 1e-14:
         if along_first <= 0:
             warn('antipodal endpoints do not define a unique great ellipse',
