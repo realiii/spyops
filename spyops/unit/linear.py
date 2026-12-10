@@ -77,6 +77,7 @@ class LinearUnit:
         if self.value is None:
             return None
         from spyops.unit.util import get_unit_conversion
+        # noinspection unsupported-operator
         return self.value * get_unit_conversion(
             from_unit=self.unit, to_unit=LengthUnit.METERS)
     # End meters property
