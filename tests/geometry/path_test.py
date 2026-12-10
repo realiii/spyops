@@ -9,7 +9,7 @@ from pytest import mark, approx
 from pyproj import Geod
 
 from spyops.crs.constant import WGS84
-from spyops.geometry.path import loxodrome, _isometric_latitude
+from spyops.geometry.path import loxodrome, _iso_latitude
 
 
 pytestmark = [mark.geometry]
@@ -33,17 +33,21 @@ class TestLoxodrome:
         End     1.00	    60.0000° N	80.0000° E	4,394.20 nm
         """
         count = 7
-        points = loxodrome(WGS84.get_geod(), lon1=10, lat1=10, lon2=80, lat2=60,
-                           count=count)
-        assert points[0] == (10, 10)
-        assert points[-1] == (80, 60)
+        lon1 = 10
+        lat1 = 10
+        lon2 = 80
+        lat2 = 60
+        points = loxodrome(WGS84.get_geod(), lon1=lon1, lat1=lat1,
+                           lon2=lon2, lat2=lat2, count=count)
+        assert points[0].tolist() == [lon1, lat1]
+        assert points[-1].tolist() == [lon2, lat2]
         eccentricity = sqrt(WGS84.get_geod().es)
-        slopes = [(lon - 10) / (_isometric_latitude(lat, eccentricity) -
-                                _isometric_latitude(10, eccentricity))
+        slopes = [(lon - lon1) / (_iso_latitude(lat, eccentricity) -
+                                  _iso_latitude(lat1, eccentricity))
                   for lon, lat in points[1:]]
         assert slopes == approx([slopes[0]] * (count - 1))
         geod = Geod(ellps='WGS84')
-        distances = [geod.inv(0, 10, 0, lat)[2] for _, lat in points]
+        distances = [geod.inv(0, lat1, 0, lat)[2] for _, lat in points]
         assert distances == approx(
             [distances[-1] * i / (count - 1) for i in range(count)], abs=1e-6)
     # End test_oblique method
@@ -63,8 +67,11 @@ class TestLoxodrome:
     # End test_special_routes method
 
     def test_two_endpoints(self):
+        expected = [[180, 10], [-180, 20]]
         assert loxodrome(WGS84.get_geod(), lon1=180, lat1=10,
-                         lon2=-180, lat2=20, count=0) == [(180, 10), (-180, 20)]
+                         lon2=-180, lat2=20, count=0).tolist() == expected
+        assert loxodrome(WGS84.get_geod(), lon1=180, lat1=10,
+                         lon2=-180, lat2=20, count=2).tolist() == expected
     # End test_two_endpoints method
 
     @mark.parametrize(('lat1', 'lat2'), [
