@@ -89,5 +89,16 @@ class DistanceUnit(StrEnum):
 # End DistanceUnit class
 
 
+class AngleUnit(StrEnum):
+    """
+    Angle Unit
+    """
+    DEGREES = auto()
+    RADIANS = auto()
+    GRADIANS = auto()
+    MILS = auto()
+# End AngleUnit class
+
+
 if __name__ == '__main__':  # pragma: no cover
     pass
