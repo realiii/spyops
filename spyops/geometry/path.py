@@ -94,8 +94,9 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     the plane through the Earth's center and both endpoint ECEF positions.
     Input coordinates are in decimal degrees
     """
+    edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
     if count <= 2:
-        return array([(lon1, lat1), (lon2, lat2)], dtype=float)
+        return edge_case
     es = geod.es
     semi_major = geod.a
     flattening = geod.f
@@ -103,7 +104,7 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     last = _to_ecef(a=semi_major, es=es, lon=lon2, lat=lat2)
     difference = last - first
     if sqrt(dot(difference, difference)) < 1e-7:
-        return array([(lon1, lat1), (lon2, lat2)], dtype=float)
+        return edge_case
     first_length = sqrt(dot(first, first))
     last_length = sqrt(dot(last, last))
     first_direction = first / first_length
@@ -116,7 +117,7 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
             warn('antipodal endpoints do not define a unique great ellipse',
                  category=GeodeticPathWarning,
                  skip_file_prefixes=SKIP_FILE_PREFIXES)
-        return array([(lon1, lat1), (lon2, lat2)], dtype=float)
+        return edge_case
     second_direction = in_plane / in_plane_length
     central_angle = atan2(in_plane_length, along_first)
 
