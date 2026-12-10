@@ -105,10 +105,8 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     difference = last - first
     if sqrt(dot(difference, difference)) < 1e-7:
         return edge_case
-    first_length = sqrt(dot(first, first))
-    last_length = sqrt(dot(last, last))
-    first_direction = first / first_length
-    last_direction = last / last_length
+    first_direction = first / sqrt(dot(first, first))
+    last_direction = last / sqrt(dot(last, last))
     along_first = dot(last_direction, first_direction)
     in_plane = last_direction - along_first * first_direction
     in_plane_length = sqrt(dot(in_plane, in_plane))
@@ -118,36 +116,30 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
                  category=GeodeticPathWarning,
                  skip_file_prefixes=SKIP_FILE_PREFIXES)
         return edge_case
-    second_direction = in_plane / in_plane_length
-    central_angle = atan2(in_plane_length, along_first)
+    angles = atan2(in_plane_length, along_first) * (
+            arange(1, count - 1, dtype=float) / (count - 1))
+    directions = (cos(angles)[:, None] * first_direction +
+                  sin(angles)[:, None] * (in_plane / in_plane_length))
+    xd, yd, zd = directions.T
+    scale = sqrt((xd / semi_major) ** 2 + (yd / semi_major) ** 2 +
+                 (zd / (semi_major * (1. - flattening))) ** 2)
+    x, y, z = (directions / scale[:, None]).T
+    horizontal = hypot(x, y)
+    latitudes = atan2(z, horizontal * (1. - es))
+    for _ in range(10):
+        sin_lat = sin(latitudes)
+        prime_vertical = semi_major / sqrt(1 - es * sin_lat ** 2)
+        next_latitudes = atan2(z + es * prime_vertical * sin_lat, horizontal)
+        if (abs(next_latitudes - latitudes) < 1e-15).all():
+            latitudes = next_latitudes
+            break
+        latitudes = next_latitudes
 
-    points = []
-    for i in range(1, count - 1):
-        angle = central_angle * i / (count - 1)
-        direction = cos(angle) * first_direction + sin(angle) * second_direction
-        xd, yd, zd = direction
-        x, y, z = direction / sqrt((xd / semi_major) ** 2 + (
-                yd / semi_major) ** 2 + (
-                zd / (semi_major * (1. - flattening))) ** 2)
-        lon = (degrees(atan2(y, x)) + 180) % 360 - 180
-        horizontal = hypot(x, y)
-        lat = atan2(z, horizontal * (1. - es))
-        for _ in range(10):
-            sin_lat = sin(lat)
-            prime_vertical = (semi_major / sqrt(1 - es * sin_lat ** 2))
-            next_lat = atan2(z + es * prime_vertical * sin_lat, horizontal)
-            lat = next_lat
-            if abs(next_lat - lat) < 1e-15:
-                break
-        points.append((lon, degrees(lat)))
-
-    xy = full((len(points) + 2, 2), fill_value=nan, dtype=float)
-    xy[0] = (lon1, lat1)
-    if points:
-        longitudes, latitudes = zip(*points)
-        xy[1:-1][:, 0] = longitudes
-        xy[1:-1][:, 1] = latitudes
-    xy[-1] = (lon2, lat2)
+    xy = full((count, 2), fill_value=nan, dtype=float)
+    xy[0] = edge_case[0]
+    xy[1:-1, 0] = (degrees(atan2(y, x)) + 180) % 360 - 180
+    xy[1:-1, 1] = degrees(latitudes)
+    xy[-1] = edge_case[-1]
     return xy
 # End great_elliptic function
 
