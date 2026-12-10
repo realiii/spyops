@@ -95,6 +95,13 @@ class InvalidAreaOfInterestError(OperationsError):
 # End InvalidAreaOfInterestError class
 
 
+class GeodeticPathWarning(OperationsWarning):
+    """
+    Geodetic Path Warning
+    """
+# End GeodeticPathWarning class
+
+
 class BadExtentWarning(OperationsWarning):
     """
     Bad Extent Warning
