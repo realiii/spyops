@@ -136,7 +136,6 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
             latitudes = next_latitudes
             break
         latitudes = next_latitudes
-
     xy = full((count, 2), fill_value=nan, dtype=float)
     xy[0] = edge_case[0]
     xy[1:-1, 0] = (degrees(atan2(y, x)) + 180) % 360 - 180
