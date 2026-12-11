@@ -52,7 +52,8 @@ def loxodrome(geod: 'Geod', *, lon1: float, lat1: float,
               lon2: float, lat2: float, count: int) -> 'ndarray':
     """
     Return equally spaced points along the shortest loxodrome (rhumb line).
-    Coordinates are in degrees, minimum count is 2 (just returns the endpoints).
+    Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
+    the endpoints).
     """
     edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
     if count <= 2:
@@ -92,7 +93,8 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     Return points at uniform central-angle intervals along a great ellipse
     (great circle). The great ellipse is the intersection of the ellipsoid with
     the plane through the Earth's center and both endpoint ECEF positions.
-    Input coordinates are in decimal degrees
+    Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
+    the endpoints).
     """
     edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
     if count <= 2:
