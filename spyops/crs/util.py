@@ -389,12 +389,14 @@ def _get_srs_id(geopackage: GPKG, wkt: str) -> int:
     Get SRS ID
     """
     stub = """SELECT max(srs_id) AS MAX_ID FROM gpkg_spatial_ref_sys"""
+    # noinspection bad-context-manager
     with geopackage.connection as cin:
         cursor = cin.execute(f'{stub} WHERE definition = ?', (wkt,))
         # NOTE this unpacking works because we are using an aggregate query
         value, = cursor.fetchone()
     if value not in (None, 0):
         return value
+    # noinspection bad-context-manager
     with geopackage.connection as cin:
         cursor = cin.execute(stub)
         value, = cursor.fetchone()
