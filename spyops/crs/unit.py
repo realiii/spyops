@@ -33,8 +33,8 @@ def degrees_to_meters(crs: 'CRS', coordinates: 'ndarray',
     lat = coordinates[:, 1]
     if not (geod := crs.get_geod()):
         raise ValueError('Cannot convert degrees to meters without a Geod')
-    *_, east = geod.inv(lons1=lon, lats1=lat, lats2=lat, lons2=lon + value)
-    *_, west = geod.inv(lons1=lon, lats1=lat, lats2=lat, lons2=lon - value)
+    *_, east = geod.inv(lons1=lon, lats1=lat, lons2=lon + value, lats2=lat)
+    *_, west = geod.inv(lons1=lon, lats1=lat, lons2=lon - value, lats2=lat)
     *_, north = geod.inv(lons1=lon, lats1=lat, lons2=lon, lats2=lat + value)
     *_, south = geod.inv(lons1=lon, lats1=lat, lons2=lon, lats2=lat - value)
     xs = _calculate_average_length(east, west)
