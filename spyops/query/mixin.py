@@ -267,7 +267,7 @@ class UnitTypeMixin:
             if isinstance(unit, LinearUnit):
                 value = unit.metres
                 # NOTE return in units of the CRS
-                # noinspection argument-list,unresolved-references
+                # noinspection argument-list,unresolved-references,unsupported-operator
                 value *= self._get_conversion_factor(crs)
             else:
                 value = unit.value
