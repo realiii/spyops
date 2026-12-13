@@ -46,7 +46,7 @@ class LinearUnit:
         if not isinstance(other, LinearUnit):
             return NotImplemented
         return (self.value == other.value and self.unit == other.unit) or (
-                self.meters == other.meters)
+                self.metres == other.metres)
     # End eq built-in
 
     @property
@@ -70,9 +70,9 @@ class LinearUnit:
     # End unit property
 
     @property
-    def meters(self) -> float | None:
+    def metres(self) -> float | None:
         """
-        Meters
+        Metres
         """
         if self.value is None:
             return None
@@ -80,7 +80,7 @@ class LinearUnit:
         # noinspection unsupported-operator
         return self.value * get_unit_conversion(
             from_unit=self.unit, to_unit=LengthUnit.METERS)
-    # End meters property
+    # End metres property
 # End LinearUnit class
 
 
@@ -110,30 +110,30 @@ class FeetUS(LinearUnit):
 # End FeetUS class
 
 
-class Kilometers(LinearUnit):
+class Kilometres(LinearUnit):
     """
-    Kilometers
+    Kilometres
     """
     def __init__(self, value: str | float) -> None:
         """
-        Initialize the Kilometers class
+        Initialize the Kilometres class
         """
         super().__init__(value, unit=LengthUnit.KILOMETERS)
     # End init built-in
-# End Kilometers class
+# End Kilometres class
 
 
-class Meters(LinearUnit):
+class Metres(LinearUnit):
     """
-    Meters
+    Metres
     """
     def __init__(self, value: str | float) -> None:
         """
-        Initialize the Meters class
+        Initialize the Metres class
         """
         super().__init__(value, unit=LengthUnit.METERS)
     # End init built-in
-# End Meters class
+# End Metres class
 
 
 class MilesInternational(LinearUnit):
@@ -266,8 +266,8 @@ class DecimalDegrees:
 # Aliases
 Feet = FeetInternational
 USSurveyFeet = FeetUS
-Kilometres = Kilometers
-Metres = Meters
+Kilometers = Kilometres
+Meters = Metres
 Miles = MilesInternational
 StatuteMiles = MilesInternational
 USSurveyMiles = MilesUS

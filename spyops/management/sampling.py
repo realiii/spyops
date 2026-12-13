@@ -62,7 +62,7 @@ def generate_points_along_lines(
     on the specified placement option.
 
     Placement option DISTANCE creates points at the specified distance
-    interval, e.g. 100 metres will be placed at 200, 300, 400 meters, etc.
+    interval, e.g. 100 metres will be placed at 200, 300, 400 metres, etc.
 
     Placement option PERCENTAGE creates points at the specified percentage
     interval e.g. 15 percent will be placed at 15, 30, 45, 60, 75, and
@@ -73,8 +73,8 @@ def generate_points_along_lines(
 
     * Numeric fields are treated as being distances defined in the same units
       as the source feature class spatial reference. For example, a value of
-      200 will be handled as 200 meters if the source feature class spatial
-      reference is in meters.
+      200 will be handled as 200 metres if the source feature class spatial
+      reference is in metres.
     * Text fields are treated as linear units and can contain one or more
       values separated by semicolons. If there is only one value in the text
       field, then it will be handled as an interval, for example, the string
@@ -84,8 +84,8 @@ def generate_points_along_lines(
       specific distances, for example, the string value '50 feet;175 feet' will
       be used to place two points, one at 50 ft and the other at 175 ft.
     * Units for text values can be mixed across features and within the same
-      field. For example, the string value '50 feet;175 meters' will be used to
-      place two points, one at 50 ft and the other at 175 meters.  If a unit
+      field. For example, the string value '50 feet;175 metres' will be used to
+      place two points, one at 50 ft and the other at 175 metres.  If a unit
       value is missing, then it will be assumed to be in the same units as the
       source feature class spatial reference.
 
@@ -130,12 +130,12 @@ def generate_rectangles_along_lines(
     based on the specified placement option.
 
     Length and Width can be specified as a Linear Unit, Decimal Degrees, a
-    number, or a string.  For example, Meters(100), DecimalDegrees(0.001),
-    100, or '100 meters'.  The length of the rectangle in the direction of the
+    number, or a string.  For example, Metres(100), DecimalDegrees(0.001),
+    100, or '100 metres'.  The length of the rectangle in the direction of the
     feature and width is perpendicular to the feature.
 
     Placement option DISTANCE creates rectangles at the specified distance
-    interval, e.g. 100 metres will be placed at 200, 300, 400 meters, etc.
+    interval, e.g. 100 metres will be placed at 200, 300, 400 metres, etc.
 
     Placement option PERCENTAGE creates rectangles at the specified percentage
     interval e.g. 15 percent will be placed at 15, 30, 45, 60, 75, and
@@ -146,8 +146,8 @@ def generate_rectangles_along_lines(
 
     * Numeric fields are treated as being distances defined in the same units
       as the source feature class spatial reference. For example, a value of
-      200 will be handled as 200 meters if the source feature class spatial
-      reference is in meters.
+      200 will be handled as 200 metres if the source feature class spatial
+      reference is in metres.
     * Text fields are treated as linear units and can contain one or more
       values separated by semicolons. If there is only one value in the text
       field, then it will be handled as an interval, for example, the string
@@ -157,8 +157,8 @@ def generate_rectangles_along_lines(
       specific distances, for example, the string value '50 feet;175 feet' will
       be used to place two rectangles, one at 50 ft and the other at 175 ft.
     * Units for text values can be mixed across features and within the same
-      field. For example, the string value '50 feet;175 meters' will be used to
-      place two rectangles, one at 50 ft and the other at 175 meters.  If a unit
+      field. For example, the string value '50 feet;175 metres' will be used to
+      place two rectangles, one at 50 ft and the other at 175 metres.  If a unit
       value is missing, then it will be assumed to be in the same units as the
       source feature class spatial reference.
 
@@ -216,11 +216,11 @@ def generate_transects_along_lines(
     on the specified placement option.
 
     Length can be specified as a Linear Unit, Decimal Degrees, a number,
-    or a string.  For example, Meters(100), DecimalDegrees(0.001), 100, or
-    '100 meters'.  The length represents the total length of the transect.
+    or a string.  For example, Metres(100), DecimalDegrees(0.001), 100, or
+    '100 metres'.  The length represents the total length of the transect.
 
     Placement option DISTANCE creates transects at the specified distance
-    interval, e.g. 100 metres will be placed at 200, 300, 400 meters, etc.
+    interval, e.g. 100 metres will be placed at 200, 300, 400 metres, etc.
 
     Placement option PERCENTAGE creates transects at the specified percentage
     interval e.g. 15 percent will be placed at 15, 30, 45, 60, 75, and
@@ -231,8 +231,8 @@ def generate_transects_along_lines(
 
     * Numeric fields are treated as being distances defined in the same units
       as the source feature class spatial reference. For example, a value of
-      200 will be handled as 200 meters if the source feature class spatial
-      reference is in meters.
+      200 will be handled as 200 metres if the source feature class spatial
+      reference is in metres.
     * Text fields are treated as linear units and can contain one or more
       values separated by semicolons. If there is only one value in the text
       field, then it will be handled as an interval, for example, the string
@@ -242,8 +242,8 @@ def generate_transects_along_lines(
       specific distances, for example, the string value '50 feet;175 feet' will
       be used to place two transects, one at 50 ft and the other at 175 ft.
     * Units for text values can be mixed across features and within the same
-      field. For example, the string value '50 feet;175 meters' will be used to
-      place two transects, one at 50 ft and the other at 175 meters.  If a unit
+      field. For example, the string value '50 feet;175 metres' will be used to
+      place two transects, one at 50 ft and the other at 175 metres.  If a unit
       value is missing, then it will be assumed to be in the same units as the
       source feature class spatial reference.
 

@@ -53,7 +53,7 @@ from spyops.shared.keywords import (
     SIDE_OPTION)
 from spyops.shared.util import get_smallest_indexes, is_empty_or_none
 from spyops.unit.enumeration import DistanceUnit, LengthUnit
-from spyops.unit.linear import DISTANCE_UNIT_LUT, Meters
+from spyops.unit.linear import DISTANCE_UNIT_LUT, Metres
 from spyops.unit.util import get_unit_name, unit_factory
 
 
@@ -702,7 +702,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         Initialize the QueryMultipleBuffer class
         """
         side_option = self._get_side_option(source, only_outside=only_outside)
-        super().__init__(source=source, target=target, distance=Meters(0),
+        super().__init__(source=source, target=target, distance=Metres(0),
                          buffer_type=buffer_type, fields=None,
                          side_option=side_option, end_option=EndOption.ROUND,
                          resolution=resolution, xy_tolerance=xy_tolerance)

@@ -10,14 +10,14 @@ from typing import Any, Callable, TYPE_CHECKING
 from bottleneck import nanmean
 from numpy import array
 
-from spyops.crs.unit import degrees_to_meters
+from spyops.crs.unit import degrees_to_metres
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.util import tolerance_scale_factor
 from spyops.geometry.extent import extent_from_feature_class
 from spyops.shared.constant import METRE
 from spyops.shared.hint import UNIT, UNIT_TOLERANCE
-from spyops.shared.keywords import METERS_ATTR, VALUE_ATTR
+from spyops.shared.keywords import METRES_ATTR, VALUE_ATTR
 from spyops.validation.base import AbstractValidate
 from spyops.unit.linear import DecimalDegrees, LinearUnit
 from spyops.unit.util import (
@@ -139,11 +139,11 @@ class ValidateLinearUnit(AbstractValidate):
                 coordinates = array([
                     [min_x, min_y], [min_x, max_y],
                     [max_x, min_y], [max_x, max_y]], dtype=float)
-                value = nanmean(degrees_to_meters(
+                value = nanmean(degrees_to_metres(
                     crs, coordinates=coordinates, value=value))
                 value *= self._get_conversion_factor(crs)
         else:
-            value = getattr(unit, METERS_ATTR, 0)
+            value = getattr(unit, METRES_ATTR, 0)
             if crs.is_projected:
                 value *= self._get_conversion_factor(crs)
             else:

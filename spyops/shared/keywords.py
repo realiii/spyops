@@ -6,7 +6,7 @@ Keywords, Keys, and Attributes
 
 GEOMS_ATTR: str = 'geoms'
 NAME_ATTR: str = 'name'
-METERS_ATTR: str = 'meters'
+METRES_ATTR: str = 'metres'
 VALUE_ATTR: str = 'value'
 
 

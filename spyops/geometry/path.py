@@ -28,7 +28,7 @@ def estimate_count(geod: 'Geod', distance: float, *,
                    lon2: float, lat2: float,) -> int:
     """
     Estimate Count from Distance (metres) and an approximation of
-    Length (meters).  Want the count to be inclusive of the start point so
+    Length (metres).  Want the count to be inclusive of the start point so
     we offset the count by 1.  Then for any remainder we also bump up the count.
 
     Example: distance 50m and length 100m returns 3, distance 50m and length

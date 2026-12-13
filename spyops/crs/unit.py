@@ -18,10 +18,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from pyproj import CRS
 
 
-def degrees_to_meters(crs: 'CRS', coordinates: 'ndarray',
+def degrees_to_metres(crs: 'CRS', coordinates: 'ndarray',
                       value: Union[float, 'ndarray']) -> 'ndarray':
     """
-    Convert Degrees to Meters, using the given CRS and coordinates.  Coordinates
+    Convert Degrees to Metres, using the given CRS and coordinates.  Coordinates
     should be in the same projection as the CRS.  If the CRS is projected
     then the coordinates will be transformed to latitude / longitude values.
     """
@@ -32,7 +32,7 @@ def degrees_to_meters(crs: 'CRS', coordinates: 'ndarray',
     lon = coordinates[:, 0]
     lat = coordinates[:, 1]
     if not (geod := crs.get_geod()):
-        raise ValueError('Cannot convert degrees to meters without a Geod')
+        raise ValueError('Cannot convert degrees to metres without a Geod')
     *_, east = geod.inv(lons1=lon, lats1=lat, lons2=lon + value, lats2=lat)
     *_, west = geod.inv(lons1=lon, lats1=lat, lons2=lon - value, lats2=lat)
     *_, north = geod.inv(lons1=lon, lats1=lat, lons2=lon, lats2=lat + value)
@@ -40,7 +40,7 @@ def degrees_to_meters(crs: 'CRS', coordinates: 'ndarray',
     xs = _calculate_average_length(east, west)
     ys = _calculate_average_length(north, south)
     return _calculate_average_length(xs, ys) * sign(value)
-# End degrees_to_meters function
+# End degrees_to_metres function
 
 
 def _calculate_average_length(first: 'ndarray', second: 'ndarray') -> 'ndarray':

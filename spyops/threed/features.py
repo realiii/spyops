@@ -86,7 +86,7 @@ def generate_points_along_3d_lines(
     on the specified placement option.
 
     Placement option DISTANCE creates points at the specified distance
-    interval, e.g. 100 metres will be placed at 200, 300, 400 meters, etc.
+    interval, e.g. 100 metres will be placed at 200, 300, 400 metres, etc.
     as measured along the lines in 3D.
 
     Placement option PERCENTAGE creates points at the specified percentage
@@ -98,8 +98,8 @@ def generate_points_along_3d_lines(
 
     * Numeric fields are treated as being distances defined in the same units
       as the source feature class spatial reference. For example, a value of
-      200 will be handled as 200 meters if the source feature class spatial
-      reference is in meters.
+      200 will be handled as 200 metres if the source feature class spatial
+      reference is in metres.
     * Text fields are treated as linear units and can contain one or more
       values separated by semicolons. If there is only one value in the text
       field, then it will be handled as an interval, for example, the string
@@ -109,8 +109,8 @@ def generate_points_along_3d_lines(
       specific distances, for example, the string value '50 feet;175 feet' will
       be used to place two points, one at 50 ft and the other at 175 ft.
     * Units for text values can be mixed across features and within the same
-      field. For example, the string value '50 feet;175 meters' will be used to
-      place two points, one at 50 ft and the other at 175 meters.  If a unit
+      field. For example, the string value '50 feet;175 metres' will be used to
+      place two points, one at 50 ft and the other at 175 metres.  If a unit
       value is missing, then it will be assumed to be in the same units as the
       source feature class spatial reference.
 

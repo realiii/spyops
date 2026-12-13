@@ -14,7 +14,7 @@ from pyproj import Geod, Transformer
 
 from spyops.crs.constant import WGS84
 from spyops.geometry.path import (
-    GEODETIC_PATH, estimate_count, geodesic, loxodrome, great_elliptic,
+    GEOMETRY_PATH, estimate_count, geodesic, loxodrome, great_elliptic,
     normal_section)
 from spyops.crs.util import isometric_latitude
 from spyops.shared.enumeration import GeodeticPathOption
@@ -358,7 +358,7 @@ class TestGeodeticPath:
         """
         Test each geodetic path option from IAH to YYT
         """
-        points = GEODETIC_PATH[path_option](
+        points = GEOMETRY_PATH[path_option](
             WGS84.get_geod(), lon1=-95.3414423, lat1=29.9844333,
             lon2=-52.7519, lat2=47.6186, count=4)
         assert points == approx(array(expected), abs=1e-6)

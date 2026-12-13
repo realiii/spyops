@@ -10,7 +10,7 @@ from numpy import array
 from pyproj import CRS
 from pytest import approx, mark
 
-from spyops.crs.unit import degrees_to_meters
+from spyops.crs.unit import degrees_to_metres
 
 
 pytestmark = [mark.crs]
@@ -24,12 +24,12 @@ pytestmark = [mark.crs]
 ])
 def test_degrees_to_meters(epsg_code, expected):
     """
-    Test degrees_to_meters
+    Test degrees_to_metres
     """
     coords = array([(0, 0), (1, 1), (-114, 50), (-113, 55),
                     (-99, 99), (-100, 88), (70, 70)], dtype=float)
     crs = CRS.from_epsg(epsg_code).geodetic_crs
-    result = degrees_to_meters(crs, coords, value=1.2345)
+    result = degrees_to_metres(crs, coords, value=1.2345)
     assert approx(result.tolist(), abs=0.1, nan_ok=True) == expected
 # End test_degrees_to_meters function
 
@@ -42,12 +42,12 @@ def test_degrees_to_meters(epsg_code, expected):
 ])
 def test_degrees_to_meters_array(epsg_code, expected):
     """
-    Test degrees_to_meters
+    Test degrees_to_metres
     """
     coords = array([(0, 0), (1, 1), (-114, 50), (-113, 55),
                     (-99, 99), (-100, 88), (70, 70)], dtype=float)
     crs = CRS.from_epsg(epsg_code).geodetic_crs
-    result = degrees_to_meters(
+    result = degrees_to_metres(
         crs, coords, value=array([1.2345] * len(coords), dtype=float))
     assert approx(result.tolist(), abs=0.1, nan_ok=True) == expected
 # End test_degrees_to_meters_array function
