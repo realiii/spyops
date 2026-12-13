@@ -11,7 +11,7 @@ from spyops.unit.util import (
     get_unit_conversion, get_unit_name, unit_factory, unit_from_number)
 from spyops.unit.linear import (
     DecimalDegrees, FeetInternational, FeetUS,
-    Kilometers, Meters, Metres)
+    Kilometres, Metres)
 
 
 pytestmark = [mark.unit]
@@ -100,18 +100,18 @@ def test_get_unit_name(code, use_horizontal, expected):
 # End test_get_unit_name function
 
 
-@mark.parametrize('value, expected, meters', [
-    ('5 meters', Meters(5), 5),
-    ('6 METERS', Meters(6), 6),
-    ('7 Meters', Meters(7), 7),
-    ('8 Metres', Meters(8), 8),
-    ('9 Metre', Meters(9), 9),
-    ('9   Metre', Meters(9), 9),
-    ('  9   Metre', Meters(9), 9),
-    ('10 m', Meters(10), 10),
-    ('11 km', Kilometers(11), 11_000),
-    ('12 km', Kilometers(12), 12_000),
-    ('13 kilometers', Kilometers(13), 13_000),
+@mark.parametrize('value, expected, metres', [
+    ('5 metres', Metres(5), 5),
+    ('6 METRES', Metres(6), 6),
+    ('7 Metres', Metres(7), 7),
+    ('8 Metres', Metres(8), 8),
+    ('9 Metre', Metres(9), 9),
+    ('9   Metre', Metres(9), 9),
+    ('  9   Metre', Metres(9), 9),
+    ('10 m', Metres(10), 10),
+    ('11 km', Kilometres(11), 11_000),
+    ('12 km', Kilometres(12), 12_000),
+    ('13 kilometres', Kilometres(13), 13_000),
     ('123.456 feet', FeetInternational(123.456), 37.6),
     ('123.456 feet', FeetInternational(123.456), 37.6),
     ('543.210 us survey feet', FeetUS(543.210), 165.57),
@@ -126,14 +126,14 @@ def test_get_unit_name(code, use_horizontal, expected):
     ('1.234 degree', DecimalDegrees(1.234), None),
     ('-1.234 degree', DecimalDegrees(-1.234), None),
 ])
-def test_unit_factory_valid(value, expected, meters):
+def test_unit_factory_valid(value, expected, metres):
     """
     Test unit_factory with valid inputs
     """
     result = unit_factory(value)
     assert result == expected
-    if meters is not None:
-        assert approx(result.meters, abs=0.1) == meters
+    if metres is not None:
+        assert approx(result.metres, abs=0.1) == metres
 # End test_unit_factory_valid function
 
 
