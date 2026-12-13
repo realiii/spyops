@@ -11,11 +11,13 @@ from numpy import (
 from numpy.linalg import norm
 from pytest import mark, approx
 from pyproj import Geod, Transformer
+from shapely import LineString, MultiLineString, MultiPolygon, Polygon
 
 from spyops.crs.constant import WGS84
 from spyops.geometry.path import (
-    GEOMETRY_PATH, estimate_count, geodesic, loxodrome, great_elliptic,
-    normal_section)
+    GEOMETRY_PATH, densify_linestrings, densify_multi_linestrings,
+    densify_polygons, densify_multi_polygons, estimate_count, geodesic,
+    loxodrome, great_elliptic, normal_section)
 from spyops.crs.util import isometric_latitude
 from spyops.shared.enumeration import GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
@@ -364,6 +366,113 @@ class TestGeodeticPath:
         assert points == approx(array(expected), abs=1e-6)
     # End test_iah_to_yyt method
 # End TestGeodeticPath class
+
+
+class TestDensify:
+    """
+    Test densification of geometry arrays
+    """
+    @mark.parametrize(('path_option', 'midpoint'), [
+        (GeodeticPathOption.GEODESIC, [-76.8193434, 40.7751002]),
+        (GeodeticPathOption.GREAT_ELLIPTIC, [-76.8080698, 40.7697099]),
+        (GeodeticPathOption.GREAT_CIRCLE, [-76.8080698, 40.7697099]),
+        (GeodeticPathOption.LOXODROME, [-75.3702710, 38.8081355]),
+        (GeodeticPathOption.RHUMB_LINE, [-75.3702710, 38.8081355]),
+        (GeodeticPathOption.NORMAL_SECTION, [-76.8234579, 40.7709697]),
+    ])
+    def test_linestring(self, path_option, midpoint):
+        """
+        Test densification of LineStrings
+        """
+        iah = -95.3414423, 29.9844333
+        yyt = -52.7519, 47.6186
+        geoms = array([LineString([iah, yyt])], dtype=object)
+        densified = densify_linestrings(
+            geoms, geod=WGS84.get_geod(), distance=3_000_000,
+            path_option=path_option)
+        assert len(densified) == 1
+        coords = array(densified[0].coords)
+        assert len(coords) == 3
+        assert coords[1] == approx(array(midpoint), abs=1e-6)
+    # End test_linestring method
+
+    @mark.parametrize(('path_option', 'midpoint'), [
+        (GeodeticPathOption.GEODESIC, [-76.8193434, 40.7751002]),
+        (GeodeticPathOption.GREAT_ELLIPTIC, [-76.8080698, 40.7697099]),
+        (GeodeticPathOption.GREAT_CIRCLE, [-76.8080698, 40.7697099]),
+        (GeodeticPathOption.LOXODROME, [-75.3702710, 38.8081355]),
+        (GeodeticPathOption.RHUMB_LINE, [-75.3702710, 38.8081355]),
+        (GeodeticPathOption.NORMAL_SECTION, [-76.8234579, 40.7709697]),
+    ])
+    def test_multi_linestring(self, path_option, midpoint):
+        """
+        Test densification of MultiLineStrings
+        """
+        iah = -95.3414423, 29.9844333
+        yyt = -52.7519, 47.6186
+        geom = MultiLineString([[iah, yyt]])
+        densified = densify_multi_linestrings(
+            array([geom], dtype=object), geod=WGS84.get_geod(),
+            distance=3_000_000, path_option=path_option)
+        assert len(densified) == 1
+        assert len(densified[0].geoms) == 1
+        coords = array(densified[0].geoms[0].coords)
+        assert len(coords) == 3
+        assert coords[1] == approx(array(midpoint), abs=1e-6)
+    # End test_multi_linestring method
+
+    @mark.parametrize('path_option', list(GeodeticPathOption))
+    def test_polygon(self, path_option):
+        """
+        Test densification preserves polygon shells and holes
+        """
+        shell = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]
+        hole = [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8),
+                (0.2, 0.2)]
+        densified = densify_polygons(
+            array([Polygon(shell, [hole])], dtype=object),
+            geod=WGS84.get_geod(), distance=60_000,
+            path_option=path_option)
+        polygon = densified[0]
+        assert len(densified) == 1
+        assert len(polygon.exterior.coords) > len(shell)
+        assert len(polygon.interiors) == 1
+        assert len(polygon.interiors[0].coords) > len(hole)
+        assert polygon.exterior.coords[0] == polygon.exterior.coords[-1]
+    # End test_polygon method
+
+    @mark.parametrize('path_option', list(GeodeticPathOption))
+    def test_multi_polygon(self, path_option):
+        """
+        Test densification preserves all MultiPolygon components
+        """
+        first = Polygon([(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)])
+        second = Polygon([(2, 0), (3, 0), (3, 1), (2, 1), (2, 0)])
+        densified = densify_multi_polygons(
+            array([MultiPolygon([first, second])], dtype=object),
+            geod=WGS84.get_geod(), distance=60_000, path_option=path_option)
+        multi_polygon = densified[0]
+        assert len(densified) == 1
+        assert len(multi_polygon.geoms) == 2
+        assert all(len(polygon.exterior.coords) > 5
+                   for polygon in multi_polygon.geoms)
+    # End test_multi_polygon method
+
+    @mark.parametrize('densify', [
+        densify_linestrings,
+        densify_multi_linestrings,
+        densify_polygons,
+        densify_multi_polygons])
+    def test_empty(self, densify):
+        """
+        Test empty geometry arrays are returned unchanged
+        """
+        geoms = array([], dtype=object)
+        assert densify(
+            geoms, geod=WGS84.get_geod(), distance=60_000,
+            path_option=GeodeticPathOption.GEODESIC) is geoms
+    # End test_empty method
+# End TestDensify class
 
 
 if __name__ == '__main__':  # pragma: no cover

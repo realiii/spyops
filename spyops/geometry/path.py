@@ -8,11 +8,15 @@ from math import nan, pi
 from typing import Callable, TYPE_CHECKING
 from warnings import warn
 
+from fudgeo.enumeration import ShapeType
 from numpy import (
-    arange, array, atan2, cos, degrees, dot, full, full_like, hypot, radians,
-    sin, sqrt, zeros_like)
+    arange, array, asarray, atan2, cos, degrees, dot, full, full_like, hypot,
+    radians, sin, sqrt, zeros_like)
+from shapely import (
+    LineString, MultiLineString, MultiPolygon, Polygon, get_rings)
 
 from spyops.crs.util import isometric_latitude, to_ecef
+from spyops.geometry.util import get_coords_and_slices, get_geoms
 from spyops.shared.constant import SKIP_FILE_PREFIXES
 from spyops.shared.enumeration import GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
@@ -360,6 +364,112 @@ def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
 # End _get_path_info function
 
 
+def _build_paths(coords: 'ndarray', begin: int, end: int, geod: 'Geod',
+                 distance: float, pather: Callable) -> list:
+    """
+    Build Paths
+    """
+    paths = []
+    coordinates = coords[begin:end]
+    for (lon1, lat1), (lon2, lat2) in zip(
+            coordinates[:-1], coordinates[1:]):
+        count = estimate_count(
+            geod, distance=distance, lon1=lon1, lat1=lat1,
+            lon2=lon2, lat2=lat2)
+        paths.extend(
+            pather(geod, lon1=lon1, lat1=lat1, lon2=lon2, lat2=lat2,
+                   count=count))
+    return paths
+# End _build_paths function
+
+
+def densify_linestrings(geoms: 'ndarray', *, geod: 'Geod', distance: float,
+                        path_option: GeodeticPathOption) -> 'ndarray':
+    """
+    Densify LineStrings
+    """
+    if not len(geoms):
+        return geoms
+    densified = []
+    pather = GEOMETRY_PATH[path_option]
+    coords, ids = get_coords_and_slices(geoms, include_z=False, include_m=False)
+    for begin, end in zip(ids[:-1], ids[1:]):
+        paths = _build_paths(
+            coords, begin=begin, end=end, geod=geod,
+            distance=distance, pather=pather)
+        if not paths:
+            continue
+        densified.append(LineString(paths))
+    return asarray(densified, dtype=object)
+# End densify_linestrings function
+
+
+def densify_multi_linestrings(geoms: 'ndarray', *, geod: 'Geod', distance: float,
+                              path_option: GeodeticPathOption) -> 'ndarray':
+    """
+    Densify MultiLineStrings
+    """
+    if not len(geoms):
+        return geoms
+    densified = []
+    for geom in geoms:
+        lines = densify_linestrings(
+            get_geoms(geom), geod=geod, distance=distance,
+            path_option=path_option)
+        if not len(lines):
+            continue
+        densified.append(MultiLineString(lines))
+    return asarray(densified, dtype=object)
+# End densify_multi_linestrings function
+
+
+def densify_polygons(geoms: 'ndarray', *, geod: 'Geod', distance: float,
+                     path_option: GeodeticPathOption) -> 'ndarray':
+    """
+    Densify Polygons
+    """
+    if not len(geoms):
+        return geoms
+    parts = []
+    densified = []
+    pather = GEOMETRY_PATH[path_option]
+    for geom in geoms:
+        coords, ids = get_coords_and_slices(
+            get_rings(geom), include_z=False, include_m=False)
+        for begin, end in zip(ids[:-1], ids[1:]):
+            paths = _build_paths(
+                coords=coords, begin=begin, end=end, geod=geod,
+                distance=distance, pather=pather)
+            if paths:
+                parts.append(paths)
+        if not parts:
+            continue
+        shell, *holes = parts
+        densified.append(Polygon(shell, holes=holes))
+        parts.clear()
+    return asarray(densified, dtype=object)
+# End densify_polygons function
+
+
+def densify_multi_polygons(geoms: 'ndarray', *, geod: 'Geod', distance: float,
+                           path_option: GeodeticPathOption) -> 'ndarray':
+    """
+    Densify MultiPolygons
+    """
+    if not len(geoms):
+        return geoms
+    densified = []
+    for geom in geoms:
+        lines = densify_polygons(
+            get_geoms(geom), geod=geod, distance=distance,
+            path_option=path_option)
+        if not len(lines):
+            continue
+        densified.append(MultiPolygon(lines))
+    return asarray(densified, dtype=object)
+# End densify_multi_polygons function
+
+
 GEOMETRY_PATH: dict[GeodeticPathOption, Callable] = {
     GeodeticPathOption.GEODESIC: geodesic,
     GeodeticPathOption.GREAT_CIRCLE: great_elliptic,
@@ -367,6 +477,14 @@ GEOMETRY_PATH: dict[GeodeticPathOption, Callable] = {
     GeodeticPathOption.LOXODROME: loxodrome,
     GeodeticPathOption.RHUMB_LINE: loxodrome,
     GeodeticPathOption.NORMAL_SECTION: normal_section,
+}
+
+
+GEOMETRY_DENSIFY: dict[ShapeType, Callable] = {
+    ShapeType.linestring: densify_linestrings,
+    ShapeType.multi_linestring: densify_multi_linestrings,
+    ShapeType.polygon: densify_polygons,
+    ShapeType.multi_polygon: densify_multi_polygons,
 }
 
 
