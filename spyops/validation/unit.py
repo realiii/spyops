@@ -36,7 +36,7 @@ class ValidateLinearUnit(AbstractValidate):
     """
     def __init__(self, name: str, *, feature_class_name: str,
                  as_number: bool = False, use_source_crs: bool = True,
-                 is_optional: bool = False) -> None:
+                 to_metres: bool = False, is_optional: bool = False) -> None:
         """
         Initialize the ValidateLinearUnit class
 
@@ -48,6 +48,9 @@ class ValidateLinearUnit(AbstractValidate):
         :param use_source_crs: If True, the unit will be returned in the
             coordinate system of the feature class, otherwise in the output
             coordinate system
+        :param to_metres: If True, the unit will be returned in metres,
+            otherwise in the coordinate system of the feature class, use in
+            conjunction with as_number
         :param is_optional: If True, the unit will be returned as None if the
             value is None
         """
@@ -56,6 +59,7 @@ class ValidateLinearUnit(AbstractValidate):
         self._feature_class_name: str = feature_class_name
         self._as_number: bool = as_number
         self._use_source_crs: bool = use_source_crs
+        self._to_metres: bool = to_metres
         self._is_optional: bool = is_optional
     # End init built-in
 
@@ -124,7 +128,7 @@ class ValidateLinearUnit(AbstractValidate):
     def _convert_to_number(self, unit: UNIT,
                            feature_class: 'FeatureClass') -> float:
         """
-        Convert to Number, translating unit same units as the feature class
+        Convert to Number, translating unit to same units as the feature class
         or from output coordinate system
         """
         crs = get_crs_from_source(feature_class)
@@ -141,9 +145,13 @@ class ValidateLinearUnit(AbstractValidate):
                     [max_x, min_y], [max_x, max_y]], dtype=float)
                 value = nanmean(degrees_to_metres(
                     crs, coordinates=coordinates, value=value))
+                if self._to_metres:
+                    return value
                 value *= self._get_conversion_factor(crs)
         else:
             value = getattr(unit, METRES_ATTR, 0)
+            if self._to_metres:
+                return value
             if crs.is_projected:
                 value *= self._get_conversion_factor(crs)
             else:
