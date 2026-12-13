@@ -360,7 +360,7 @@ def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
 # End _get_path_info function
 
 
-GEODETIC_PATH: dict[GeodeticPathOption, Callable] = {
+GEOMETRY_PATH: dict[GeodeticPathOption, Callable] = {
     GeodeticPathOption.GEODESIC: geodesic,
     GeodeticPathOption.GREAT_CIRCLE: great_elliptic,
     GeodeticPathOption.GREAT_ELLIPTIC: great_elliptic,
