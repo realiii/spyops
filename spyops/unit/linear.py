@@ -81,6 +81,7 @@ class LinearUnit:
         return self.value * get_unit_conversion(
             from_unit=self.unit, to_unit=LengthUnit.METERS)
     # End metres property
+    meters = metres
 # End LinearUnit class
 
 
