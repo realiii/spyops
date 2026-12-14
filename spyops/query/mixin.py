@@ -24,12 +24,8 @@ from shapely.creation import box
 from shapely.linear import shortest_line
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import LengthUnit
 from spyops.crs.transform import make_transformer_function
-from spyops.crs.unit import (
-    DecimalDegrees, LinearUnit, UNIT_CLASS_MAP, degrees_to_meters,
-    get_linear_unit_conversion_factor, get_unit_conversion, get_unit_name,
-    unit_factory)
+from spyops.crs.unit import degrees_to_metres
 from spyops.crs.util import (
     crs_from_srs, get_crs_from_source, get_equidistant_from_extent, xy_to_dd)
 from spyops.environment import ANALYSIS_SETTINGS, Extent
@@ -41,7 +37,6 @@ from spyops.geometry.util import get_validity
 from spyops.geometry.wa.seg import segmentize
 from spyops.shared.constant import (
     DOT, DRID, EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES, TIMESTAMP)
-
 from spyops.shared.database import (
     add_aggregates, check_same_element, remove_aggregates)
 from spyops.shared.enumeration import SearchRadiusOption
@@ -53,9 +48,14 @@ from spyops.shared.field import (
 from spyops.shared.hint import (
     ELEMENT, EXTENT, FIELDS, GRID_SIZE, STATS_FIELDS, UNIT)
 from spyops.shared.keywords import (
-    GROUP_VALUE, INCLUDE_LINE, METERS_ATTR, VALUE_ATTR)
+    GROUP_VALUE, INCLUDE_LINE, METRES_ATTR, VALUE_ATTR)
 from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, TEMP_SCHEMA
+from spyops.unit.enumeration import LengthUnit
+from spyops.unit.linear import DecimalDegrees, LinearUnit, UNIT_CLASS_MAP
+from spyops.unit.util import (
+    get_linear_unit_conversion_factor, get_unit_conversion, get_unit_name,
+    unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -254,20 +254,20 @@ class UnitTypeMixin:
         """
         if is_geodesic:
             if isinstance(unit, LinearUnit):
-                value = unit.meters
+                value = unit.metres
             else:
                 coordinates = get_coordinates(centroid(geoms))
                 # noinspection bad-argument-type
-                values = degrees_to_meters(
+                values = degrees_to_metres(
                     crs, coordinates=coordinates, value=unit.value)
                 if not broadcast:
                     return nanmean(values)
                 return values
         else:
             if isinstance(unit, LinearUnit):
-                value = unit.meters
+                value = unit.metres
                 # NOTE return in units of the CRS
-                # noinspection argument-list,unresolved-references
+                # noinspection argument-list,unresolved-references,unsupported-operator
                 value *= self._get_conversion_factor(crs)
             else:
                 value = unit.value
@@ -282,20 +282,20 @@ class UnitTypeMixin:
         """
         Convert Units
         """
-        meters = array([getattr(unit, METERS_ATTR, nan)
+        metres = array([getattr(unit, METRES_ATTR, nan)
                         for unit in units], dtype=float)
         if is_geodesic:
             dd = [(i, unit.value) for i, unit in enumerate(units)
                   if isinstance(unit, DecimalDegrees)]
             if not dd:
-                return meters
+                return metres
             ids, values = zip(*dd)
             ids = array(ids, dtype=int)
             coordinates = get_coordinates(centroid(geoms[ids]))
-            meters[ids] = degrees_to_meters(
+            metres[ids] = degrees_to_metres(
                 crs, coordinates=coordinates,
                 value=array(values, dtype=float))
-            return meters
+            return metres
         else:
             # NOTE planar buffer type only occurs when there is no mixture of
             #  units which means fully linear or fully angular
@@ -303,7 +303,7 @@ class UnitTypeMixin:
             if has_linear:
                 # NOTE return in units of the CRS
                 # noinspection argument-list
-                return meters * self._get_conversion_factor(crs)
+                return metres * self._get_conversion_factor(crs)
             else:
                 # NOTE this will be in decimal degrees
                 return array([getattr(unit, VALUE_ATTR, nan)
@@ -937,15 +937,16 @@ class NearMixin:
         if (unit := self._radius) is None:
             return None
         if isinstance(unit, LinearUnit):
-            value = unit.meters
+            value = unit.metres
         else:
             extent = self._overall_extent
             coordinates = get_coordinates([extent.polygon.centroid])
             # noinspection bad-argument-type,unresolved-references
-            value = nanmean(degrees_to_meters(
+            value = nanmean(degrees_to_metres(
                 extent.crs, coordinates=coordinates, value=unit.value))
         # noinspection bad-argument-type
         if to_unit := UNIT_CLASS_MAP.get(get_unit_name(self._distance_crs)):
+            # noinspection unsupported-operator
             value *= get_unit_conversion(LengthUnit.METERS, to_unit(0).unit)
         # noinspection bad-return
         return value

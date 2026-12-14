@@ -5,7 +5,7 @@ Sort Fields
 
 
 from abc import ABCMeta, abstractmethod
-from typing import Self
+from typing import Any
 
 from fudgeo import Field
 
@@ -24,11 +24,11 @@ class AbstractSortField(metaclass=ABCMeta):
         self._field: Field | str = field
     # End init built-in
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """
         Equals Override
         """
-        if not isinstance(other, self.__class__):  # pragma: no cover
+        if not isinstance(other, AbstractSortField):  # pragma: no cover
             return NotImplemented
         return self.field == other.field and self.sort_order == other.sort_order
     # End eq built-in

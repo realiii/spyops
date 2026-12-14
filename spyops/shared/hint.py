@@ -17,13 +17,13 @@ if TYPE_CHECKING:  # pragma: no cover
         Point, PointM, PointZM, PointZ,
         Polygon, PolygonM, PolygonZ, PolygonZM)
     from numpy import ndarray
-    from spyops.crs.unit import DecimalDegrees, LinearUnit
     from shapely.geometry import (
         LineString as ShapelyLineString, MultiLineString, MultiPoint,
         MultiPolygon, Point as ShapelyPoint, Polygon)
     from shapely.geometry.base import BaseGeometry, BaseMultipartGeometry
     from spyops.shared.sort import AbstractSortField
     from spyops.shared.stats import AbstractStatisticField
+    from spyops.unit.linear import DecimalDegrees, LinearUnit
 
 
 type NUMBER = float | int

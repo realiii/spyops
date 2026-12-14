@@ -4,7 +4,7 @@ Base classes for Coordinate Reference System (CRS) components
 """
 
 
-from typing import Self
+from typing import Any, Self
 
 from pyproj import CRS
 
@@ -38,11 +38,11 @@ class Authority:
         self._crs: CRS | None = crs
     # End init built-in
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """
         Equals Override
         """
-        if not isinstance(other, self.__class__):
+        if not isinstance(other, Authority):
             return False
         if not self._compare_strings(self.names, other.names):
             return False

@@ -19,7 +19,6 @@ from pyproj import CRS
 from shapely import Polygon, Point as ShapelyPoint, LineString, MultiPoint
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.environment.core import HasZM, ZMConfig
 from spyops.query.base import (
     AbstractQueryFeatureClassesPolygon, AbstractQueryGroup, AbstractSourceQuery,
@@ -28,10 +27,12 @@ from spyops.query.base import (
 from spyops.query.management.shared import AbstractQueryDissolveStatistics
 from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.enumeration import (
-    GeometryAttribute, MinimumGeometryOption, PointTypeOption, WeightOption)
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, POINT_TYPE,
     SORT_FIELDS, XY_TOL)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 class QueryMultiPartToSinglePart(AbstractSourceQuery):
@@ -436,3 +437,26 @@ class QuerySplitLineAtPoint(AbstractSpatialQuery):
     def geometry(self) -> MultiPoint | None: ...
     @property
     def insert(self) -> str: ...
+
+
+class QueryGeodeticDensify(BaseQuerySelect):
+
+    _distance: float
+    _path_option: GeodeticPathOption
+
+    def __init__(self, source: FeatureClass, target: ELEMENT,
+                 distance: float, path_option: GeodeticPathOption,
+                 where_clause: str): ...
+    def _get_unique_fields(self) -> FIELDS: ...
+    @cached_property
+    def output_crs(self) -> 'CRS': ...
+    @property
+    def densifier(self) -> Callable: ...
+    @property
+    def to_dd(self) -> Callable: ...
+    @property
+    def from_dd(self) -> Callable: ...
+    @property
+    def select(self) -> str: ...
+    @cached_property
+    def zm_config(self) -> ZMConfig:  ...

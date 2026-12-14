@@ -10,7 +10,7 @@ from numpy import isfinite
 from pytest import mark
 
 from spyops.crs.constant import WGS84
-from spyops.crs.unit import Meters
+from spyops.unit.linear import Meters
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.shared.enumeration import DistanceTypeOption, PlacementOption

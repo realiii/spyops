@@ -11,12 +11,6 @@ from fudgeo.context import ExecuteMany
 from fudgeo.util import get_extent
 from shapely.constructive import reverse
 
-from spyops.crs.unit import (
-    DecimalDegrees, Degrees, Feet, FeetInternational, FeetUS, Kilometers,
-    Kilometres, Meters, Metres, Miles, MilesInternational, MilesUS,
-    NauticalMiles, NauticalMilesInternational, NauticalMilesUS, StatuteMiles,
-    USNauticalMiles, USSurveyFeet, USSurveyMiles, USSurveyYards, Yards,
-    YardsInternational, YardsUS)
 from spyops.geometry.format import to_shapely
 from spyops.geometry.wa.seg import segmentize
 from spyops.geometry.wa.simp import simplify
@@ -27,6 +21,12 @@ from spyops.shared.field import (
 from spyops.shared.hint import UNIT_INPUT, UNIT_TOLERANCE
 from spyops.shared.keywords import DISTANCE_ARG, OPERATOR, SOURCE, TOLERANCE
 from spyops.shared.records import extend_records
+from spyops.unit.linear import (
+    DecimalDegrees, Degrees, Feet, FeetInternational, FeetUS, Kilometers,
+    Kilometres, Meters, Metres, Miles, MilesInternational, MilesUS,
+    NauticalMiles, NauticalMilesInternational, NauticalMilesUS, StatuteMiles,
+    USNauticalMiles, USSurveyFeet, USSurveyMiles, USSurveyYards, Yards,
+    YardsInternational, YardsUS)
 from spyops.validation import (
     validate_linear_unit, validate_operator_feature_class, validate_result,
     validate_source_feature_class, validate_supported_crs)

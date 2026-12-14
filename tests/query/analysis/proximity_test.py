@@ -11,8 +11,8 @@ from pytest import mark, approx, raises
 from shapely import Point
 
 from spyops.crs.constant import WGS84
-from spyops.crs.enumeration import DistanceUnit, LengthUnit
-from spyops.crs.unit import DecimalDegrees, Kilometers, Meters, Miles
+from spyops.unit.enumeration import DistanceUnit, LengthUnit
+from spyops.unit.linear import DecimalDegrees, Kilometers, Meters, Miles
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import Extent, Setting
 from spyops.environment.context import Swap

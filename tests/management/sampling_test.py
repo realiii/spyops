@@ -9,7 +9,7 @@ from fudgeo.enumeration import ShapeType
 from pytest import mark
 
 from spyops.crs.constant import WGS84
-from spyops.crs.unit import Feet, Meters
+from spyops.unit.linear import Feet, Meters
 from spyops.environment import Extent, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import (

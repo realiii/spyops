@@ -21,12 +21,13 @@ from shapely import (
     Point as ShapelyPoint, Polygon, get_num_coordinates, get_num_geometries)
 # noinspection unresolved-references,protected-member
 from shapely.constructive import split
-from shapely.coordinates import get_coordinates
+from shapely.coordinates import get_coordinates, transform
 from shapely.strtree import STRtree
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.transform import make_transformer_function
-from spyops.crs.util import get_crs_from_source, srs_from_crs
+from spyops.crs.util import (
+    get_crs_from_source, make_geodetic_transformer,
+    make_projected_transformer, srs_from_crs)
 from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
@@ -44,6 +45,7 @@ from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.minimum import GEOMETRY_MINIMUM, GEOMETRY_MINIMUM_ATTRS
 from spyops.geometry.multi import build_multi, join_linestring
+from spyops.geometry.path import GEOMETRY_DENSIFY
 from spyops.geometry.segment import GEOMETRY_SEGMENT
 from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.vertex import (
@@ -58,7 +60,8 @@ from spyops.query.management.shared import AbstractQueryDissolveStatistics
 from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.constant import DRID, EMPTY
 from spyops.shared.enumeration import (
-    GeometryAttribute, MinimumGeometryOption, PointTypeOption, WeightOption)
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.field import (
     MBG_LENGTH, MBG_ORIENTATION, MBG_WIDTH, ORIG_FID, ORIG_SEQ, POINT_M,
     POINT_X, POINT_Y, POINT_Z, REASON, VALUE, add_key_fields, add_orig_fid,
@@ -68,6 +71,8 @@ from spyops.shared.hint import (
     SORT_FIELDS, XY_TOL)
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY, SRS_ID_KEY
 from spyops.shared.sql import SQL_ALL_ID
+from spyops.shared.util import nada
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -2215,6 +2220,97 @@ class QuerySplitLineAtPoint(AbstractSpatialQuery):
             field_count=field_count)
     # End insert property
 # End QuerySplitLineAtPoint class
+
+
+class QueryGeodeticDensify(BaseQuerySelect):
+    """
+    Query Geodetic Densify
+    """
+    def __init__(self, source: FeatureClass, target: ELEMENT,
+                 distance: float, path_option: GeodeticPathOption,
+                 where_clause: str):
+        """
+        Initialize the QueryGeodeticDensify class
+        """
+        super().__init__(source, target=target, where_clause=where_clause)
+        self._distance: float = distance
+        self._path_option: GeodeticPathOption = path_option
+    # End init build-in
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields and add ORIG_FID
+        """
+        return add_orig_fid(self.source)
+    # End _get_unique_fields method
+
+    @cached_property
+    def output_crs(self) -> 'CRS':
+        """
+        Output CRS
+        """
+        return get_crs_from_source(self.source.spatial_reference_system)
+    # End output_crs property
+
+    @property
+    def densifier(self) -> Callable:
+        """
+        Densifier
+        """
+        return partial(GEOMETRY_DENSIFY[self._get_target_shape_type()],
+                       geod=self.output_crs.get_geod(), distance=self._distance,
+                       path_option=self._path_option)
+    # End densifier property
+
+    @property
+    def to_dd(self) -> Callable:
+        """
+        To Decimal Degrees
+        """
+        if not self.output_crs.is_projected:
+            return nada
+        transformer = make_geodetic_transformer(self.output_crs)
+        return partial(transform, transformation=transformer.transform,
+                       interleaved=False)
+    # End to_dd property
+
+    @property
+    def from_dd(self) -> Callable:
+        """
+        From Decimal Degrees
+        """
+        if not self.output_crs.is_projected:
+            return nada
+        transformer = make_projected_transformer(self.output_crs)
+        return partial(transform, transformation=transformer.transform,
+                       interleaved=False)
+    # End to_dd property
+
+    @property
+    def select(self) -> str:
+        """
+        Select from Source including FID
+        """
+        return self.select_with_fid
+    # End select property
+
+    @cached_property
+    def zm_config(self) -> 'ZMConfig':
+        """
+        ZM Configuration
+
+        Only generating a 2D path regardless of the input feature class
+        dimensions, which means that the presence of Z or M on the source
+        (or from the settings) handled as is_different=True to ensure that
+        geometry casting occurs.
+        """
+        zm = zm_config(self.source)
+        is_different = zm.z_enabled or zm.m_enabled
+        return ZMConfig(
+            is_different=is_different, z_enabled=zm.z_enabled,
+            m_enabled=zm.m_enabled)
+    # End zm_config property
+# End QueryGeodeticDensify class
 
 
 if __name__ == '__main__':  # pragma: no cover

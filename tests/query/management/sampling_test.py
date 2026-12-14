@@ -18,7 +18,7 @@ from shapely.geometry.polygon import Polygon
 from shapely.measurement import length
 
 from spyops.crs.constant import WGS84
-from spyops.crs.unit import DecimalDegrees, Feet, Kilometers, Meters
+from spyops.unit.linear import DecimalDegrees, Feet, Kilometres, Metres
 from spyops.crs.util import crs_from_srs
 from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.util import get_geoms
@@ -340,7 +340,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         source = ntdb_zm_small['transmission_l']
         return QueryGenerateTransectsAlongLinesPercentage(
             source, target=None, placement=33, include_ends=False,
-            length=Meters(100), where_clause='',
+            length=Metres(100), where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
     # End _get_query method
 
@@ -392,7 +392,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         source = ntdb_zm_small[name]
         query = QueryGenerateTransectsAlongLinesPercentage(
             source, target=None, placement=0.5, include_ends=False,
-            length=Meters(100), where_clause='', distance_type=distance_type)
+            length=Metres(100), where_clause='', distance_type=distance_type)
         assert query.distance_type == expected
     # End test_distance_type method
 
@@ -434,7 +434,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         """
         query = QueryGenerateTransectsAlongLinesPercentage(
             None, target=None, placement=placement,
-            include_ends=False, where_clause='', length=Meters(100),
+            include_ends=False, where_clause='', length=Metres(100),
             distance_type=DistanceTypeOption.GEODESIC)
         query._get_values([], total_length=123, crs=WGS84, distance=None)
         assert query._counter == expected
@@ -466,7 +466,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         target = FeatureClass(mem_gpkg, 'output_fc')
         query = QueryGenerateTransectsAlongLinesPercentage(
             source, target=target, placement=33, include_ends=False,
-            length=Meters(100), where_clause='',
+            length=Metres(100), where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
         assert 'INTO output_fc(SHAPE, ORIG_FID, SEQ_NUM, ALONG, ORIENTATION)' in query.insert
     # End test_insert method
@@ -498,7 +498,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         query = QueryGenerateTransectsAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -542,7 +542,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         query = QueryGenerateTransectsAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -578,7 +578,7 @@ class TestQueryGenerateTransectsAlongLinesPercentage:
         query = QueryGenerateTransectsAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -605,7 +605,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         source = ntdb_zm_small['transmission_l']
         return QueryGenerateRectanglesAlongLinesPercentage(
             source, target=None, placement=33, include_ends=False,
-            length=Meters(100), width=Feet(100), where_clause='',
+            length=Metres(100), width=Feet(100), where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
     # End _get_query method
 
@@ -659,7 +659,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         source = ntdb_zm_small[name]
         query = QueryGenerateRectanglesAlongLinesPercentage(
             source, target=None, placement=0.5, include_ends=False,
-            length=Meters(100), width=Feet(100), where_clause='',
+            length=Metres(100), width=Feet(100), where_clause='',
             distance_type=distance_type)
         assert query.distance_type == expected
     # End test_distance_type method
@@ -702,7 +702,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         """
         query = QueryGenerateRectanglesAlongLinesPercentage(
             None, target=None, placement=placement,
-            include_ends=False, where_clause='', length=Meters(100),
+            include_ends=False, where_clause='', length=Metres(100),
             width=Feet(100),
             distance_type=DistanceTypeOption.GEODESIC)
         query._get_values([], total_length=123, crs=WGS84, distance=None)
@@ -735,7 +735,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         target = FeatureClass(mem_gpkg, 'output_fc')
         query = QueryGenerateRectanglesAlongLinesPercentage(
             source, target=target, placement=33, include_ends=False,
-            length=Meters(100), width=Feet(100), where_clause='',
+            length=Metres(100), width=Feet(100), where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
         assert 'INTO output_fc(SHAPE, ORIG_FID, SEQ_NUM, BEGIN_ALONG, END_ALONG, ORIENTATION, PREV_NUM, NEXT_NUM)' in query.insert
     # End test_insert method
@@ -767,7 +767,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         query = QueryGenerateRectanglesAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -815,7 +815,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         query = QueryGenerateRectanglesAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -854,7 +854,7 @@ class TestQueryGenerateRectanglesAlongLinesPercentage:
         query = QueryGenerateRectanglesAlongLinesPercentage(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -879,10 +879,10 @@ class TestQueryGeneratePointsAlongLinesDistance:
     Test Query Generate Points Along Lines using Distance
     """
     @mark.parametrize('name, unit, distance_type, expected', [
-        ('transmission_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
+        ('transmission_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
         ('transmission_utm11_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
@@ -917,7 +917,7 @@ class TestQueryGeneratePointsAlongLinesDistance:
         """
         Test get values using linear unit
         """
-        unit = Meters(5)
+        unit = Metres(5)
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGeneratePointsAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
@@ -963,11 +963,11 @@ class TestQueryGeneratePointsAlongLinesDistance:
     # End test_get_values_dd method
 
     @mark.parametrize('placement, expected', [
-        (Meters(10), 0),
-        (Meters(nan), 1),
-        (Meters(0), 1),
-        (Meters(-10), 1),
-        (Meters(150), 1),
+        (Metres(10), 0),
+        (Metres(nan), 1),
+        (Metres(0), 1),
+        (Metres(-10), 1),
+        (Metres(150), 1),
     ])
     def test_get_values_counter(self, ntdb_zm_small, placement, expected):
         """
@@ -988,7 +988,7 @@ class TestQueryGeneratePointsAlongLinesDistance:
         """
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGeneratePointsAlongLinesDistance(
-            source, target=None, placement=Meters(10),
+            source, target=None, placement=Metres(10),
             include_ends=False, where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
         with catch_warnings(record=True) as ws:
@@ -1060,7 +1060,7 @@ class TestQueryGeneratePointsAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
             assert all(p.x > 1000 for p in points)
             assert all(p.y > 1000 for p in points)
     # End test_generate_features_projected_linear method
@@ -1113,7 +1113,7 @@ class TestQueryGeneratePointsAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
             assert all(p.x < 1000 for p in points)
             assert all(p.y < 1000 for p in points)
     # End test_generate_features_geographic_linear method
@@ -1248,7 +1248,7 @@ class TestQueryGeneratePointsAlongLinesDistance:
         target = FeatureClass(mem_gpkg, 'output_fc')
         include = True
         query = QueryGeneratePointsAlongLinesDistance(
-            source, target=target, placement=Kilometers(10),
+            source, target=target, placement=Kilometres(10),
             include_ends=include, where_clause=f'fid <= {count}',
             distance_type=distance_type)
         with query.source.geopackage.connection as cin:
@@ -1277,10 +1277,10 @@ class TestQueryGenerateTransectsAlongLinesDistance:
     Test Query Generate Transects Along Lines using Distance
     """
     @mark.parametrize('name, unit, distance_type, expected', [
-        ('transmission_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
+        ('transmission_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
         ('transmission_utm11_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
@@ -1293,7 +1293,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         source = ntdb_zm_small[name]
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
-            where_clause='', distance_type=distance_type, length=Meters(100))
+            where_clause='', distance_type=distance_type, length=Metres(100))
         assert query.distance_type == expected
     # End test_distance_type method
 
@@ -1315,11 +1315,11 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         """
         Test get values using linear unit
         """
-        unit = Meters(5)
+        unit = Metres(5)
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
-            where_clause='', distance_type=distance_type, length=Meters(100))
+            where_clause='', distance_type=distance_type, length=Metres(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -1351,7 +1351,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
-            where_clause='', distance_type=distance_type, length=Meters(100))
+            where_clause='', distance_type=distance_type, length=Metres(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -1361,11 +1361,11 @@ class TestQueryGenerateTransectsAlongLinesDistance:
     # End test_get_values_dd method
 
     @mark.parametrize('placement, expected', [
-        (Meters(10), 0),
-        (Meters(nan), 1),
-        (Meters(0), 1),
-        (Meters(-10), 1),
-        (Meters(150), 1),
+        (Metres(10), 0),
+        (Metres(nan), 1),
+        (Metres(0), 1),
+        (Metres(-10), 1),
+        (Metres(150), 1),
     ])
     def test_get_values_counter(self, ntdb_zm_small, placement, expected):
         """
@@ -1375,7 +1375,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=None, placement=placement,
             include_ends=False, where_clause='',
-            distance_type=DistanceTypeOption.GEODESIC, length=Meters(100))
+            distance_type=DistanceTypeOption.GEODESIC, length=Metres(100))
         query._get_values([], total_length=123, crs=WGS84, distance=None)
         assert query._counter == expected
     # End test_get_values_counter method
@@ -1386,9 +1386,9 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         """
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGenerateTransectsAlongLinesDistance(
-            source, target=None, placement=Meters(10),
+            source, target=None, placement=Metres(10),
             include_ends=False, where_clause='',
-            distance_type=DistanceTypeOption.GEODESIC, length=Meters(100))
+            distance_type=DistanceTypeOption.GEODESIC, length=Metres(100))
         with catch_warnings(record=True) as ws:
             simplefilter('always')
             query.show_warning()
@@ -1439,7 +1439,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1454,7 +1454,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
     # End test_generate_features_projected_linear method
 
     @mark.parametrize('distance_type, placement, name', [
@@ -1486,7 +1486,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1501,7 +1501,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
     # End test_generate_features_geographic_linear method
 
     @mark.parametrize('distance_type, placement, name', [
@@ -1541,7 +1541,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1588,7 +1588,7 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         query = QueryGenerateTransectsAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1622,9 +1622,9 @@ class TestQueryGenerateTransectsAlongLinesDistance:
         target = FeatureClass(mem_gpkg, 'output_fc')
         include = True
         query = QueryGenerateTransectsAlongLinesDistance(
-            source, target=target, placement=Kilometers(10),
+            source, target=target, placement=Kilometres(10),
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1647,10 +1647,10 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
     Test Query Generate Rectangles Along Lines using Distance
     """
     @mark.parametrize('name, unit, distance_type, expected', [
-        ('transmission_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
+        ('transmission_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
         ('transmission_l', DecimalDegrees(0.1), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
         ('transmission_utm11_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
@@ -1663,7 +1663,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         source = ntdb_zm_small[name]
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
-            where_clause='', distance_type=distance_type, length=Meters(100),
+            where_clause='', distance_type=distance_type, length=Metres(100),
             width=Feet(100))
         assert query.distance_type == expected
     # End test_distance_type method
@@ -1686,12 +1686,12 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         """
         Test get values using linear unit
         """
-        unit = Meters(5)
+        unit = Metres(5)
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
             where_clause='', distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -1724,7 +1724,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=None, placement=unit, include_ends=False,
             where_clause='', distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -1734,11 +1734,11 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
     # End test_get_values_dd method
 
     @mark.parametrize('placement, expected', [
-        (Meters(10), 0),
-        (Meters(nan), 1),
-        (Meters(0), 1),
-        (Meters(-10), 1),
-        (Meters(150), 1),
+        (Metres(10), 0),
+        (Metres(nan), 1),
+        (Metres(0), 1),
+        (Metres(-10), 1),
+        (Metres(150), 1),
     ])
     def test_get_values_counter(self, ntdb_zm_small, placement, expected):
         """
@@ -1749,7 +1749,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
             source, target=None, placement=placement,
             include_ends=False, where_clause='',
             distance_type=DistanceTypeOption.GEODESIC,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         query._get_values([], total_length=123, crs=WGS84, distance=None)
         assert query._counter == expected
     # End test_get_values_counter method
@@ -1760,10 +1760,10 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         """
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGenerateRectanglesAlongLinesDistance(
-            source, target=None, placement=Meters(10),
+            source, target=None, placement=Metres(10),
             include_ends=False, where_clause='',
             distance_type=DistanceTypeOption.GEODESIC,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         with catch_warnings(record=True) as ws:
             simplefilter('always')
             query.show_warning()
@@ -1814,7 +1814,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1829,7 +1829,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(begins, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(begins, abs=0.1) == [placement.metres * i for i in expected_seqs]
     # End test_generate_features_projected_linear method
 
     @mark.parametrize('distance_type, placement, name', [
@@ -1861,7 +1861,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1876,7 +1876,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(begins, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(begins, abs=0.1) == [placement.metres * i for i in expected_seqs]
     # End test_generate_features_geographic_linear method
 
     @mark.parametrize('distance_type, placement, name', [
@@ -1916,7 +1916,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1963,7 +1963,7 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         query = QueryGenerateRectanglesAlongLinesDistance(
             source, target=target, placement=placement,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -1997,9 +1997,9 @@ class TestQueryGenerateRectanglesAlongLinesDistance:
         target = FeatureClass(mem_gpkg, 'output_fc')
         include = True
         query = QueryGenerateRectanglesAlongLinesDistance(
-            source, target=target, placement=Kilometers(10),
+            source, target=target, placement=Kilometres(10),
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2405,7 +2405,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=None, placement=field, include_ends=False,
             where_clause=where_clause, distance_type=distance_type,
-            length=Meters(100))
+            length=Metres(100))
         assert query.distance_type == expected
     # End test_distance_type_singles method
 
@@ -2427,7 +2427,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         where_clause = f'{source.primary_key_field.name} <= 4'
         query = QueryGenerateTransectsAlongLinesField(
             source, target=None, placement=field, include_ends=False,
-            where_clause=where_clause, distance_type=distance_type, length=Meters(100))
+            where_clause=where_clause, distance_type=distance_type, length=Metres(100))
         assert query.distance_type == expected
     # End test_distance_type_dd_and_distances method
 
@@ -2457,7 +2457,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         where_clause = f'{source.primary_key_field.name} <= 4'
         query = QueryGenerateTransectsAlongLinesField(
             source, target=None, placement=field, include_ends=False,
-            where_clause=where_clause, distance_type=distance_type, length=Meters(100))
+            where_clause=where_clause, distance_type=distance_type, length=Metres(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -2492,7 +2492,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         where_clause = f'{source.primary_key_field.name} <= 4'
         query = QueryGenerateTransectsAlongLinesField(
             source, target=None, placement=field, include_ends=False,
-            where_clause=where_clause, distance_type=distance_type, length=Meters(100))
+            where_clause=where_clause, distance_type=distance_type, length=Metres(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -2530,7 +2530,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=None, placement=field,
             include_ends=False, where_clause=where_clause,
-            distance_type=DistanceTypeOption.GEODESIC, length=Meters(100))
+            distance_type=DistanceTypeOption.GEODESIC, length=Metres(100))
         query._get_values([], total_length=123, crs=WGS84, distance=distance)
         assert query._counter == expected
     # End test_get_values_counter method
@@ -2568,7 +2568,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2610,7 +2610,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2661,7 +2661,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2704,7 +2704,7 @@ class TestQueryGenerateTransectsAlongLinesField:
         query = QueryGenerateTransectsAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100))
+            distance_type=distance_type, length=Metres(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2747,7 +2747,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=None, placement=field, include_ends=False,
             where_clause=where_clause, distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         assert query.distance_type == expected
     # End test_distance_type_singles method
 
@@ -2770,7 +2770,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=None, placement=field, include_ends=False,
             where_clause=where_clause, distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         assert query.distance_type == expected
     # End test_distance_type_dd_and_distances method
 
@@ -2801,7 +2801,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=None, placement=field, include_ends=False,
             where_clause=where_clause, distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -2837,7 +2837,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=None, placement=field, include_ends=False,
             where_clause=where_clause, distance_type=distance_type,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         lines = get_geoms(GEOMETRY_AS_MULTILINE[shape_type](geom))
         lengths = cumsum(length(lines))
         crs = crs_from_srs(query.spatial_reference_system)
@@ -2876,7 +2876,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
             source, target=None, placement=field,
             include_ends=False, where_clause=where_clause,
             distance_type=DistanceTypeOption.GEODESIC,
-            length=Meters(100), width=Feet(100))
+            length=Metres(100), width=Feet(100))
         query._get_values([], total_length=123, crs=WGS84, distance=distance)
         assert query._counter == expected
     # End test_get_values_counter method
@@ -2914,7 +2914,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -2956,7 +2956,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -3007,7 +3007,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()
@@ -3050,7 +3050,7 @@ class TestQueryGenerateRectanglesAlongLinesField:
         query = QueryGenerateRectanglesAlongLinesField(
             source, target=target, placement=field,
             include_ends=include, where_clause=f'fid <= {count}',
-            distance_type=distance_type, length=Meters(100), width=Feet(100))
+            distance_type=distance_type, length=Metres(100), width=Feet(100))
         with query.source.geopackage.connection as cin:
             cursor = cin.execute(query.select)
             features = cursor.fetchall()

@@ -10,7 +10,7 @@ from pytest import raises, mark
 from fudgeo import Field
 from fudgeo.enumeration import FieldType
 
-from spyops.crs.unit import DecimalDegrees, Kilometers, Meters
+from spyops.unit.linear import DecimalDegrees, Kilometers, Meters
 from spyops.shared.enumeration import (
     FieldCompareOption, FieldMatchOption, PlacementOption)
 from spyops.shared.exception import SchemaCheckError, SchemaCheckWarning

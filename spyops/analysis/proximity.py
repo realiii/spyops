@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 
-from spyops.crs.enumeration import DistanceUnit, LengthUnit
 from spyops.geometry.format import to_shapely
 from spyops.geometry.proximity import build_voronoi
 from spyops.query.analysis.proximity import (
@@ -28,6 +27,7 @@ from spyops.shared.keywords import (
     OPERATOR_FIELD, SEARCH_RADIUS, RESOLUTION, SEARCH_OPTION, SIDE_OPTION,
     SOURCE, SOURCE_FIELD, TARGET)
 from spyops.shared.records import extend_records
+from spyops.unit.enumeration import DistanceUnit, LengthUnit
 from spyops.validation import (
     validate_dissolve_option, validate_distance, validate_feature_classes,
     validate_field, validate_linear_unit, validate_operator_feature_class,

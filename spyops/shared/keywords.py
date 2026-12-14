@@ -6,7 +6,7 @@ Keywords, Keys, and Attributes
 
 GEOMS_ATTR: str = 'geoms'
 NAME_ATTR: str = 'name'
-METERS_ATTR: str = 'meters'
+METRES_ATTR: str = 'metres'
 VALUE_ATTR: str = 'value'
 
 
@@ -115,6 +115,7 @@ GROUP_VALUE: str = 'group_value'
 INCLUDE_LINE: str = 'include_line'
 FIELD_MATCH_OPTION: str = 'field_match_option'
 FIELD_COMPARE_OPTION: str = 'field_compare_option'
+PATH_OPTION: str = 'path_option'
 
 
 if __name__ == '__main__':  # pragma: no cover

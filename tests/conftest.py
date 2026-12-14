@@ -179,6 +179,15 @@ def grid_index(data_path) -> Generator[GeoPackage, None, None]:
 
 
 @fixture(scope='session')
+def geodesic(data_path) -> Generator[GeoPackage, None, None]:
+    """
+    Feature classes for Geodesic testing
+    """
+    yield from _open_geopackage(data_path.joinpath('geodesic.gpkg'))
+# End geodesic function
+
+
+@fixture(scope='session')
 def world_tables(data_path) -> Generator[GeoPackage, None, None]:
     """
     World Tables

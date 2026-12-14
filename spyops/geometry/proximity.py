@@ -83,7 +83,7 @@ def geodesic_buffer(geoms: 'ndarray', distances: 'ndarray', *,
     """
     Geodesic Buffer
 
-    Distances must be in meters.
+    Distances must be in metres.
 
     XY tolerance needs to be in units of the geometries which, in the buffer
     usage case, will be the Source CRS units.

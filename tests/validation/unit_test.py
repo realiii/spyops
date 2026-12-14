@@ -6,7 +6,7 @@ Tests for Unit Validation
 
 from pytest import raises, mark, approx
 
-from spyops.crs.unit import DecimalDegrees, Feet, Metres
+from spyops.unit.linear import DecimalDegrees, Feet, Metres
 from spyops.validation import validate_feature_class, validate_linear_unit
 
 

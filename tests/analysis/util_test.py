@@ -10,7 +10,7 @@ from pytest import mark
 from spyops.analysis.util import (
     _add_geometry_attribute_fields, _combine_inputs, _summarize_by_class,
     _summarize_by_feature)
-from spyops.crs.enumeration import AreaUnit, LengthUnit
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.shared.enumeration import AlgorithmOption, AttributeOption
 from spyops.shared.field import validate_fields
 from spyops.shared.keywords import NAME_ATTR

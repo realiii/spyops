@@ -14,7 +14,6 @@ from fudgeo.enumeration import ShapeType
 from fudgeo.util import get_extent
 from pyproj import CRS
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.crs.util import get_crs_from_source
 from spyops.geometry.check import check_feature_class_geometry
 from spyops.geometry.enumeration import DimensionOption
@@ -26,7 +25,8 @@ from spyops.query.management.features import (
     QueryAddXYCoordinates, QueryAdjust3DZ, QueryCalculateGeometryAttributes,
     QueryCheckGeometry, QueryCopyFeatures, QueryFeatureEnvelopeToPolygon,
     QueryFeatureToLine, QueryFeatureToPoint, QueryFeatureToPolygon,
-    QueryFeatureVerticesToPoints, QueryMinimumBoundingGeometryAll,
+    QueryFeatureVerticesToPoints, QueryGeodeticDensify,
+    QueryMinimumBoundingGeometryAll,
     QueryMinimumBoundingGeometryList, QueryMinimumBoundingGeometryNone,
     QueryMultiPartToSinglePart, QueryPointsToLineBoth, QueryPointsToLineEnd,
     QueryPointsToLineNone, QueryPointsToLineStart, QueryPolygonToLine,
@@ -36,12 +36,13 @@ from spyops.shared.keywords import (
     AREA_UNIT, ATTRIBUTE_SOURCE, CHECK_OPTIONS, COORDINATE_SYSTEM, DISTANCE_ARG,
     END_X_FIELD, END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE,
     GROUP_FIELDS, GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD,
-    OPERATOR, POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
-    START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
+    OPERATOR, PATH_OPTION, POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE,
+    START_X_FIELD, START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD,
+    Y_FIELD, Z_FIELD)
 from spyops.shared.enumeration import (
-    AttributeSource, DEFAULT_GEOM_CHECKS, GeometryAttribute, GeometryCheck,
-    GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
-    WeightOption)
+    AttributeSource, DEFAULT_GEOM_CHECKS, GeodeticPathOption, GeometryAttribute,
+    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import (
@@ -49,6 +50,8 @@ from spyops.shared.hint import (
     SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
     etl_source, extend_records, insert_many_features)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.unit.linear import Kilometres, LinearUnit
 from spyops.validation import (
     validate_coordinate_system, validate_feature_classes, validate_field,
     validate_geometry_group_option, validate_group_option,
@@ -79,6 +82,7 @@ __all__ = [
     'feature_to_point',
     'feature_to_polygon',
     'feature_vertices_to_points',
+    'geodetic_densify',
     'minimum_bounding_geometry',
     'multipart_to_singlepart',
     'points_to_line',
@@ -570,6 +574,59 @@ def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
             parts.clear()
     return query.target
 # End feature_vertices_to_points function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_target_feature_class()
+@validate_str_enumeration(PATH_OPTION, GeodeticPathOption)
+@validate_linear_unit(
+    DISTANCE_ARG, feature_class_name=SOURCE, as_number=True, to_metres=True)
+@validate_overwrite_source()
+def geodetic_densify(source: 'FeatureClass', target: 'FeatureClass', *,
+                     path_option: GeodeticPathOption = (
+                             GeodeticPathOption.GEODESIC),
+                     distance: LinearUnit = Kilometres(50),
+                     where_clause: str = '') -> 'FeatureClass':
+    """
+    Geodetic Densify
+
+    Create a feature class in which the segments of source lines or polygons
+    are densified based on a specified geodetic path algorithm.  Densified
+    points are placed approximately at the specified distance between the
+    segment start and end points.
+    """
+    records = []
+    # noinspection bad-assignment
+    distance: float = distance or Kilometres(50).meters
+    query = QueryGeodeticDensify(
+        source, target=target, distance=distance, path_option=path_option,
+        where_clause=where_clause)
+    to_dd = query.to_dd
+    from_dd = query.from_dd
+    insert_sql = query.insert
+    densifier = query.densifier
+    config = query.geometry_config
+    transformer = query.source_transformer
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          query.source.geopackage.connection as cin,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        cursor = cin.execute(query.select)
+        while features := cursor.fetchmany(FETCH_SIZE):
+            features, geometries = to_shapely(
+                features, transformer=transformer,
+                option=DimensionOption.TWO_D, filter_empty=True)
+            if not features:
+                continue
+            geometries = from_dd(densifier(to_dd(geometries)))
+            results = [(g, attrs) for g, (_, *attrs) in
+                       zip(geometries, features)]
+            extend_records(results, records=records, config=config)
+            executor(sql=insert_sql, data=records)
+            records.clear()
+    return query.target
+# End geodetic_densify function
 
 
 @validate_result()

@@ -12,7 +12,7 @@ from pytest import approx, mark
 from shapely import Polygon, MultiPolygon, LineString, MultiLineString
 
 from spyops.crs.constant import WGS84
-from spyops.crs.enumeration import AreaUnit, LengthUnit
+from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.geometry.attribute import (
     area_geodesic, area_planar, get_hole_count,
     get_inside_xy, length_geodesic, length_planar, line_azimuth, line_end,

@@ -4,17 +4,17 @@ Package Initialization
 """
 
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
 from spyops.management.feature_class import (
     create_feature_class, recalculate_feature_class_extent)
 from spyops.management.features import (
     add_xy_coordinates, adjust_3d_z, calculate_geometry_attributes,
     check_geometry, copy_features, delete_features, explode,
     feature_envelope_to_polygon, feature_to_line, feature_to_point,
-    feature_to_polygon, feature_vertices_to_points, minimum_bounding_geometry,
-    multipart_to_singlepart, points_to_line, polygon_to_line, repair_geometry,
-    split_line_at_point, split_line_at_vertices, unsplit_line, xy_table_to_line,
-    xy_table_to_point, xy_to_line)
+    feature_to_polygon, feature_vertices_to_points, geodetic_densify,
+    minimum_bounding_geometry, multipart_to_singlepart, points_to_line,
+    polygon_to_line, repair_geometry, split_line_at_point,
+    split_line_at_vertices, unsplit_line, xy_table_to_line, xy_table_to_point,
+    xy_to_line)
 from spyops.management.fields import (
     add_field, add_gps_metadata_fields, alter_field, calculate_end_time,
     calculate_field, delete_field, field_statistics_to_table, reclassify_field,
@@ -35,10 +35,11 @@ from spyops.management.workspace import (
     create_folder, create_geopackage, create_sqlite_database)
 from spyops.shared.enumeration import (
     AttributeSource, DistanceTypeOption, FieldCompareOption, FieldMatchOption,
-    FieldProperty, GeometryAttribute, GeometryCheck, GroupOption,
-    LineTypeOption, MinimumGeometryOption, PlacementOption, PointTypeOption,
-    SpatialSortOption, StandardDeviationOptions, StandardizationMethod,
-    StatisticOutputOption, TransformationMethod, WeightOption)
+    FieldProperty, GeodeticPathOption, GeometryAttribute, GeometryCheck,
+    GroupOption, LineTypeOption, MinimumGeometryOption, PlacementOption,
+    PointTypeOption, SpatialSortOption, StandardDeviationOptions,
+    StandardizationMethod, StatisticOutputOption, TransformationMethod,
+    WeightOption)
 from spyops.shared.reclass import (
     DefinedIntervalReclass, EqualIntervalReclass, ManualReclass,
     NaturalBreaksReclass, QuantileReclass, StandardDeviationReclass,
@@ -51,6 +52,13 @@ from spyops.shared.stats import (
     Mean, Median, Min, Minimum, Mode, Most, MostCommon, Outliers, Q1, Q3, Range,
     Skew, Skewness, StandardDeviation, StdDev, Sum, Summation, ThirdQuartile,
     Unique, Var, Variance, Variation)
+from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.unit.linear import (
+    Feet, FeetInternational, FeetUS, Kilometers, Kilometres, Meters, Metres,
+    Miles, MilesInternational, MilesUS, NauticalMiles,
+    NauticalMilesInternational, NauticalMilesUS, StatuteMiles, USNauticalMiles,
+    USSurveyFeet, USSurveyMiles, USSurveyYards, Yards, YardsInternational,
+    YardsUS)
 
 
 __all__ = [
@@ -69,6 +77,7 @@ __all__ = [
     'feature_to_point',
     'feature_to_polygon',
     'feature_vertices_to_points',
+    'geodetic_densify',
     'minimum_bounding_geometry',
     'multipart_to_singlepart',
     'points_to_line',
@@ -130,6 +139,7 @@ __all__ = [
     'FieldCompareOption',
     'FieldMatchOption',
     'FieldProperty',
+    'GeodeticPathOption',
     'GeometryAttribute',
     'GeometryCheck',
     'GroupOption',
@@ -155,6 +165,28 @@ __all__ = [
 
     'Ascending',
     'Descending',
+
+    'Feet',
+    'FeetInternational',
+    'FeetUS',
+    'Kilometers',
+    'Kilometres',
+    'Meters',
+    'Metres',
+    'Miles',
+    'MilesInternational',
+    'MilesUS',
+    'NauticalMiles',
+    'NauticalMilesInternational',
+    'NauticalMilesUS',
+    'StatuteMiles',
+    'USNauticalMiles',
+    'USSurveyFeet',
+    'USSurveyMiles',
+    'USSurveyYards',
+    'Yards',
+    'YardsInternational',
+    'YardsUS',
 
     'Average',
     'Avg',

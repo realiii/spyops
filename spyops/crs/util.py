@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Union
 
 from fudgeo import SpatialReferenceSystem
-from numpy import isfinite
+from numpy import (
+    arcsinh, arctanh, array, cos, isfinite, radians, sin, sqrt, tan)
 from pyproj import CRS
 from pyproj.crs import ProjectedCRS
 from pyproj.crs.coordinate_operation import AzimuthalEquidistantConversion
@@ -297,6 +298,14 @@ def make_geodetic_transformer(crs: CRS) -> Transformer:
 # End make_geodetic_transformer function
 
 
+def make_projected_transformer(crs: CRS) -> Transformer:
+    """
+    Make Projected Transformer
+    """
+    return Transformer.from_crs(crs.geodetic_crs, crs, always_xy=True)
+# End make_projected_transformer function
+
+
 def xy_to_dd(crs: CRS, coordinates: 'ndarray') -> 'ndarray':
     """
     Transforms XY coordinates to Latitude / Longitude as needed
@@ -388,17 +397,52 @@ def _get_srs_id(geopackage: GPKG, wkt: str) -> int:
     Get SRS ID
     """
     stub = """SELECT max(srs_id) AS MAX_ID FROM gpkg_spatial_ref_sys"""
+    # noinspection bad-context-manager
     with geopackage.connection as cin:
         cursor = cin.execute(f'{stub} WHERE definition = ?', (wkt,))
         # NOTE this unpacking works because we are using an aggregate query
         value, = cursor.fetchone()
     if value not in (None, 0):
         return value
+    # noinspection bad-context-manager
     with geopackage.connection as cin:
         cursor = cin.execute(stub)
         value, = cursor.fetchone()
     return max(value, CUSTOM_RANGE_START) + 1
 # End _get_srs_id function
+
+
+def isometric_latitude(latitude: Union[float, 'ndarray'],
+                       eccentricity: float) -> Union[float, 'ndarray']:
+    """
+    Isometric latitude
+    """
+    phi = radians(latitude)
+    return arcsinh(tan(phi)) - eccentricity * arctanh(eccentricity * sin(phi))
+# End isometric_latitude function
+
+
+def to_ecef(*, a: float, es: float, lon: Union[float, 'ndarray'],
+            lat: Union[float, 'ndarray']) -> 'ndarray':
+    """
+    Convert a latitude / longitude pair in degrees to Earth Centered Earth Fixed
+    (ECEF) coordinates for a specific ellipsoid using semi major axis (a) and
+    eccentricity squared (es).
+    """
+    lon = radians(lon)
+    lat = radians(lat)
+    sin_lat = sin(lat)
+    cos_lat = cos(lat)
+    prime_vertical = a / sqrt(1. - es * sin_lat ** 2)
+    coords = array([prime_vertical * cos_lat * cos(lon),
+                    prime_vertical * cos_lat * sin(lon),
+                    prime_vertical * (1. - es) * sin_lat], dtype=float)
+    if isinstance(lon, (float, int)) and isinstance(lat, (float, int)):
+        # NOTE access XYZ via x, y, z = coords
+        return coords
+    # NOTE access XYZ via coords[:, 0], coords[:, 1], coords[:, 2]
+    return coords.T
+# End to_ecef function
 
 
 if __name__ == '__main__':  # pragma: no cover

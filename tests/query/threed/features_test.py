@@ -21,7 +21,7 @@ from shapely.geometry.polygon import Polygon
 from shapely.measurement import length
 
 from spyops.crs.constant import WGS84
-from spyops.crs.unit import DecimalDegrees, Feet, Kilometers, Meters
+from spyops.unit.linear import DecimalDegrees, Feet, Kilometres, Metres
 from spyops.crs.util import crs_from_srs
 from spyops.environment import Extent, Setting
 from spyops.environment.context import Swap
@@ -356,10 +356,10 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
     Test Query Generate Points Along Lines 3D using Distance
     """
     @mark.parametrize('name, unit, distance_type, expected', [
-        ('transmission_z_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_z_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_z_l', Meters(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
-        ('transmission_utm11_z_l', Meters(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
+        ('transmission_z_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_z_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_z_l', Metres(200), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
+        ('transmission_utm11_z_l', Metres(200), DistanceTypeOption.PLANAR, DistanceTypeOption.PLANAR),
         ('transmission_z_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
         ('transmission_z_l', DecimalDegrees(0.1), DistanceTypeOption.PLANAR, DistanceTypeOption.GEODESIC),
         ('transmission_utm11_z_l', DecimalDegrees(0.1), DistanceTypeOption.GEODESIC, DistanceTypeOption.GEODESIC),
@@ -394,7 +394,7 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
         """
         Test get values using linear unit
         """
-        unit = Meters(5)
+        unit = Metres(5)
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGeneratePointsAlong3DLinesDistance(
             source, target=None, placement=unit, include_ends=False,
@@ -440,11 +440,11 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
     # End test_get_values_dd method
 
     @mark.parametrize('placement, expected', [
-        (Meters(10), 0),
-        (Meters(nan), 1),
-        (Meters(0), 1),
-        (Meters(-10), 1),
-        (Meters(150), 1),
+        (Metres(10), 0),
+        (Metres(nan), 1),
+        (Metres(0), 1),
+        (Metres(-10), 1),
+        (Metres(150), 1),
     ])
     def test_get_values_counter(self, ntdb_zm_small, placement, expected):
         """
@@ -465,7 +465,7 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
         """
         source = ntdb_zm_small['transmission_10tm_l']
         query = QueryGeneratePointsAlong3DLinesDistance(
-            source, target=None, placement=Meters(10),
+            source, target=None, placement=Metres(10),
             include_ends=False, where_clause='',
             distance_type=DistanceTypeOption.GEODESIC)
         with catch_warnings(record=True) as ws:
@@ -525,7 +525,7 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
             assert all(p.x > 1000 for p in points)
             assert all(p.y > 1000 for p in points)
     # End test_generate_features_projected_linear method
@@ -570,7 +570,7 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
                 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
             assert seqs == expected_seqs
-            assert approx(alongs, abs=0.1) == [placement.meters * i for i in expected_seqs]
+            assert approx(alongs, abs=0.1) == [placement.metres * i for i in expected_seqs]
             assert all(p.x < 1000 for p in points)
             assert all(p.y < 1000 for p in points)
     # End test_generate_features_geographic_linear method
@@ -685,7 +685,7 @@ class TestQueryGeneratePointsAlong3DLinesDistance:
         target = FeatureClass(mem_gpkg, 'output_fc')
         include = True
         query = QueryGeneratePointsAlong3DLinesDistance(
-            source, target=target, placement=Kilometers(10),
+            source, target=target, placement=Kilometres(10),
             include_ends=include, where_clause=f'fid <= {count}',
             distance_type=distance_type)
         with query.source.geopackage.connection as cin:

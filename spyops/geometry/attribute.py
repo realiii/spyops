@@ -14,12 +14,12 @@ from shapely.constructive import boundary, orient_polygons
 from shapely.coordinates import transform
 from shapely.measurement import area, length
 
-from spyops.crs.enumeration import AreaUnit, LengthUnit
-from spyops.crs.unit import (
-    AREA_UNIT_LUT, LENGTH_UNIT_LUT, get_conv_factor, get_unit_conversion,
-    get_unit_name)
 from spyops.crs.util import equals, make_geodetic_transformer
 from spyops.geometry.util import get_geoms_iter
+from spyops.unit.area import AREA_UNIT_LUT
+from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.unit.linear import LENGTH_UNIT_LUT
+from spyops.unit.util import get_conv_factor, get_unit_conversion, get_unit_name
 
 
 if TYPE_CHECKING:  # pragma: no cover

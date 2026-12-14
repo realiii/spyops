@@ -16,8 +16,8 @@ from spyops.analysis import (
     near)
 from spyops.analysis.proximity import generate_origin_destination_links
 from spyops.crs.constant import WGS84
-from spyops.crs.enumeration import DistanceUnit, LengthUnit
-from spyops.crs.unit import DecimalDegrees, Kilometers, Meters, Miles
+from spyops.unit.enumeration import DistanceUnit, LengthUnit
+from spyops.unit.linear import DecimalDegrees, Kilometers, Meters, Miles
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.shared.enumeration import (

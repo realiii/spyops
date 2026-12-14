@@ -94,6 +94,22 @@ class GroupOption(StrEnum):
 # End GroupOption class
 
 
+class GeodeticPathOption(StrEnum):
+    """
+    Geodetic Path Option
+    """
+    GEODESIC = auto()
+
+    GREAT_ELLIPTIC = auto()
+    GREAT_CIRCLE = auto()
+
+    LOXODROME = auto()
+    RHUMB_LINE = auto()
+
+    NORMAL_SECTION = auto()
+# End GeodeticPathOption class
+
+
 class MinimumGeometryOption(StrEnum):
     """
     Minimum Geometry Options
