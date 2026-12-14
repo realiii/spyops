@@ -298,6 +298,14 @@ def make_geodetic_transformer(crs: CRS) -> Transformer:
 # End make_geodetic_transformer function
 
 
+def make_projected_transformer(crs: CRS) -> Transformer:
+    """
+    Make Projected Transformer
+    """
+    return Transformer.from_crs(crs.geodetic_crs, crs, always_xy=True)
+# End make_projected_transformer function
+
+
 def xy_to_dd(crs: CRS, coordinates: 'ndarray') -> 'ndarray':
     """
     Transforms XY coordinates to Latitude / Longitude as needed
