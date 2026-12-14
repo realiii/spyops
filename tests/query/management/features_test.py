@@ -25,7 +25,8 @@ from spyops.query.management.features import (
     QueryAddXYCoordinates, QueryAdjust3DZ, QueryCalculateGeometryAttributes,
     QueryCheckGeometry, QueryFeatureEnvelopeToPolygon, QueryFeatureToLine,
     QueryFeatureToPoint, QueryFeatureToPolygon, QueryFeatureVerticesToPoints,
-    QueryMinimumBoundingGeometryAll, QueryMinimumBoundingGeometryList,
+    QueryGeodeticDensify, QueryMinimumBoundingGeometryAll,
+    QueryMinimumBoundingGeometryList,
     QueryMinimumBoundingGeometryNone, QueryMultiPartToSinglePart,
     QueryPointsToLineBoth, QueryPointsToLineEnd, QueryPointsToLineNone,
     QueryPointsToLineStart, QueryPolygonToLine, QueryRepairGeometry,
@@ -33,7 +34,8 @@ from spyops.query.management.features import (
     QueryXYTablePoint)
 from spyops.query.base import QueryFeatureIntermediate
 from spyops.shared.enumeration import (
-    GeometryAttribute, MinimumGeometryOption, PointTypeOption, WeightOption)
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.field import (
     ORIG_FID, ORIG_SEQ, POINT_M, POINT_X, POINT_Y, POINT_Z)
 from spyops.shared.sort import Ascending
@@ -1721,6 +1723,54 @@ class TestQuerySplitLineAtPoint:
         assert query._has_zm == has_zm
     # End test_zm method
 # End TestQuerySplitLineAtPoint class
+
+
+class TestQueryGeodesicDensify:
+    """
+    Test Query Geodesic Densify
+    """
+    def test_get_unique_fields(self, geodesic):
+        """
+        Test get unique fields
+        """
+        source = geodesic['travel_l']
+        query = QueryGeodeticDensify(
+            source, None, distance=10,
+            path_option=GeodeticPathOption.GEODESIC,
+            where_clause='')
+        assert [f.name for f in query._get_unique_fields()] == [
+            'ORIG_FID', 'ID', 'NAME']
+    # End test_get_unique_fields method
+
+    def test_output_crs(self, geodesic):
+        """
+        Test output CRS
+        """
+        source = geodesic['travel_l']
+        query = QueryGeodeticDensify(
+            source, None, distance=10,
+            path_option=GeodeticPathOption.GEODESIC,
+            where_clause='')
+        assert query.output_crs.to_epsg() == source.spatial_reference_system.srs_id
+    # End test_output_crs method
+
+    @mark.parametrize('fc_name, expected', [
+        ('hydro_a', (False, False, False)),
+        ('hydro_m_a', (True, False, True)),
+        ('hydro_z_a', (True, True, False)),
+        ('hydro_zm_a', (True, True, True)),
+    ])
+    def test_zm_config(self, ntdb_zm_small, fc_name, expected):
+        """
+        Test zm_config
+        """
+        source = ntdb_zm_small[fc_name]
+        query = QueryGeodeticDensify(
+            source, None, distance=10, path_option=GeodeticPathOption.GEODESIC,
+            where_clause='')
+        assert query.zm_config == expected
+    # End test_zm_config method
+# End TestQueryGeodesicDensify class
 
 
 if __name__ == '__main__':  # pragma: no cover
