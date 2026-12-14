@@ -110,6 +110,24 @@ class GeodeticPathOption(StrEnum):
 # End GeodeticPathOption class
 
 
+class BearingPathOption(StrEnum):
+    """
+    Bearing Path Option
+    """
+    GEODESIC = auto()
+
+    GREAT_ELLIPTIC = auto()
+    GREAT_CIRCLE = auto()
+
+    LOXODROME = auto()
+    RHUMB_LINE = auto()
+
+    NORMAL_SECTION = auto()
+
+    PLANAR = auto()
+# End BearingPathOption class
+
+
 class MinimumGeometryOption(StrEnum):
     """
     Minimum Geometry Options
