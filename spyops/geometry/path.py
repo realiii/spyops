@@ -44,8 +44,8 @@ def estimate_count(geod: 'Geod', distance: float, *,
 # End estimate_count function
 
 
-def geodesic(geod: 'Geod', *, lon1: float, lat1: float,
-             lon2: float, lat2: float, count: int) -> 'ndarray':
+def geodesic_inv(geod: 'Geod', *, lon1: float, lat1: float,
+                 lon2: float, lat2: float, count: int) -> 'ndarray':
     """
     Return equally spaced points along the shortest geodesic.
     Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
@@ -59,11 +59,11 @@ def geodesic(geod: 'Geod', *, lon1: float, lat1: float,
     longitudes, latitudes = intermediates.T
     return _fill_coordinates(
         longitudes=longitudes, latitudes=latitudes, edge_case=edge_case)
-# End geodesic function
+# End geodesic_inv function
 
 
-def loxodrome(geod: 'Geod', *, lon1: float, lat1: float,
-              lon2: float, lat2: float, count: int) -> 'ndarray':
+def loxodrome_inv(geod: 'Geod', *, lon1: float, lat1: float,
+                  lon2: float, lat2: float, count: int) -> 'ndarray':
     """
     Return equally spaced points along the shortest loxodrome (rhumb line).
     Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
@@ -95,11 +95,11 @@ def loxodrome(geod: 'Geod', *, lon1: float, lat1: float,
     return _fill_coordinates(
         longitudes=lon1 + delta_lon * lon_portions, latitudes=latitudes,
         edge_case=edge_case)
-# End loxodrome function
+# End loxodrome_inv function
 
 
-def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
-                   lon2: float, lat2: float, count: int) -> 'ndarray':
+def great_elliptic_inv(geod: 'Geod', *, lon1: float, lat1: float,
+                       lon2: float, lat2: float, count: int) -> 'ndarray':
     """
     Return longitude / latitude at uniform central-angle intervals along a
     great ellipse (great circle). The great ellipse is the intersection of the
@@ -144,11 +144,11 @@ def great_elliptic(geod: 'Geod', *, lon1: float, lat1: float,
     return _fill_coordinates(
         longitudes=degrees(atan2(y, x)), latitudes=degrees(latitudes),
         edge_case=edge_case)
-# End great_elliptic function
+# End great_elliptic_inv function
 
 
-def normal_section(geod: 'Geod', *, lon1: float, lat1: float,
-                   lon2: float, lat2: float, count: int) -> 'ndarray':
+def normal_section_inv(geod: 'Geod', *, lon1: float, lat1: float,
+                       lon2: float, lat2: float, count: int) -> 'ndarray':
     """
     Return points at uniform ellipse-angle intervals along the shorter
     normal section. Input coordinates are in decimal degrees.  Minimum count
@@ -186,7 +186,7 @@ def normal_section(geod: 'Geod', *, lon1: float, lat1: float,
         longitudes=degrees(atan2(y, x)),
         latitudes=degrees(atan2(z, (1 - es) * hypot(x, y))),
         edge_case=edge_case)
-# End normal_section function
+# End normal_section_inv function
 
 
 def _get_arc_length(axis_a: float, axis_b: float,
@@ -391,7 +391,7 @@ def densify_linestrings(geoms: 'ndarray', *, geod: 'Geod', distance: float,
     if not len(geoms):
         return geoms
     densified = []
-    pather = GEOMETRY_PATH[path_option]
+    pather = GEOMETRY_PATH_INVERSE[path_option]
     coords, ids = get_coords_and_slices(geoms, include_z=False, include_m=False)
     for begin, end in zip(ids[:-1], ids[1:]):
         paths = _build_paths(
@@ -432,7 +432,7 @@ def densify_polygons(geoms: 'ndarray', *, geod: 'Geod', distance: float,
         return geoms
     parts = []
     densified = []
-    pather = GEOMETRY_PATH[path_option]
+    pather = GEOMETRY_PATH_INVERSE[path_option]
     for geom in geoms:
         coords, ids = get_coords_and_slices(
             get_rings(geom), include_z=False, include_m=False)
@@ -470,13 +470,13 @@ def densify_multi_polygons(geoms: 'ndarray', *, geod: 'Geod', distance: float,
 # End densify_multi_polygons function
 
 
-GEOMETRY_PATH: dict[GeodeticPathOption, Callable] = {
-    GeodeticPathOption.GEODESIC: geodesic,
-    GeodeticPathOption.GREAT_CIRCLE: great_elliptic,
-    GeodeticPathOption.GREAT_ELLIPTIC: great_elliptic,
-    GeodeticPathOption.LOXODROME: loxodrome,
-    GeodeticPathOption.RHUMB_LINE: loxodrome,
-    GeodeticPathOption.NORMAL_SECTION: normal_section,
+GEOMETRY_PATH_INVERSE: dict[GeodeticPathOption, Callable] = {
+    GeodeticPathOption.GEODESIC: geodesic_inv,
+    GeodeticPathOption.GREAT_CIRCLE: great_elliptic_inv,
+    GeodeticPathOption.GREAT_ELLIPTIC: great_elliptic_inv,
+    GeodeticPathOption.LOXODROME: loxodrome_inv,
+    GeodeticPathOption.RHUMB_LINE: loxodrome_inv,
+    GeodeticPathOption.NORMAL_SECTION: normal_section_inv,
 }
 
 
