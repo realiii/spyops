@@ -29,6 +29,7 @@ class TestEstimateCount:
     """
     Test count estimation
     """
+
     @mark.parametrize(('distance', 'expected'), [
         (120_000, 2),
         (111_319.49079327357, 2),
@@ -76,11 +77,11 @@ class TestLoxodrome:
         slopes = [(lon - lon1) / (isometric_latitude(lat, eccentricity) -
                                   isometric_latitude(lat1, eccentricity))
                   for lon, lat in points[1:]]
-        assert slopes == approx([slopes[0]] * (count - 1))
+        assert approx([slopes[0]] * (count - 1)) == slopes
         geod = Geod(ellps='WGS84')
         distances = [geod.inv(0, lat1, 0, lat)[2] for _, lat in points]
-        assert distances == approx(
-            [distances[-1] * i / (count - 1) for i in range(count)], abs=1e-6)
+        assert approx(distances, abs=1e-6) == [
+            distances[-1] * i / (count - 1) for i in range(count)]
     # End test_oblique method
 
     @mark.parametrize(('start', 'end', 'expected'), [
@@ -96,8 +97,9 @@ class TestLoxodrome:
         """
         lon1, lat1 = start
         lon2, lat2 = end
-        assert loxodrome(WGS84.get_geod(), lon1=lon1, lat1=lat1,
-                         lon2=lon2, lat2=lat2, count=3)[1] == approx(expected)
+        value = loxodrome(WGS84.get_geod(), lon1=lon1, lat1=lat1,
+                          lon2=lon2, lat2=lat2, count=3)[1]
+        assert approx(value) == expected
     # End test_special_routes method
 
     def test_two_endpoints(self):
@@ -123,8 +125,8 @@ class TestLoxodrome:
                            lon2=0, lat2=lat2, count=count)
         geod = Geod(ellps='WGS84')
         distances = [geod.inv(0, lat1, 0, lat)[2] for _, lat in points]
-        assert distances == approx([distances[-1] * i / (count - 1)
-                                    for i in range(count)], abs=1e-6)
+        assert approx(distances, abs=1e-6) == [
+            distances[-1] * i / (count - 1) for i in range(count)]
     # End test_meridian_spacing method
 # End TestLoxodrome class
 
@@ -152,7 +154,7 @@ class TestGeodesic:
             abs=1e-6)
         azimuths = [geod.inv(lon1, lat1, lon, lat)[0]
                     for lon, lat in points[1:]]
-        assert azimuths == approx([azimuths[0]] * (count - 1))
+        assert approx(azimuths) == [azimuths[0]] * (count - 1)
     # End test_oblique method
 
     def test_two_endpoints(self):
@@ -194,7 +196,7 @@ class TestGreatElliptic:
         directions = xyz / norm(xyz, axis=1)[:, None]
         cosines = (directions[:-1] * directions[1:]).sum(axis=1)
         angles = arccos(clip(cosines, -1, 1))
-        assert angles == approx([angles[0]] * (count - 1), abs=1e-14)
+        assert approx(angles, abs=1e-14) == [angles[0]] * (count - 1)
     # End test_oblique method
 
     def test_count(self):
@@ -219,7 +221,7 @@ class TestGreatElliptic:
         lon2, lat2 = end
         points = great_elliptic(WGS84.get_geod(), lon1=lon1, lat1=lat1,
                                 lon2=lon2, lat2=lat2, count=3)
-        assert points[1] == approx(expected)
+        assert approx(points[1]) == expected
     # End test_special_routes method
 
     def test_antipodal_endpoints(self):
@@ -258,7 +260,7 @@ class TestNormalSection:
         normal = array([cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat)])
         plane_normal = cross(normal, xyz[-1] - xyz[0])
         plane_normal /= norm(plane_normal)
-        assert (xyz - xyz[0]) @ plane_normal == approx(zeros(7), abs=1e-7)
+        assert approx(zeros(7), abs=1e-7) == (xyz - xyz[0]) @ plane_normal
     # End test oblique method
 
     def test_meridian(self):
@@ -276,7 +278,7 @@ class TestNormalSection:
         angles = unwrap(
             arctan2(xyz[:, 2] / semi_minor_axis, xyz[:, 0] / semi_major_axis))
         angle_steps = diff(angles)
-        assert angle_steps == approx([angle_steps[0]] * 6, abs=1e-12)
+        assert approx([angle_steps[0]] * 6, abs=1e-12) == angle_steps
     # End test meridian method
 
     @mark.parametrize(('start', 'end', 'expected'), [
@@ -363,7 +365,7 @@ class TestGeodeticPath:
         points = GEOMETRY_PATH[path_option](
             WGS84.get_geod(), lon1=-95.3414423, lat1=29.9844333,
             lon2=-52.7519, lat2=47.6186, count=4)
-        assert points == approx(array(expected), abs=1e-6)
+        assert approx(array(expected), abs=1e-6) == points
     # End test_iah_to_yyt method
 # End TestGeodeticPath class
 
@@ -393,7 +395,7 @@ class TestDensify:
         assert len(densified) == 1
         coords = array(densified[0].coords)
         assert len(coords) == 3
-        assert coords[1] == approx(array(midpoint), abs=1e-6)
+        assert approx(array(midpoint), abs=1e-6) == coords[1]
     # End test_linestring method
 
     @mark.parametrize(('path_option', 'midpoint'), [
@@ -418,7 +420,7 @@ class TestDensify:
         assert len(densified[0].geoms) == 1
         coords = array(densified[0].geoms[0].coords)
         assert len(coords) == 3
-        assert coords[1] == approx(array(midpoint), abs=1e-6)
+        assert approx(coords[1], abs=1e-6) == array(midpoint)
     # End test_multi_linestring method
 
     @mark.parametrize('path_option', list(GeodeticPathOption))
