@@ -47,9 +47,8 @@ def estimate_count(geod: 'Geod', distance: float, *,
 def geodesic_inv(geod: 'Geod', *, lon1: float, lat1: float,
                  lon2: float, lat2: float, count: int) -> 'ndarray':
     """
-    Return equally spaced points along the shortest geodesic.
-    Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
-    the endpoints).
+    Return equally spaced points along the shortest geodesic. Input coordinates
+    are in decimal degrees.  Minimum count is 2 (just returns the endpoints).
     """
     edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
     if count <= 2:
