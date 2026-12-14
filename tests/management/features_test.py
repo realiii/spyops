@@ -22,18 +22,19 @@ from spyops.management import (
     add_xy_coordinates, adjust_3d_z, calculate_geometry_attributes,
     copy_features, delete_features, feature_envelope_to_polygon,
     feature_to_line, feature_to_point, feature_vertices_to_points,
-    multipart_to_singlepart, points_to_line, polygon_to_line,
+    geodetic_densify, multipart_to_singlepart, points_to_line, polygon_to_line,
     split_line_at_vertices, unsplit_line, xy_to_line, check_geometry,
     minimum_bounding_geometry, repair_geometry, xy_table_to_point)
 from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.management.features import feature_to_polygon, split_line_at_point
 from spyops.shared.enumeration import (
-    AttributeSource, GeometryAttribute, GeometryCheck, GroupOption,
+    AttributeSource, GeodeticPathOption, GeometryAttribute, GeometryCheck,
+    GroupOption,
     LineTypeOption, MinimumGeometryOption, PointTypeOption, WeightOption)
 from spyops.shared.field import ORIG_FID, POINT_M, POINT_X, POINT_Y, POINT_Z
 from spyops.shared.sort import Ascending
 from spyops.shared.stats import Average
-
+from spyops.unit.linear import Kilometres, Miles
 
 from tests.util import UseGrids, needs_tolerance_change
 
@@ -2572,6 +2573,40 @@ class TestSplitLineAtPoint:
             assert len(result) == count
     # End test_point_no_distance method
 # End TestSplitLineAtPoint class
+
+
+class TestGeodeticDensify:
+    """
+    Test Geodetic Densify
+    """
+    @mark.parametrize('name', [
+        'holes_a',
+        'outline_a',
+        'outline_ma',
+        'outline_3395_a',
+        'outline_3395_ma',
+        'travel_l',
+        'travel_ml',
+        'travel_3395_l',
+        'travel_3395_ml',
+    ])
+    @mark.parametrize('path_option', list(GeodeticPathOption))
+    @mark.parametrize('distance', [
+        Kilometres(20),
+        Miles(30),
+    ])
+    def test_all_path_options(self, geodesic, mem_gpkg, name, path_option, distance):
+        """
+        Test all path options
+        """
+        source = geodesic[name]
+        fc = geodetic_densify(
+            source, target=FeatureClass(mem_gpkg, name),
+            path_option=path_option, distance=distance)
+        assert fc.has_z == source.has_z
+        assert fc.has_m == source.has_m
+    # End test_all_path_options method
+# End TestGeodeticDensify class
 
 
 if __name__ == '__main__':  # pragma: no cover
