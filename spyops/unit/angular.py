@@ -5,7 +5,7 @@ Angular Unit
 
 
 from abc import ABCMeta, abstractmethod
-from math import pi
+from math import degrees, pi
 from typing import Any
 
 from spyops.shared.util import safe_float
@@ -79,6 +79,17 @@ class AbstractAngularUnit(metaclass=ABCMeta):
         # noinspection unsupported-operator
         return self.value * self.factor
     # End radians property
+
+    @property
+    def degrees(self) -> float | None:
+        """
+        Degrees
+        """
+        if not self.radians:
+            return None
+        # noinspection bad-argument-type
+        return degrees(self.radians)
+    # End degrees property
 
     @property
     @abstractmethod
