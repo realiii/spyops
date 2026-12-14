@@ -418,7 +418,7 @@ def densify_multi_linestrings(geoms: 'ndarray', *, geod: 'Geod', distance: float
             path_option=path_option)
         if not len(lines):
             continue
-        densified.append(MultiLineString(lines))
+        densified.append(MultiLineString(lines.tolist()))
     return asarray(densified, dtype=object)
 # End densify_multi_linestrings function
 
