@@ -4,6 +4,9 @@ Test for Features Query classes
 """
 
 
+from math import nan
+from operator import itemgetter
+
 from sqlite3 import OperationalError
 from typing import Callable
 
@@ -11,18 +14,21 @@ from fudgeo import FeatureClass, Field, Table
 from fudgeo.enumeration import FieldType, ShapeType
 from fudgeo.geometry import Point, PointM, PointZ, PointZM
 from fudgeo.geometry.linestring import LineString
+from numpy import arange
 from pyproj import CRS
 from pytest import approx, mark, raises
 from shapely.strtree import STRtree
 
 from spyops.crs.constant import WGS84
-from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.shared.hint import ELEMENT
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 from spyops.environment import Extent, Setting
 from spyops.environment.context import Swap
 from spyops.geometry.config import GeometryConfig
 from spyops.geometry.format import to_shapely
 from spyops.query.management.features import (
-    QueryAddXYCoordinates, QueryAdjust3DZ, QueryCalculateGeometryAttributes,
+    QueryAddXYCoordinates, QueryAdjust3DZ, QueryBearingDistanceToLine,
+    QueryCalculateGeometryAttributes,
     QueryCheckGeometry, QueryFeatureEnvelopeToPolygon, QueryFeatureToLine,
     QueryFeatureToPoint, QueryFeatureToPolygon, QueryFeatureVerticesToPoints,
     QueryGeodeticDensify, QueryMinimumBoundingGeometryAll,
@@ -34,7 +40,8 @@ from spyops.query.management.features import (
     QueryXYTablePoint)
 from spyops.query.base import QueryFeatureIntermediate
 from spyops.shared.enumeration import (
-    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    BearingPathOption, GeodeticPathOption, GeometryAttribute,
+    MinimumGeometryOption,
     PointTypeOption, WeightOption)
 from spyops.shared.field import (
     ORIG_FID, ORIG_SEQ, POINT_M, POINT_X, POINT_Y, POINT_Z)
@@ -1771,6 +1778,132 @@ class TestQueryGeodesicDensify:
         assert query.zm_config == expected
     # End test_zm_config method
 # End TestQueryGeodesicDensify class
+
+
+class TestQueryBearingDistanceToLine:
+    """
+    Test Query Bearing Distance to Line
+    """
+    @staticmethod
+    def _get_query(source: ELEMENT | None = None) -> QueryBearingDistanceToLine:
+        """
+        Get Query
+        """
+        return QueryBearingDistanceToLine(
+            source=source, target=None, fields=[],
+            distance_unit=LengthUnit.METERS,
+            bearing_unit=AngleUnit.DEGREES,
+            path_option=BearingPathOption.GEODESIC,
+            coordinate_system=WGS84, where_clause='')
+    # End _get_query method
+
+    @mark.parametrize('name, expected', [
+        ('honey_liked', ['ORIG_FID', 'ID', 'NAME', 'LON', 'LAT', 'BEAR', 'DIST', 'X', 'Y']),
+        ('travel_l', ['ORIG_FID', 'ID', 'NAME']),
+    ])
+    def test_get_unique_fields(self, geodesic, name, expected):
+        """
+        Test get unique fields
+        """
+        query = self._get_query(geodesic[name])
+        assert [f.name for f in query._get_unique_fields()] == expected
+    # End test_get_unique_fields method
+
+    def test_get_target_shape_type(self):
+        """
+        Test get target shape type
+        """
+        query = self._get_query()
+        assert query._get_target_shape_type() == ShapeType.linestring
+    # End test_get_target_shape_type method
+
+    def test_source_transformer(self):
+        """
+        Test source transformer
+        """
+        query = self._get_query()
+        assert query.source_transformer is None
+    # End test_source_transformer method
+
+    def test_has_zm(self):
+        """
+        Test Has ZM
+        """
+        query = self._get_query()
+        assert query._has_zm == (False, False)
+    # End test_has_zm method
+
+    def test_spatial_reference_system(self):
+        """
+        Test spatial reference system
+        """
+        query = self._get_query()
+        assert query.spatial_reference_system.srs_id == 4326
+    # End test_spatial_reference_system method
+
+    @mark.parametrize('name', [
+        'honey_liked',
+        'travel_l',
+    ])
+    def test_select(self, geodesic, name):
+        """
+        Test select
+        """
+        query = self._get_query(geodesic[name])
+        assert query.select.strip().startswith('SELECT fid, ID, NAME')
+    # End test_select method
+
+    def test_zm_config(self):
+        """
+        Test ZM Config
+        """
+        query = self._get_query()
+        assert query.zm_config == (False, False, False)
+    # End test_zm_config method
+
+    def test_filter_records(self):
+        """
+        Test filter records
+        """
+        getter = itemgetter(0, 1, 2, 3)
+        query = self._get_query()
+        records = [(1, 2, 3, 4),
+                   (3, 2, 1, 0),
+                   (3, 2, 1, -123),
+                   (None, 2, None, 4),
+                   (1, nan, 3, nan)]
+        assert query._filter_records(records, getter) == [
+            ((1, 2, 3, 4), (1, 2, 3, 4))]
+    # End test_filter_records method
+
+    def test_calculate_count(self):
+        """
+        Test calculate count
+        """
+        distances = arange(0, 5000, 1000)
+        query = self._get_query()
+        assert query._calculate_count(distances).tolist() == [3, 3, 3, 3, 4]
+    # End test_calculate_count method
+
+    @mark.parametrize('distance_unit, bearing_unit, expected', [
+        (LengthUnit.METERS, AngleUnit.DEGREES, [123.45, 56.78, 85, 10]),
+        (LengthUnit.FEET_INTERNATIONAL, AngleUnit.RADIANS, [123.45, 56.78, 163.521, 3.048]),
+    ])
+    def test_process_coordinates(self, distance_unit, bearing_unit, expected):
+        """
+        Test Process Coordinates
+        """
+        coords = [(123.45, 56.78, 5, 10)]
+        query = QueryBearingDistanceToLine(
+            source=None, target=None, fields=[],
+            distance_unit=distance_unit,
+            bearing_unit=bearing_unit,
+            path_option=BearingPathOption.GEODESIC,
+            coordinate_system=WGS84, where_clause='')
+        result, _ = query._process_coordinates(coords)
+        assert approx(result.tolist()[0], abs=0.001) == expected
+    # End test_process_coordinates method
+# End TestQueryBearingDistanceToLine class
 
 
 if __name__ == '__main__':  # pragma: no cover
