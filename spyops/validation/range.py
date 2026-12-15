@@ -6,7 +6,7 @@ Validate Range
 
 import sys
 from functools import wraps
-from typing import Any, Callable, Type
+from typing import Any, Callable
 
 from spyops.shared.hint import NUMBER, OPT_NUMBER
 from spyops.shared.util import safe_float, safe_int
@@ -21,7 +21,7 @@ class ValidateRange(AbstractValidate):
                  min_value: NUMBER = 0, max_value: NUMBER = sys.maxsize,
                  inclusive: bool = True, clamp: bool = True,
                  is_optional: bool = False,
-                 type_: Type[NUMBER] = float) -> None:
+                 type_: type[NUMBER] = float) -> None:
         """
         Initialize the ValidateRange class
 
@@ -44,7 +44,7 @@ class ValidateRange(AbstractValidate):
         self._inclusive: bool = inclusive
         self._clamp: bool = clamp
         self._is_optional: bool = is_optional
-        self._type: Type[NUMBER] = type_
+        self._type: type[NUMBER] = type_
         self._check_inputs(
             name, min_value=min_, max_value=max_,
             default=default, inclusive=inclusive)

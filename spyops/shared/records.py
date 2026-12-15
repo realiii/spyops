@@ -5,7 +5,7 @@ Records / Features Helper Functions
 
 
 from math import nan
-from typing import Callable, Generator, Optional, TYPE_CHECKING, Type, Union
+from typing import Callable, Generator, Optional, TYPE_CHECKING, Union
 
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
@@ -126,7 +126,7 @@ def extend_records(results: list[tuple], records: list[tuple],
 # End extend_records function
 
 
-def _extend_measures(refined: list, cls: Type['AbstractGeometry']) -> list:
+def _extend_measures(refined: list, cls: type['AbstractGeometry']) -> list:
     """
     Extend shapely PointZ / MultiPointZ with Measures (when needed)
     """

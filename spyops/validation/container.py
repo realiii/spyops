@@ -6,7 +6,7 @@ Validation for Containers
 
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Type
+from typing import Any, Callable, ClassVar
 
 from fudgeo import GeoPackage, MemoryGeoPackage
 from fudgeo.constant import MEMORY
@@ -71,7 +71,7 @@ class ValidateValues(AbstractValidate):
     """
     Validate Values
     """
-    def __init__(self, name: str, type_: Type[NUMBER] = float) -> None:
+    def __init__(self, name: str, type_: type[NUMBER] = float) -> None:
         """
         Initialize the ValidateValues class
 
@@ -80,7 +80,7 @@ class ValidateValues(AbstractValidate):
         """
         super().__init__()
         self._name: str = name
-        self._type: Type[NUMBER] = type_
+        self._type: type[NUMBER] = type_
     # End init built-in
 
     def __call__(self, func: Callable) -> Callable:

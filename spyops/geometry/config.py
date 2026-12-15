@@ -7,7 +7,7 @@ Geometry Configuration
 from collections import defaultdict
 from functools import partial
 from math import nan
-from typing import Any, Callable, NamedTuple, TYPE_CHECKING, Type, Union
+from typing import Any, Callable, NamedTuple, TYPE_CHECKING, Union
 
 from bottleneck import nanmean
 from fudgeo.geometry import LineStringM, LineStringZM
@@ -38,7 +38,7 @@ class GeometryConfig(NamedTuple):
     """
     geometry_cls: Any
     is_multi: bool
-    filter_types: tuple[Type['BaseGeometry'], Type['BaseMultipartGeometry']]
+    filter_types: tuple[type['BaseGeometry'], type['BaseMultipartGeometry']]
     srs_id: int
     combiner: Callable
     caster: Callable | None
@@ -114,7 +114,7 @@ def _combine_lines_workaround(geom: Union[LineString, MultiLineString],
 
 
 def _make_measured_line(geom: LineString, has_z: bool,
-                        cls: Type[LineStringZM | LineStringM],
+                        cls: type[LineStringZM | LineStringM],
                         measures: defaultdict[
                             tuple[float, ...], list[float]]) -> bytes:
     """

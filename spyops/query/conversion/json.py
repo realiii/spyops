@@ -11,7 +11,7 @@ from functools import cache, cached_property
 from json import dump, load
 from math import nan
 from pathlib import Path
-from typing import Any, Callable, Counter, Optional, TYPE_CHECKING, Type
+from typing import Any, Callable, Counter, Optional, TYPE_CHECKING
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage
 from fudgeo.enumeration import ShapeType
@@ -676,7 +676,7 @@ class QueryGeoJSONToFeaturesMultiPolygon(AbstractQueryGeoJSONToFeaturesMulti):
 
 
 def geojson_query_factory(path: Path, geometry_type: GeoJSONGeometryType) \
-        -> Type[AbstractQueryGeoJSONToFeatures]:
+        -> type[AbstractQueryGeoJSONToFeatures]:
     """
     GeoJSON Query Factory
     """
@@ -708,7 +708,7 @@ def geojson_query_factory(path: Path, geometry_type: GeoJSONGeometryType) \
 # End geojson_query_factory function
 
 
-FROM_JSON: dict[GeoJSONGeometryType, Type[AbstractQueryGeoJSONToFeatures]] = {
+FROM_JSON: dict[GeoJSONGeometryType, type[AbstractQueryGeoJSONToFeatures]] = {
     GeoJSONGeometryType.POINT: QueryGeoJSONToFeaturesPoint,
     GeoJSONGeometryType.MULTI_POINT: QueryGeoJSONToFeaturesMultiPoint,
     GeoJSONGeometryType.LINESTRING: QueryGeoJSONToFeaturesLineString,
