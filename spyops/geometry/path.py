@@ -87,7 +87,8 @@ def geodesic_inv(geod: 'Geod', *, lon1: float, lat1: float,
     Return equally spaced points along the shortest geodesic. Input coordinates
     are in decimal degrees.  Minimum count is 2 (just returns the endpoints).
     """
-    edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (lon2, lat2)], dtype=float))
     if count <= 2:
         return edge_case
     intermediates = array(geod.npts(
@@ -123,7 +124,8 @@ def loxodrome_inv(geod: 'Geod', *, lon1: float, lat1: float,
     Input coordinates are in decimal degrees.  Minimum count is 2 (just returns
     the endpoints).
     """
-    edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (lon2, lat2)], dtype=float))
     if count <= 2:
         return edge_case
     ecc = sqrt(geod.es)
@@ -382,17 +384,29 @@ def _get_shorter_arc(axis_a: float, axis_b: float, start_angle: float,
 
 
 def _fill_coordinates(*, longitudes: 'ndarray', latitudes: 'ndarray',
-                      edge_case: 'ndarray') -> 'ndarray':
+                      edge_case: 'ndarray',
+                      rationalize: bool = True) -> 'ndarray':
     """
     Build up array of Longitude and Latitude in Degrees
     """
     xy = full((len(latitudes) + len(edge_case), 2), fill_value=nan, dtype=float)
     xy[0] = edge_case[0]
-    xy[1:-1][:, 0] = (longitudes + 180) % 360 - 180
+    xy[1:-1][:, 0] = longitudes
     xy[1:-1][:, 1] = latitudes
     xy[-1] = edge_case[-1]
+    if rationalize:
+        return _rationalize_longitudes(xy)
     return xy
 # End _fill_coordinates function
+
+
+def _rationalize_longitudes(xy: 'ndarray') -> 'ndarray':
+    """
+    Rationalize Longitudes to be between -180 and 180
+    """
+    xy[:, 0] = (xy[:, 0] + 180) % 360 - 180
+    return xy
+# End _rationalize_longitudes function
 
 
 def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
@@ -402,8 +416,9 @@ def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
     """
     Return the endpoint coordinates and info for interpolating a geodetic path
     """
-    edge = array([(lon1, lat1), (lon2, lat2)], dtype=float)
-    bogus = False, (), edge
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (lon2, lat2)], dtype=float))
+    bogus = False, (), edge_case
     if count <= 2:
         return bogus
     es = geod.es
@@ -414,7 +429,8 @@ def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
     difference = last - first
     if sqrt(dot(difference, difference)) < 1e-8:
         return bogus
-    return True, (es, semi_major, flattening, first, last, difference), edge
+    return (True, (es, semi_major, flattening, first, last, difference),
+            edge_case)
 # End _get_path_info function
 
 
