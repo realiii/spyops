@@ -6,7 +6,7 @@ Validation Enumeration-esque Values
 
 from enum import IntFlag, StrEnum
 from functools import wraps
-from typing import Any, Callable, TYPE_CHECKING, Type
+from typing import Any, Callable, TYPE_CHECKING
 
 from fudgeo.enumeration import ShapeType
 
