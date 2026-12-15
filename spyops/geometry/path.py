@@ -4,14 +4,14 @@ Calculate Geodetic Paths and Waypoints
 """
 
 
-from math import nan, pi
 from typing import Callable, TYPE_CHECKING, Union
 from warnings import warn
 
 from fudgeo.enumeration import ShapeType
+from math import nan, pi
 from numpy import (
-    arange, array, asarray, atan2, cos, degrees, dot, full, full_like, hypot,
-    radians, sin, sqrt, zeros_like)
+    arange, array, asarray, atan2, bool, cos, degrees, dot, full, full_like,
+    hypot, radians, sin, sqrt, zeros_like)
 from shapely import (
     LineString, MultiLineString, MultiPolygon, Polygon, get_rings)
 
@@ -21,6 +21,7 @@ from spyops.shared.constant import METRE, SKIP_FILE_PREFIXES
 from spyops.shared.enumeration import BearingPathOption, GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
 from spyops.unit.util import get_linear_unit_conversion_factor, get_unit_name
+
 
 if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
@@ -245,21 +246,65 @@ def great_elliptic_inv(geod: 'Geod', *, lon1: float, lat1: float,
     xd, yd, zd = directions.T
     scale = sqrt((xd / semi_major) ** 2 + (yd / semi_major) ** 2 +
                  (zd / (semi_major * (1. - flattening))) ** 2)
-    x, y, z = (directions / scale[:, None]).T
-    horizontal = hypot(x, y)
-    latitudes = atan2(z, horizontal * (1. - es))
-    for _ in range(10):
-        sin_lat = sin(latitudes)
-        prime_vertical = semi_major / sqrt(1 - es * sin_lat ** 2)
-        next_latitudes = atan2(z + es * prime_vertical * sin_lat, horizontal)
-        if (abs(next_latitudes - latitudes) < 1e-15).all():
-            latitudes = next_latitudes
-            break
-        latitudes = next_latitudes
-    return _fill_coordinates(
-        longitudes=degrees(atan2(y, x)), latitudes=degrees(latitudes),
-        edge_case=edge_case)
+    xyz = (directions / scale[:, None])
+    return _solve_for_latitude(
+        semi_major=semi_major, es=es, xyz=xyz, edge_case=edge_case)
 # End great_elliptic_inv function
+
+
+def great_elliptic_fwd(geod: 'Geod', *, lon1: float, lat1: float,
+                       azi1: float, distance: float, count: int) -> 'ndarray':
+    """
+    Return longitude / latitude at uniform distance intervals along a great
+    ellipse. The great ellipse is the intersection of the ellipsoid with the
+    plane through the Earth's center, the starting point, and the initial
+    direction. Input coordinates are in decimal degrees, azimuth in degrees,
+    and distance in metres. Minimum count is 2 (just returns the endpoints).
+    """
+    (azimuth, es, first, flattening, latitude, longitude,
+     semi_major) = _get_params_and_first(
+        geod=geod, lon1=lon1, lat1=lat1, azi1=azi1)
+    first_direction = first / sqrt(dot(first, first))
+    initial_direction, second_axis = _get_initial_and_second(
+        longitude=longitude, latitude=latitude, azimuth=azimuth,
+        first_direction=first_direction)
+
+    center, direction_a, direction_b, axis_a, axis_b = _get_ellipse_parameters(
+        origin=zeros_like(first), normal=first_direction,
+        second_axis=second_axis, semi_major=semi_major,
+        flattening=flattening)
+    direction, end_angle, start_angle = _get_direction_and_angles(
+        axis_a=axis_a, axis_b=axis_b, first=first, center=center,
+        initial_direction=initial_direction, direction_a=direction_a,
+        direction_b=direction_b, distance=distance)
+    end_xyz = (axis_a * cos(end_angle) * direction_a +
+               axis_b * sin(end_angle) * direction_b)
+    end_lon = degrees(atan2(end_xyz[1], end_xyz[0]))
+    end_horizontal = hypot(end_xyz[0], end_xyz[1])
+    end_lat = atan2(end_xyz[2], end_horizontal * (1. - es))
+    for _ in range(10):
+        sin_lat = sin(end_lat)
+        prime_vertical = semi_major / sqrt(1 - es * sin_lat ** 2)
+        next_lat = atan2(end_xyz[2] + es * prime_vertical * sin_lat,
+                         end_horizontal)
+        if abs(next_lat - end_lat) < 1e-15:
+            end_lat = next_lat
+            break
+        end_lat = next_lat
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (end_lon, degrees(end_lat))], dtype=float))
+    if count <= 2:
+        return edge_case
+
+    angles = array([_angle_at_distance(
+        axis_a=axis_a, axis_b=axis_b, start_angle=start_angle,
+        direction=direction, travelled=distance * i / (count - 1))
+        for i in range(1, count - 1)], dtype=float)
+    xyz = (axis_a * cos(angles)[:, None] * direction_a +
+           axis_b * sin(angles)[:, None] * direction_b)
+    return _solve_for_latitude(
+        semi_major=semi_major, es=es, xyz=xyz, edge_case=edge_case)
+# End great_elliptic_fwd function
 
 
 def normal_section_inv(geod: 'Geod', *, lon1: float, lat1: float,
@@ -302,6 +347,143 @@ def normal_section_inv(geod: 'Geod', *, lon1: float, lat1: float,
         latitudes=degrees(atan2(z, (1 - es) * hypot(x, y))),
         edge_case=edge_case)
 # End normal_section_inv function
+
+
+def normal_section_fwd(geod: 'Geod', *, lon1: float, lat1: float,
+                       azi1: float, distance: float, count: int) -> 'ndarray':
+    """
+    Return longitude / latitude at uniform distance intervals along the
+    normal section. Input coordinates are in decimal degrees, azimuth in
+    degrees, and distance in metres. Minimum count is 2 (just returns the
+    endpoints).
+    """
+    (azimuth, es, first, flattening, latitude, longitude,
+     semi_major) = _get_params_and_first(
+        geod=geod, lon1=lon1, lat1=lat1, azi1=azi1)
+    normal = array([cos(latitude) * cos(longitude),
+                    cos(latitude) * sin(longitude), sin(latitude)], dtype=float)
+    initial_direction, second_axis = _get_initial_and_second(
+        longitude=longitude, latitude=latitude, azimuth=azimuth,
+        first_direction=normal)
+    center, direction_a, direction_b, axis_a, axis_b = _get_ellipse_parameters(
+        origin=first, normal=normal, second_axis=second_axis,
+        semi_major=semi_major, flattening=flattening)
+    direction, end_angle, start_angle = _get_direction_and_angles(
+        axis_a=axis_a, axis_b=axis_b, first=first, center=center,
+        initial_direction=initial_direction, direction_a=direction_a,
+        direction_b=direction_b, distance=distance)
+    x, y, z = (center + axis_a * cos(end_angle) * direction_a +
+               axis_b * sin(end_angle) * direction_b)
+    end_horizontal = hypot(x, y)
+    end_lat = atan2(z, end_horizontal * (1. - es))
+    for _ in range(10):
+        sin_lat = sin(end_lat)
+        prime_vertical = semi_major / sqrt(1 - es * sin_lat ** 2)
+        next_lat = atan2(z + es * prime_vertical * sin_lat,
+                         end_horizontal)
+        if abs(next_lat - end_lat) < 1e-15:
+            end_lat = next_lat
+            break
+        end_lat = next_lat
+    lon2 = degrees(atan2(y, x))
+    lat2 = degrees(end_lat)
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (lon2, lat2)], dtype=float))
+    if count <= 2:
+        return edge_case
+
+    angles = array([_angle_at_distance(
+        axis_a=axis_a, axis_b=axis_b, start_angle=start_angle,
+        direction=direction, travelled=distance * i / (count - 1))
+        for i in range(1, count - 1)], dtype=float)
+    xyz = (center + axis_a * cos(angles)[:, None] * direction_a +
+           axis_b * sin(angles)[:, None] * direction_b)
+    return _solve_for_latitude(
+        semi_major=semi_major, es=es, xyz=xyz, edge_case=edge_case)
+# End normal_section_fwd function
+
+
+def _get_direction_and_angles(axis_a: float, axis_b: float, first: 'ndarray',
+                              center: 'ndarray', initial_direction: 'ndarray',
+                              direction_a: 'ndarray', direction_b: 'ndarray',
+                              distance: float) -> tuple[float, float, float]:
+    """
+    Get Direction and Start and End Angles
+    """
+    start_angle = _get_angle(
+        first, center=center, direction_a=direction_a, direction_b=direction_b,
+        axis_a=axis_a, axis_b=axis_b)
+    ellipse_tangent = (-axis_a * sin(start_angle) * direction_a +
+                       axis_b * cos(start_angle) * direction_b)
+    direction = 1 if dot(ellipse_tangent, initial_direction) >= 0 else -1
+    if distance < 0:
+        direction *= -1
+    end_angle = _angle_at_distance(
+        axis_a=axis_a, axis_b=axis_b, start_angle=start_angle,
+        direction=direction, travelled=distance)
+    return direction, end_angle, start_angle
+# End _get_direction_and_angles function
+
+
+def _angle_at_distance(axis_a: float, axis_b: float, start_angle: float,
+                       direction: float, travelled: float) -> float:
+    """
+    Calculate Angle at a Distance
+    """
+    circumference = abs(_get_arc_length(
+        axis_a, axis_b=axis_b, start=start_angle,
+        end=start_angle + 2 * pi))
+    remainder = abs(travelled) % circumference
+    if remainder < 1e-9:
+        return start_angle
+    lower = 0.
+    upper = 2 * pi
+    for _ in range(50):
+        offset = (lower + upper) / 2
+        arc_length = abs(_get_arc_length(
+            axis_a, axis_b=axis_b, start=start_angle,
+            end=start_angle + direction * offset))
+        if arc_length < remainder:
+            lower = offset
+        else:
+            upper = offset
+        if upper - lower < 1e-14:
+            break
+    return start_angle + direction * (lower + upper) / 2
+# End _angle_at_distance function
+
+
+def _get_initial_and_second(longitude: float, latitude: float, azimuth: float,
+                            first_direction: 'ndarray') \
+        -> tuple['ndarray', 'ndarray']:
+    """
+    Get Initial Direction and Second Axis
+    """
+    east = array([-sin(longitude), cos(longitude), 0.], dtype=float)
+    north = array([-sin(latitude) * cos(longitude),
+                   -sin(latitude) * sin(longitude), cos(latitude)], dtype=float)
+    initial_direction = cos(azimuth) * north + sin(azimuth) * east
+    second_axis = initial_direction - dot(
+        initial_direction, first_direction) * first_direction
+    second_axis /= sqrt(dot(second_axis, second_axis))
+    return initial_direction, second_axis
+# End _get_initial_and_second function
+
+
+def _get_params_and_first(geod: 'Geod', lon1: float, lat1: float, azi1: float) \
+        -> tuple[float, float, 'ndarray', float, float, float, float]:
+    """
+    Get Geod parameters and first point in ECEF coordinates, perform conversions
+    """
+    es = geod.es
+    semi_major = geod.a
+    flattening = geod.f
+    longitude = radians(lon1)
+    latitude = radians(lat1)
+    azimuth = radians(azi1)
+    first = to_ecef(a=semi_major, es=es, lon=lon1, lat=lat1)
+    return azimuth, es, first, flattening, latitude, longitude, semi_major
+# End _get_params_and_first function
 
 
 def _get_arc_length(axis_a: float, axis_b: float,
@@ -493,6 +675,28 @@ def _get_path_info(geod: 'Geod', *, lon1: float, lat1: float,
 # End _get_path_info function
 
 
+def _solve_for_latitude(semi_major: float, es: float, xyz: 'ndarray',
+                        edge_case: 'ndarray') -> 'ndarray':
+    """
+    Solve for Latitudes
+    """
+    x, y, z = xyz.T
+    horizontal = hypot(x, y)
+    latitudes = atan2(z, horizontal * (1. - es))
+    for _ in range(10):
+        sin_lat = sin(latitudes)
+        prime_vertical = semi_major / sqrt(1 - es * sin_lat ** 2)
+        next_latitudes = atan2(z + es * prime_vertical * sin_lat, horizontal)
+        if (abs(next_latitudes - latitudes) < 1e-15).all():
+            latitudes = next_latitudes
+            break
+        latitudes = next_latitudes
+    return _fill_coordinates(
+        longitudes=degrees(atan2(y, x)), latitudes=degrees(latitudes),
+        edge_case=edge_case)
+# End _solve_for_latitude function
+
+
 def _build_paths(coords: 'ndarray', begin: int, end: int, geod: 'Geod',
                  distance: float, pather: Callable) -> list:
     """
@@ -606,6 +810,17 @@ GEOMETRY_PATH_INVERSE: dict[GeodeticPathOption, Callable] = {
     GeodeticPathOption.LOXODROME: loxodrome_inv,
     GeodeticPathOption.RHUMB_LINE: loxodrome_inv,
     GeodeticPathOption.NORMAL_SECTION: normal_section_inv,
+}
+
+
+GEOMETRY_PATH_FORWARD: dict[BearingPathOption, Callable] = {
+    BearingPathOption.GEODESIC: geodesic_fwd,
+    BearingPathOption.GREAT_CIRCLE: great_elliptic_fwd,
+    BearingPathOption.GREAT_ELLIPTIC: great_elliptic_fwd,
+    BearingPathOption.LOXODROME: loxodrome_fwd,
+    BearingPathOption.RHUMB_LINE: loxodrome_fwd,
+    BearingPathOption.NORMAL_SECTION: normal_section_fwd,
+    BearingPathOption.PLANAR: planar_fwd,
 }
 
 
