@@ -5,7 +5,7 @@ Calculate Geodetic Paths and Waypoints
 
 
 from math import nan, pi
-from typing import Callable, TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING, Union
 from warnings import warn
 
 from fudgeo.enumeration import ShapeType
@@ -17,14 +17,14 @@ from shapely import (
 
 from spyops.crs.util import isometric_latitude, to_ecef
 from spyops.geometry.util import get_coords_and_slices, get_geoms
-from spyops.shared.constant import SKIP_FILE_PREFIXES
-from spyops.shared.enumeration import GeodeticPathOption
+from spyops.shared.constant import METRE, SKIP_FILE_PREFIXES
+from spyops.shared.enumeration import BearingPathOption, GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
-
+from spyops.unit.util import get_linear_unit_conversion_factor, get_unit_name
 
 if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
-    from pyproj import Geod
+    from pyproj import CRS, Geod
 
 
 def estimate_count(geod: 'Geod', distance: float, *,
@@ -44,6 +44,43 @@ def estimate_count(geod: 'Geod', distance: float, *,
 # End estimate_count function
 
 
+def bearing_to_azimuth(value: Union[float, 'ndarray']) \
+        -> Union[float, 'ndarray']:
+    """
+    Bearing (0 degrees North and 90 degrees East) to
+    Azimuth (90 degrees North and 0 degrees East)
+    """
+    return (90 - value) % 360
+# End bearing_to_azimuth function
+
+
+def planar_fwd(crs: 'CRS', *, x: float, y: float, azimuth: float,
+               distance: float, count: int = 2) -> 'ndarray':
+    """
+    Return equally spaced points from planar coordinates, azimuth in degrees,
+    and distance in metres. Minimum count is 2 (just returns the endpoints).
+    """
+    if not (unit_name := get_unit_name(crs)):
+        factor = 1.
+    else:
+        factor = get_linear_unit_conversion_factor(METRE, unit_name)
+    distance *= factor
+    azimuth = radians(azimuth)
+    sin_azi = sin(azimuth)
+    cos_azi = cos(azimuth)
+    edge_case = array(
+        [(x, y), (x + distance * sin_azi, y + distance * cos_azi)], dtype=float)
+    if count <= 2:
+        return edge_case
+    portions = arange(1, count - 1, dtype=float) / (count - 1)
+    longitudes = x + distance * sin_azi * portions
+    latitudes = y + distance * cos_azi * portions
+    return _fill_coordinates(
+        longitudes=longitudes, latitudes=latitudes, edge_case=edge_case,
+        rationalize=False)
+# End planar_fwd function
+
+
 def geodesic_inv(geod: 'Geod', *, lon1: float, lat1: float,
                  lon2: float, lat2: float, count: int) -> 'ndarray':
     """
@@ -59,6 +96,24 @@ def geodesic_inv(geod: 'Geod', *, lon1: float, lat1: float,
     return _fill_coordinates(
         longitudes=longitudes, latitudes=latitudes, edge_case=edge_case)
 # End geodesic_inv function
+
+
+def geodesic_fwd(geod: 'Geod', *, lon1: float, lat1: float,
+                 azi1: float, distance: float, count: int) -> 'ndarray':
+    """
+    Return equally spaced points along the geodesic. Input coordinates
+    are in decimal degrees, azimuth in degrees, and distance in metres.
+    Minimum count is 2 (just returns the endpoints).
+    """
+    if count <= 2:
+        lon2, lat2, _ = geod.fwd(lons=lon1, lats=lat1, az=azi1, dist=distance)
+        edge_case = array([(lon1, lat1), (lon2, lat2)], dtype=float)
+        return edge_case
+    intermediates = geod.fwd_intermediate(
+        lon1=lon1, lat1=lat1, azi1=azi1, npts=count,
+        del_s=distance / (count - 1), initial_idx=0, terminus_idx=0)
+    return array((intermediates.lons, intermediates.lats)).T
+# End geodesic_fwd function
 
 
 def loxodrome_inv(geod: 'Geod', *, lon1: float, lat1: float,
