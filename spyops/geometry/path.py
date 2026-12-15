@@ -154,6 +154,65 @@ def loxodrome_inv(geod: 'Geod', *, lon1: float, lat1: float,
 # End loxodrome_inv function
 
 
+def loxodrome_fwd(geod: 'Geod', *, lon1: float, lat1: float,
+                  azi1: float, distance: float, count: int) -> 'ndarray':
+    """
+    Return equally spaced points along the loxodrome (rhumb line). Input
+    coordinates are in decimal degrees, azimuth in degrees, and distance in
+    metres. Minimum count is 2 (just returns the endpoints).
+    """
+    es = geod.es
+    semi_major = geod.a
+    eccentricity = sqrt(es)
+    azimuth = radians(azi1)
+    meridian_azimuth = 0
+
+    cos_azi = cos(azimuth)
+    sin_azi = sin(azimuth)
+    north = distance * cos_azi
+    east_west = abs(cos_azi) < 1e-12
+    psi1 = isometric_latitude(lat1, eccentricity)
+    if east_west:
+        lat2 = lat1
+        prime_vertical = semi_major / sqrt(
+            1 - es * sin(radians(lat1)) ** 2)
+        delta_lon = degrees(
+            distance * sin_azi / (prime_vertical * cos(radians(lat1))))
+    else:
+        if north >= 0:
+            meridian_azimuth = 0
+        else:
+            meridian_azimuth = 180
+        _, lat2, _ = geod.fwd(
+            lons=lon1, lats=lat1, az=meridian_azimuth,
+            dist=abs(north))
+        delta_lon = degrees(
+            (isometric_latitude(lat2, eccentricity) - psi1) *
+            sin_azi / cos_azi)
+    lon2 = lon1 + delta_lon
+    edge_case = _rationalize_longitudes(
+        array([(lon1, lat1), (lon2, lat2)], dtype=float))
+    if count <= 2:
+        return edge_case
+
+    portions = arange(1, count - 1, dtype=float) / (count - 1)
+    if east_west:
+        latitudes = full_like(portions, fill_value=lat1, dtype=float)
+        longitudes = lon1 + portions * delta_lon
+    else:
+        _, latitudes, _ = geod.fwd(
+            lons=zeros_like(portions, dtype=float),
+            lats=full_like(portions, fill_value=lat1, dtype=float),
+            az=full_like(portions, fill_value=meridian_azimuth, dtype=float),
+            dist=abs(north) * portions)
+        longitudes = lon1 + degrees(
+            (isometric_latitude(latitudes, eccentricity) - psi1) *
+            sin_azi / cos_azi)
+    return _fill_coordinates(
+        longitudes=longitudes, latitudes=latitudes, edge_case=edge_case)
+# End loxodrome_fwd function
+
+
 def great_elliptic_inv(geod: 'Geod', *, lon1: float, lat1: float,
                        lon2: float, lat2: float, count: int) -> 'ndarray':
     """
