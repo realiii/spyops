@@ -498,21 +498,27 @@ def _get_arc_length(axis_a: float, axis_b: float,
         return 0.
     tolerance = max(1e-9, abs(end - start) * max(axis_a, axis_b) * 1e-13)
     sample_count = 2
-    previous = None
-    for _ in range(20):
+    step = (end - start) / sample_count
+    parameters = start + step * arange(sample_count + 1)
+    speeds = sqrt((axis_a * sin(parameters)) ** 2 + (
+            axis_b * cos(parameters)) ** 2)
+    current = step / 3 * (speeds[0] + speeds[-1] + 4 * speeds[1])
+    previous_odd_sum = speeds[1]
+    for _ in range(19):
+        sample_count *= 2
         step = (end - start) / sample_count
-        parameters = start + step * arange(sample_count + 1)
+        parameters = start + step * arange(1, sample_count, 2)
         speeds = sqrt((axis_a * sin(parameters)) ** 2 + (
                 axis_b * cos(parameters)) ** 2)
-        current = step / 3 * (speeds[0] + speeds[-1] + 4 *
-                              speeds[1:-1:2].sum() + 2 * speeds[2:-1:2].sum())
-        if previous is not None:
-            difference = current - previous
-            if abs(difference) <= 15 * tolerance:
-                return current + difference / 15
-        previous = current
-        sample_count *= 2
-    return previous
+        odd_sum = speeds.sum()
+        refined = current / 2 + step / 3 * (
+                4 * odd_sum - 2 * previous_odd_sum)
+        difference = refined - current
+        if abs(difference) <= 15 * tolerance:
+            return refined + difference / 15
+        current = refined
+        previous_odd_sum = odd_sum
+    return current
 # End _get_arc_length function
 
 

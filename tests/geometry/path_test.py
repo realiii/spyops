@@ -15,10 +15,11 @@ from shapely import LineString, MultiLineString, MultiPolygon, Polygon
 
 from spyops.crs.constant import WGS84
 from spyops.geometry.path import (
-    GEOMETRY_PATH_INVERSE, densify_linestrings, densify_multi_linestrings,
-    densify_polygons, densify_multi_polygons, estimate_count, geodesic_fwd,
-    geodesic_inv, loxodrome_inv, loxodrome_fwd, great_elliptic_inv,
-    great_elliptic_fwd, normal_section_inv, normal_section_fwd, planar_fwd)
+    GEOMETRY_PATH_INVERSE, _get_arc_length, densify_linestrings,
+    densify_multi_linestrings, densify_polygons, densify_multi_polygons,
+    estimate_count, geodesic_fwd, geodesic_inv, loxodrome_inv, loxodrome_fwd,
+    great_elliptic_inv, great_elliptic_fwd, normal_section_inv,
+    normal_section_fwd, planar_fwd)
 from spyops.crs.util import isometric_latitude
 from spyops.shared.enumeration import GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
@@ -385,6 +386,25 @@ class TestGeodesicForward:
                                    distance=100_000, count=3)[-1]) == points[-1]
     # End test_two_endpoints method
 # End TestGeodesicForward class
+
+
+class TestArcLength:
+    """
+    Test ellipse arc length calculation
+    """
+    @mark.parametrize(('axis_a', 'axis_b', 'start', 'end', 'expected'), [
+        (5., 5., .2, 2.4, 11.),
+        (5., 5., 2.4, .2, -11.),
+        (0., 0., 1., 1., 0.),
+        (0., 1., 0., radians(90), 1.),
+    ])
+    def test_arc_length(self, axis_a, axis_b, start, end, expected):
+        """
+        Test circle and elliptical intervals, including signed and empty arcs
+        """
+        assert _get_arc_length(axis_a, axis_b, start, end) == approx(expected)
+    # End test_arc_length method
+# End TestArcLength class
 
 
 class TestGreatEllipticForward:
