@@ -414,7 +414,7 @@ class QueryCalculateGeometryAttributes(AbstractSourceUpdateQuery):
     # End _inside_attributes property
 
     @property
-    def _output_crs(self) -> 'CRS':
+    def _output_crs(self) -> CRS:
         """
         Output CRS, if not set use the source CRS
         """
@@ -2244,32 +2244,32 @@ class QueryGeodeticDensify(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    @cached_property
-    def output_crs(self) -> 'CRS':
-        """
-        Output CRS
-        """
-        return get_crs_from_source(self.source.spatial_reference_system)
-    # End output_crs property
-
     @property
     def densifier(self) -> Callable:
         """
         Densifier
         """
         return partial(GEOMETRY_DENSIFY[self._get_target_shape_type()],
-                       geod=self.output_crs.get_geod(), distance=self._distance,
+                       geod=self._output_crs.get_geod(), distance=self._distance,
                        path_option=self._path_option)
     # End densifier property
+
+    @cached_property
+    def _output_crs(self) -> CRS:
+        """
+        Output CRS
+        """
+        return get_crs_from_source(self.source)
+    # End _output_crs property
 
     @property
     def to_dd(self) -> Callable:
         """
         To Decimal Degrees
         """
-        if not self.output_crs.is_projected:
+        if not self._output_crs.is_projected:
             return nada
-        transformer = make_geodetic_transformer(self.output_crs)
+        transformer = make_geodetic_transformer(self._output_crs)
         return partial(transform, transformation=transformer.transform,
                        interleaved=False)
     # End to_dd property
@@ -2279,9 +2279,9 @@ class QueryGeodeticDensify(BaseQuerySelect):
         """
         From Decimal Degrees
         """
-        if not self.output_crs.is_projected:
+        if not self._output_crs.is_projected:
             return nada
-        transformer = make_projected_transformer(self.output_crs)
+        transformer = make_projected_transformer(self._output_crs)
         return partial(transform, transformation=transformer.transform,
                        interleaved=False)
     # End to_dd property

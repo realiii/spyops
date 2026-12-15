@@ -1751,7 +1751,7 @@ class TestQueryGeodesicDensify:
             source, None, distance=10,
             path_option=GeodeticPathOption.GEODESIC,
             where_clause='')
-        assert query.output_crs.to_epsg() == source.spatial_reference_system.srs_id
+        assert query._output_crs.to_epsg() == source.spatial_reference_system.srs_id
     # End test_output_crs method
 
     @mark.parametrize('fc_name, expected', [
