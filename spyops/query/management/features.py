@@ -2445,7 +2445,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
                          count=count)
             if len(points) < 2:
                 continue
-            features.append((LineString(points).wkb, row))
+            features.append((LineString(points).wkb, *row))
         return features
     # End _planar method
 
@@ -2468,7 +2468,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
             if len(points) < 2:
                 continue
             points = dd_to_xy(crs=crs, coordinates=points)
-            features.append((LineString(points).wkb, row))
+            features.append((LineString(points).wkb, *row))
         return features
     # End _geodesic method
 
