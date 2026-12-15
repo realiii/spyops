@@ -52,6 +52,7 @@ MIT
 ## Release History
 ### v0.4.0 (wip)
 - added `geodetic_densify` (Management - Features)
+- added `bearing_distance_to_line` (Management - Features)
 
 ### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)
