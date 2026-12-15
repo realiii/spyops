@@ -10,7 +10,7 @@ from concurrent.futures.thread import ThreadPoolExecutor as PoolExecutor
 from datetime import datetime
 from functools import cached_property, partial
 from typing import (
-    Callable, Generator, Iterator, NamedTuple, TYPE_CHECKING, Type)
+    Callable, Generator, Iterator, NamedTuple, TYPE_CHECKING)
 from warnings import warn
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage
