@@ -30,9 +30,9 @@ from spyops.shared.enumeration import (
     GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
     PointTypeOption, WeightOption)
 from spyops.shared.hint import (
-    ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, POINT_TYPE,
-    SORT_FIELDS, XY_TOL)
-from spyops.unit.enumeration import AreaUnit, LengthUnit
+    ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, OPT_FIELD,
+    POINT_TYPE, SORT_FIELDS, XY_TOL)
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 
 
 class QueryMultiPartToSinglePart(AbstractSourceQuery):
@@ -139,11 +139,11 @@ class QueryCalculateGeometryAttributes(AbstractSourceUpdateQuery):
 
 class QueryXYTablePoint(AbstractSourceQuery):
 
-    _fields: tuple[Field | None, ...]
+    _fields: tuple[OPT_FIELD, ...]
     _coord_sys: CRS | SpatialReferenceSystem
 
     def __init__(self, source: ELEMENT, target: FeatureClass,
-                 fields: tuple[Field | None, ...],
+                 fields: tuple[OPT_FIELD, ...],
                  coordinate_system: CRS | SpatialReferenceSystem) -> None: ...
     def _get_target_shape_type(self) -> ShapeType: ...
     @property

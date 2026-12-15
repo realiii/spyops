@@ -32,7 +32,7 @@ from spyops.shared.enumeration import (
     FieldProperty, ReclassificationMethod, StandardizationMethod,
     StatisticOutputOption, TransformationMethod)
 from spyops.shared.hint import (
-    ELEMENT, ELEMENTS, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD_STR)
+    ELEMENT, ELEMENTS, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD, OPT_FIELD_STR)
 from spyops.validation import (
     validate_compatible_fields, validate_elements, validate_overwrite_source,
     validate_result, validate_source_element, validate_source_feature_class,
@@ -310,7 +310,7 @@ def reclassify_field(source: ELEMENT, field: Field | str,
     """
     field: Field
     output_field: Field
-    label_field: Field | None
+    label_field: OPT_FIELD
     unique = ReclassificationMethod.UNIQUE_VALUES
     if simplify_type(field) == FieldType.text:
         if reclass.method != unique:

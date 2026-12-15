@@ -545,14 +545,14 @@ class QueryXYTablePoint(AbstractSourceQuery):
     Query for XY Table to Point Feature Class
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
-                 fields: tuple[Field | None, ...],
+                 fields: tuple[OPT_FIELD, ...],
                  coordinate_system: CRS | SpatialReferenceSystem) -> None:
         """
         Initialize the QueryXYTablePoint class
         """
         # noinspection bad-argument-type
         super().__init__(source, target=target)
-        self._fields: tuple[Field | None, ...] = fields
+        self._fields: tuple[OPT_FIELD, ...] = fields
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
 

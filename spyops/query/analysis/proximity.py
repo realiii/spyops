@@ -807,7 +807,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     # End _include_original_polygon method
 
     @cached_property
-    def _distance_field(self) -> Field | None:
+    def _distance_field(self) -> OPT_FIELD:
         """
         Distance Field
         """

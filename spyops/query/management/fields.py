@@ -19,7 +19,7 @@ from spyops.shared.enumeration import (
     StandardizationMethod, TransformationMethod)
 from spyops.shared.field import (
     FIELD_ALIAS, FIELD_NAME, FIELD_TYPE, add_key_fields, make_field_names)
-from spyops.shared.hint import ELEMENT, FIELDS, NUMBER
+from spyops.shared.hint import ELEMENT, FIELDS, NUMBER, OPT_FIELD
 from spyops.shared.sql import IN
 from spyops.shared.stats import (
     DATE_STATS, InterquartileRange, Mean, Median, Min, NUMERIC_STATS, Range,
@@ -538,7 +538,7 @@ class QueryReclassifyField(AbstractQueryFieldUpdater):
     Query Reclassify Field
     """
     def __init__(self, source: ELEMENT, field: Field, output_field: Field,
-                 label_field: Field | None, reclass: 'AbstractReclass',
+                 label_field: OPT_FIELD, reclass: 'AbstractReclass',
                  where_clause: str) -> None:
         """
         Initialize the QueryReclassifyField class
@@ -546,7 +546,7 @@ class QueryReclassifyField(AbstractQueryFieldUpdater):
         super().__init__(source, field=field, output_field=output_field,
                          where_clause=where_clause)
         self._reclass: 'AbstractReclass' = reclass
-        self._label_field: Field | None = label_field
+        self._label_field: OPT_FIELD = label_field
     # End init built-in
 
     # noinspection method-overriding
