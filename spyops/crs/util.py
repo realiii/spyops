@@ -320,6 +320,20 @@ def xy_to_dd(crs: CRS, coordinates: 'ndarray') -> 'ndarray':
 # End xy_to_dd function
 
 
+def dd_to_xy(crs: CRS, coordinates: 'ndarray') -> 'ndarray':
+    """
+    Transforms Latitude / Longitude to XY coordinates as needed
+    """
+    if not crs.is_projected:
+        return coordinates
+    transformer = make_projected_transformer(crs)
+    lon, lat = transformer.transform(coordinates[:, 0], coordinates[:, 1])
+    for i, values in enumerate((lon, lat)):
+        coordinates[:, i] = values
+    return coordinates
+# End dd_to_xy function
+
+
 @lru_cache(maxsize=1000)
 def _equidistant_projection(geodetic_crs: CRS, *, lat: float, lon: float) \
         -> ProjectedCRS:
