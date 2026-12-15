@@ -186,5 +186,13 @@ class Degrees(AbstractAngularUnit):
 # End Degrees class
 
 
+ANGULAR_UNIT_LUT: dict[AngleUnit, type[Radians | Degrees | Gradians | Mils]] = {
+    AngleUnit.RADIANS: Radians,
+    AngleUnit.DEGREES: Degrees,
+    AngleUnit.GRADIANS: Gradians,
+    AngleUnit.MILS: Mils,
+}
+
+
 if __name__ == '__main__':  # pragma: no cover
     pass
