@@ -10,7 +10,7 @@ from concurrent.futures.thread import ThreadPoolExecutor as PoolExecutor
 from datetime import datetime
 from functools import cached_property, partial
 from typing import (
-    Callable, Generator, Iterator, NamedTuple, TYPE_CHECKING, Type)
+    Callable, Generator, Iterator, NamedTuple, TYPE_CHECKING)
 from warnings import warn
 
 from fudgeo import FeatureClass, Field, MemoryGeoPackage
@@ -758,7 +758,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
             return self._distance_labels_sans(unit)
     # End _distances_and_labels method
 
-    def _distances_labels_overlap(self, unit: Type[UNIT]) \
+    def _distances_labels_overlap(self, unit: type[UNIT]) \
             -> tuple[list[UNIT], list[str]]:
         """
         Distances and Labels for Overlapping Polygons (aka Dissolve NONE)
@@ -777,7 +777,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         return units, labels
     # End _distances_labels_overlap method
 
-    def _distance_labels_sans(self, unit: Type[UNIT]) \
+    def _distance_labels_sans(self, unit: type[UNIT]) \
             -> tuple[list[UNIT], list[str]]:
         """
         Distance Labels for Non-Overlapping Polygons (aka Dissolve ALL)
@@ -797,7 +797,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         return [str(unit) for unit in units]
     # End _make_labels method
 
-    def _include_original_polygon(self, unit: Type[UNIT]) -> list[UNIT]:
+    def _include_original_polygon(self, unit: type[UNIT]) -> list[UNIT]:
         """
         Include Original Polygon
         """
@@ -807,7 +807,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     # End _include_original_polygon method
 
     @cached_property
-    def _distance_field(self) -> Field | None:
+    def _distance_field(self) -> OPT_FIELD:
         """
         Distance Field
         """

@@ -5,7 +5,7 @@ Validate Geometry
 
 
 from operator import eq, ge
-from typing import Callable, TYPE_CHECKING, Type, Optional, Union
+from typing import Callable, TYPE_CHECKING, Optional, Union
 
 from fudgeo.constant import FETCH_SIZE, SHAPE_TYPE
 from fudgeo.enumeration import GeometryOption, ShapeType
@@ -63,8 +63,8 @@ def check_point(geom: Point | MultiPoint) -> Point | MultiPoint | None:
 # End check_point function
 
 
-def _check_geometry(geom: 'BaseGeometry', cls: Type['BaseGeometry'],
-                    multi_cls: Type['BaseMultipartGeometry']) \
+def _check_geometry(geom: 'BaseGeometry', cls: type['BaseGeometry'],
+                    multi_cls: type['BaseMultipartGeometry']) \
         -> Optional[Union['BaseGeometry', 'BaseMultipartGeometry']]:
     """
     Check Geometry (for LineString and Polygon)

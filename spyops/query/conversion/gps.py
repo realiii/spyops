@@ -7,7 +7,7 @@ Query Classes for conversion.gps module
 from abc import abstractmethod
 from functools import cached_property
 from pathlib import Path
-from typing import Callable, TYPE_CHECKING, Type
+from typing import Callable, TYPE_CHECKING
 from xml.etree.ElementTree import Element, tostring
 
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE
@@ -410,14 +410,14 @@ class QueryGPXToFeaturesLineString(AbstractQueryGPXToFeatures):
 # End QueryGPXToFeaturesLineString class
 
 
-TO_GPX: dict[str, Type[AbstractQueryFeaturesToGPX]] = {
+TO_GPX: dict[str, type[AbstractQueryFeaturesToGPX]] = {
     ShapeType.point: QueryFeaturesToGPXPoint,
     ShapeType.multi_point: QueryFeaturesToGPXMultiPoint,
     ShapeType.linestring: QueryFeaturesToGPXLineString,
     ShapeType.multi_linestring: QueryFeaturesToGPXMultiLineString,
 }
 
-FROM_GPX: dict[bool, Type[AbstractQueryGPXToFeatures]] = {
+FROM_GPX: dict[bool, type[AbstractQueryGPXToFeatures]] = {
     True: QueryGPXToFeaturesPoint,
     False: QueryGPXToFeaturesLineString,
 }

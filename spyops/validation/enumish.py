@@ -6,7 +6,7 @@ Validation Enumeration-esque Values
 
 from enum import IntFlag, StrEnum
 from functools import wraps
-from typing import Any, Callable, TYPE_CHECKING, Type
+from typing import Any, Callable, TYPE_CHECKING
 
 from fudgeo.enumeration import ShapeType
 
@@ -31,7 +31,7 @@ class ValidateStrEnumeration(AbstractValidateArgument):
     """
     Validate Item is of the expected Enumeration
     """
-    def __init__(self, name: str, enum: Type[StrEnum]) -> None:
+    def __init__(self, name: str, enum: type[StrEnum]) -> None:
         """
         Initialize the ValidateStrEnumeration class
 
@@ -39,7 +39,7 @@ class ValidateStrEnumeration(AbstractValidateArgument):
         :param enum: Enumeration to validate against
         """
         super().__init__(name)
-        self._enum: Type[StrEnum] = enum
+        self._enum: type[StrEnum] = enum
     # End init built-in
 
     def __call__(self, func: Callable) -> Callable:
@@ -74,7 +74,7 @@ class ValidateIntFlagEnumeration(AbstractValidateArgument):
     """
     Validate Item is of the expected Enumeration
     """
-    def __init__(self, name: str, enum: Type[IntFlag]) -> None:
+    def __init__(self, name: str, enum: type[IntFlag]) -> None:
         """
         Initialize the ValidateIntFlagEnumeration class
 
@@ -82,7 +82,7 @@ class ValidateIntFlagEnumeration(AbstractValidateArgument):
         :param enum: Enumeration to validate against
         """
         super().__init__(name)
-        self._enum: Type[IntFlag] = enum
+        self._enum: type[IntFlag] = enum
     # End init built-in
 
     def __call__(self, func: Callable) -> Callable:

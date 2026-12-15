@@ -99,8 +99,7 @@ class ValidateLinearUnit(AbstractValidate):
     # End _set_object method
 
     def _validate_value(self, obj: UNIT_TOLERANCE | None,
-                        feature_class: 'FeatureClass') \
-            -> UNIT | float| None:
+                        feature_class: 'FeatureClass') -> UNIT | float | None:
         """
         Validate Value
         """

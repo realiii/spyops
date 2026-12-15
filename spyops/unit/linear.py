@@ -4,7 +4,7 @@ Linear Units
 """
 
 
-from typing import Any, Type
+from typing import Any
 
 from spyops.shared.constant import EMPTY, SPACE, UNDERSCORE
 from spyops.shared.hint import UNIT
@@ -279,7 +279,7 @@ USSurveyYards = YardsUS
 Degrees = DecimalDegrees
 
 
-DISTANCE_UNIT_LUT: dict[DistanceUnit, Type[UNIT]] = {
+DISTANCE_UNIT_LUT: dict[DistanceUnit, type[UNIT]] = {
     DistanceUnit.KILOMETERS: Kilometers,
     DistanceUnit.METERS: Meters,
 
@@ -332,7 +332,7 @@ LENGTH_UNIT_LUT: dict[LengthUnit, str | float] = {
 }
 
 
-UNIT_CLASS_MAP: dict[str, Type[UNIT]] = {
+UNIT_CLASS_MAP: dict[str, type[UNIT]] = {
     'ft': FeetInternational,
     'feet': FeetInternational,
     'foot': FeetInternational,

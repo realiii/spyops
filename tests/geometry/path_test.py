@@ -3,6 +3,7 @@
 Tests for Geodetic Path Calculations
 """
 
+from math import pi
 from warnings import catch_warnings, simplefilter
 
 from numpy import (
@@ -10,17 +11,21 @@ from numpy import (
     unwrap, diff, arctan2)
 from numpy.linalg import norm
 from pytest import mark, approx
-from pyproj import Geod, Transformer
+from pyproj import CRS, Geod, Transformer
 from shapely import LineString, MultiLineString, MultiPolygon, Polygon
 
 from spyops.crs.constant import WGS84
 from spyops.geometry.path import (
-    GEOMETRY_PATH, densify_linestrings, densify_multi_linestrings,
-    densify_polygons, densify_multi_polygons, estimate_count, geodesic,
-    loxodrome, great_elliptic, normal_section)
+    GEOMETRY_PATH_INVERSE, _angle_at_distance, _angles_at_distances,
+    _get_arc_length, _get_arc_lengths, densify_linestrings,
+    densify_multi_linestrings, densify_polygons, densify_multi_polygons,
+    estimate_count, geodesic_fwd, geodesic_inv, loxodrome_inv, loxodrome_fwd,
+    great_elliptic_inv, great_elliptic_fwd, normal_section_inv,
+    normal_section_fwd, planar_fwd)
 from spyops.crs.util import isometric_latitude
 from spyops.shared.enumeration import GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
+
 
 pytestmark = [mark.geometry]
 
@@ -47,9 +52,55 @@ class TestEstimateCount:
 # End TestEstimateCount class
 
 
-class TestLoxodrome:
+class TestPlanarForward:
     """
-    Test Loxodrome (Rhumb Line)
+    Test planar forward coordinate calculation
+    """
+    @mark.parametrize(('azimuth', 'expected'), [
+        (0, ((10, 10), (10, 15))),
+        (90, ((10, 10), (15, 10))),
+        (180, ((10, 10), (10, 5))),
+        (270, ((10, 10), (5, 10))),
+        (45, ((10, 10),
+              (10 + 5 / sqrt(2), 10 + 5 / sqrt(2)))),
+    ])
+    def test_endpoint(self, azimuth, expected):
+        """
+        Test endpoint calculation at cardinal and oblique azimuths
+        """
+        crs = CRS(3395)
+        points = planar_fwd(crs, x=10, y=10, azimuth=azimuth, distance=5)
+        assert points.shape == (2, 2)
+        assert approx(points) == expected
+    # End test_endpoint method
+
+    @mark.parametrize('count', [0, 1, 2])
+    def test_count_at_or_below_two_returns_endpoints(self, count):
+        """
+        Test counts at or below two return only the endpoints
+        """
+        crs = CRS(3395)
+        points = planar_fwd(crs, x=200, y=10, azimuth=0, distance=8, count=count)
+        assert points.shape == (2, 2)
+        assert approx(points) == ((200, 10), (200, 18))
+    # End test_count_at_or_below_two_returns_endpoints method
+
+    def test_intermediate_points(self):
+        """
+        Test count includes equally spaced planar intermediate points
+        """
+        crs = CRS(3395)
+        points = planar_fwd(crs, x=200, y=10, azimuth=0, distance=8, count=5)
+        assert points.shape == (5, 2)
+        assert approx(points) == (
+            (200, 10), (200, 12), (200, 14), (200, 16), (200, 18))
+    # End test_intermediate_points method
+# End TestPlanarForward class
+
+
+class TestLoxodromeInverse:
+    """
+    Test Loxodrome (Rhumb Line) Inverse
     """
     def test_oblique(self):
         """
@@ -69,8 +120,8 @@ class TestLoxodrome:
         lat1 = 10
         lon2 = 80
         lat2 = 60
-        points = loxodrome(WGS84.get_geod(), lon1=lon1, lat1=lat1,
-                           lon2=lon2, lat2=lat2, count=count)
+        points = loxodrome_inv(WGS84.get_geod(), lon1=lon1, lat1=lat1,
+                               lon2=lon2, lat2=lat2, count=count)
         assert points[0].tolist() == [lon1, lat1]
         assert points[-1].tolist() == [lon2, lat2]
         eccentricity = sqrt(WGS84.get_geod().es)
@@ -97,8 +148,8 @@ class TestLoxodrome:
         """
         lon1, lat1 = start
         lon2, lat2 = end
-        value = loxodrome(WGS84.get_geod(), lon1=lon1, lat1=lat1,
-                          lon2=lon2, lat2=lat2, count=3)[1]
+        value = loxodrome_inv(WGS84.get_geod(), lon1=lon1, lat1=lat1,
+                              lon2=lon2, lat2=lat2, count=3)[1]
         assert approx(value) == expected
     # End test_special_routes method
 
@@ -106,11 +157,11 @@ class TestLoxodrome:
         """
         Test two endpoints
         """
-        expected = [[180, 10], [-180, 20]]
-        assert loxodrome(WGS84.get_geod(), lon1=180, lat1=10,
-                         lon2=-180, lat2=20, count=0).tolist() == expected
-        assert loxodrome(WGS84.get_geod(), lon1=180, lat1=10,
-                         lon2=-180, lat2=20, count=2).tolist() == expected
+        expected = [[-180, 10], [-180, 20]]
+        assert loxodrome_inv(WGS84.get_geod(), lon1=180, lat1=10,
+                             lon2=-180, lat2=20, count=0).tolist() == expected
+        assert loxodrome_inv(WGS84.get_geod(), lon1=180, lat1=10,
+                             lon2=-180, lat2=20, count=2).tolist() == expected
     # End test_two_endpoints method
 
     @mark.parametrize(('lat1', 'lat2'), [
@@ -121,19 +172,79 @@ class TestLoxodrome:
         Test meridian spacing
         """
         count = 5
-        points = loxodrome(WGS84.get_geod(), lon1=0, lat1=lat1,
-                           lon2=0, lat2=lat2, count=count)
+        points = loxodrome_inv(WGS84.get_geod(), lon1=0, lat1=lat1,
+                               lon2=0, lat2=lat2, count=count)
         geod = Geod(ellps='WGS84')
         distances = [geod.inv(0, lat1, 0, lat)[2] for _, lat in points]
         assert approx(distances, abs=1e-6) == [
             distances[-1] * i / (count - 1) for i in range(count)]
     # End test_meridian_spacing method
-# End TestLoxodrome class
+# End TestLoxodromeInverse class
 
 
-class TestGeodesic:
+class TestLoxodromeForward:
     """
-    Test Geodesic
+    Test Loxodrome (Rhumb Line) Forward
+    """
+    def test_oblique(self):
+        """
+        Test equally spaced points along an oblique loxodrome
+        """
+        count = 5
+        lon1, lat1 = 10, 10
+        azi1, distance = 45, 1_000_000
+        geod = WGS84.get_geod()
+        points = loxodrome_fwd(
+            geod, lon1=lon1, lat1=lat1, azi1=azi1,
+            distance=distance, count=count)
+        assert points[0].tolist() == [lon1, lat1]
+        meridian_distances = [
+            geod.inv(0, lat1, 0, lat)[2] for _, lat in points]
+        assert meridian_distances == approx([
+            distance * cos(radians(azi1)) * i / (count - 1)
+            for i in range(count)], abs=1e-6)
+        eccentricity = sqrt(geod.es)
+        slopes = [
+            radians(lon - lon1) /
+            (isometric_latitude(lat, eccentricity) -
+             isometric_latitude(lat1, eccentricity))
+            for lon, lat in points[1:]]
+        assert slopes == approx([1] * (count - 1))
+    # End test_oblique method
+
+    def test_east_west(self):
+        """
+        Test due-east travel along a parallel
+        """
+        lat1 = 30
+        distance = 400_000
+        points = loxodrome_fwd(
+            WGS84.get_geod(), lon1=0, lat1=lat1, azi1=90,
+            distance=distance, count=5)
+        prime_vertical = WGS84.get_geod().a / sqrt(
+            1 - WGS84.get_geod().es * sin(radians(lat1)) ** 2)
+        parallel_distance = radians(points[-1, 0]) * prime_vertical * cos(
+            radians(lat1))
+        assert points[:, 1].tolist() == [lat1] * 5
+        assert parallel_distance == approx(distance)
+    # End test_east_west method
+
+    def test_two_endpoints(self):
+        """
+        Test that counts of two or less return only the endpoints
+        """
+        points = loxodrome_fwd(
+            WGS84.get_geod(), lon1=10, lat1=20, azi1=45,
+            distance=100_000, count=0)
+        assert points.shape == (2, 2)
+        assert points[0].tolist() == [10, 20]
+    # End test_two_endpoints method
+# End TestLoxodromeForward class
+
+
+class TestGeodesicInverse:
+    """
+    Test Geodesic Inverse
     """
     def test_oblique(self):
         """
@@ -143,8 +254,8 @@ class TestGeodesic:
         lon1, lat1 = 10, 10
         lon2, lat2 = 80, 60
         geod = WGS84.get_geod()
-        points = geodesic(geod, lon1=lon1, lat1=lat1,
-                          lon2=lon2, lat2=lat2, count=count)
+        points = geodesic_inv(geod, lon1=lon1, lat1=lat1,
+                              lon2=lon2, lat2=lat2, count=count)
         assert points[0].tolist() == [lon1, lat1]
         assert points[-1].tolist() == [lon2, lat2]
         distances = [geod.inv(lon1, lat1, lon, lat)[2]
@@ -161,18 +272,18 @@ class TestGeodesic:
         """
         Test two endpoints
         """
-        expected = [[180, 10], [-180, 20]]
-        assert geodesic(WGS84.get_geod(), lon1=180, lat1=10,
-                        lon2=-180, lat2=20, count=0).tolist() == expected
-        assert geodesic(WGS84.get_geod(), lon1=180, lat1=10,
-                        lon2=-180, lat2=20, count=2).tolist() == expected
+        expected = [[-180, 10], [-180, 20]]
+        assert geodesic_inv(WGS84.get_geod(), lon1=180, lat1=10,
+                            lon2=-180, lat2=20, count=0).tolist() == expected
+        assert geodesic_inv(WGS84.get_geod(), lon1=180, lat1=10,
+                            lon2=-180, lat2=20, count=2).tolist() == expected
     # End test_two_endpoints method
-# End TestGeodesic class
+# End TestGeodesicInverse class
 
 
-class TestGreatElliptic:
+class TestGreatEllipticInverse:
     """
-    Test Great Elliptic Path
+    Test Great Elliptic Path Inverse
     """
     def test_oblique(self):
         """
@@ -182,8 +293,8 @@ class TestGreatElliptic:
         lon1, lat1 = 10, 20
         lon2, lat2 = 120, 60
         geod = WGS84.get_geod()
-        points = great_elliptic(geod, lon1=lon1, lat1=lat1,
-                                lon2=lon2, lat2=lat2, count=count)
+        points = great_elliptic_inv(geod, lon1=lon1, lat1=lat1,
+                                    lon2=lon2, lat2=lat2, count=count)
         assert points[0].tolist() == [lon1, lat1]
         assert points[-1].tolist() == [lon2, lat2]
 
@@ -203,8 +314,8 @@ class TestGreatElliptic:
         """
         Test default count
         """
-        points = great_elliptic(WGS84.get_geod(), lon1=10, lat1=20,
-                                lon2=120, lat2=60, count=5)
+        points = great_elliptic_inv(WGS84.get_geod(), lon1=10, lat1=20,
+                                    lon2=120, lat2=60, count=5)
         assert points.shape == (5, 2)
     # End test_count method
 
@@ -219,8 +330,8 @@ class TestGreatElliptic:
         """
         lon1, lat1 = start
         lon2, lat2 = end
-        points = great_elliptic(WGS84.get_geod(), lon1=lon1, lat1=lat1,
-                                lon2=lon2, lat2=lat2, count=3)
+        points = great_elliptic_inv(WGS84.get_geod(), lon1=lon1, lat1=lat1,
+                                    lon2=lon2, lat2=lat2, count=3)
         assert approx(points[1]) == expected
     # End test_special_routes method
 
@@ -230,18 +341,216 @@ class TestGreatElliptic:
         """
         with catch_warnings(record=True) as ws:
             simplefilter('always')
-            great_elliptic(WGS84.get_geod(), lon1=0, lat1=0,
-                           lon2=180, lat2=0, count=3)
+            great_elliptic_inv(WGS84.get_geod(), lon1=0, lat1=0,
+                               lon2=180, lat2=0, count=3)
             assert len(ws) == 1
             w, = ws
             assert issubclass(w.category, GeodeticPathWarning)
     # End test_antipodal_endpoints method
-# End TestGreatElliptic class
+# End TestGreatEllipticInverse class
 
 
-class TestNormalSection:
+class TestGeodesicForward:
     """
-    Test Normal Section
+    Test Geodesic Forward
+    """
+    def test_oblique(self):
+        """
+        Test that points are equally spaced along the geodesic.
+        """
+        count = 101
+        lon1, lat1 = 10, 20
+        azi1, distance = 45, 1_000_000
+        geod = WGS84.get_geod()
+        points = geodesic_fwd(
+            geod, lon1=lon1, lat1=lat1, azi1=azi1,
+            distance=distance, count=count)
+
+        assert points[0] == approx([lon1, lat1])
+        initial_azimuth, _, _ = geod.inv(
+            lon1, lat1, points[1, 0], points[1, 1])
+        assert initial_azimuth == approx(azi1, abs=0.01)
+        _, _, segment_distances = geod.inv(
+            points[:-1, 0], points[:-1, 1], points[1:, 0], points[1:, 1])
+        assert approx([distance / (count - 1)] *
+                      (count - 1), abs=1e-3) == segment_distances
+    # End test_oblique method
+
+    def test_two_endpoints(self):
+        """
+        Test that counts of two or less return the path endpoints.
+        """
+        geod = WGS84.get_geod()
+        points = geodesic_fwd(
+            geod, lon1=10, lat1=20, azi1=45, distance=100_000, count=0)
+        assert points.shape == (2, 2)
+        assert points[0].tolist() == [10, 20]
+        assert approx(geodesic_fwd(geod, lon1=10, lat1=20, azi1=45,
+                                   distance=100_000, count=3)[-1]) == points[-1]
+    # End test_two_endpoints method
+# End TestGeodesicForward class
+
+
+class TestArcLength:
+    """
+    Test ellipse arc length calculation
+    """
+    @mark.parametrize(('axis_a', 'axis_b', 'start', 'end', 'expected'), [
+        (5., 5., .2, 2.4, 11.),
+        (5., 5., 2.4, .2, -11.),
+        (0., 0., 1., 1., 0.),
+        (0., 1., 0., radians(90), 1.),
+    ])
+    def test_arc_length(self, axis_a, axis_b, start, end, expected):
+        """
+        Test circle and elliptical intervals, including signed and empty arcs
+        """
+        assert _get_arc_length(axis_a, axis_b, start, end) == approx(expected)
+    # End test_arc_length method
+
+    def test_arc_lengths(self):
+        """
+        Test array arc lengths match the scalar calculations.
+        """
+        starts = array([.2, 2.4, 1., -.5])
+        ends = array([2.4, .2, 1., 4.8])
+        expected = array([
+            _get_arc_length(5., 3., start, end)
+            for start, end in zip(starts, ends)])
+        assert _get_arc_lengths(5., 3., starts, ends) == approx(expected)
+        assert _get_arc_lengths(
+            5., 5., array([.2, 2.4, 1.]), array([2.4, .2, 1.])) == approx(
+                [11., -11., 0.])
+        assert _get_arc_lengths(5., 3., array([]), array([])).shape == (0,)
+    # End test_arc_lengths method
+# End TestArcLength class
+
+
+class TestAnglesAtDistances:
+    """
+    Test ellipse angles at travelled distances
+    """
+    @mark.parametrize('direction', [1., -1.])
+    def test_array_matches_scalar(self, direction):
+        """
+        Test array calculations match scalar calculations for wrapped values
+        """
+        axis_a, axis_b, start_angle = 5., 3., .4
+        circumference = abs(_get_arc_length(
+            axis_a, axis_b, start_angle, start_angle + 2 * pi))
+        travelled = array([
+            0., 1e-12, .7, circumference, circumference + .7,
+            -circumference - .4, 30.])
+        expected = array([_angle_at_distance(
+            axis_a, axis_b, start_angle, direction, distance)
+            for distance in travelled])
+
+        angles = _angles_at_distances(
+            axis_a, axis_b, start_angle, direction, travelled)
+
+        assert angles.shape == travelled.shape
+        assert angles == approx(expected)
+    # End test_array_matches_scalar method
+
+    def test_empty(self):
+        """
+        Test empty travelled arrays return empty angle arrays
+        """
+        angles = _angles_at_distances(
+            5., 3., .4, 1., array([], dtype=float))
+        assert angles.shape == (0,)
+    # End test_empty method
+
+    def test_only_active_distances_are_integrated(self, monkeypatch):
+        """
+        Test that distances with no remainder are excluded from integration
+        """
+        integrated_sizes = []
+
+        def track_arc_lengths(axis_a, axis_b, start, end):
+            integrated_sizes.append(array(end).size)
+            return _get_arc_lengths(axis_a, axis_b, start, end)
+
+        monkeypatch.setattr(
+            'spyops.geometry.path._get_arc_lengths', track_arc_lengths)
+        axis_a, axis_b, start_angle = 5., 3., .4
+        circumference = abs(_get_arc_length(
+            axis_a, axis_b, start_angle, start_angle + 2 * pi))
+        travelled = array([0., .7, circumference])
+
+        angles = _angles_at_distances(
+            axis_a, axis_b, start_angle, 1., travelled)
+
+        assert angles == approx([
+            start_angle,
+            _angle_at_distance(axis_a, axis_b, start_angle, 1., .7),
+            start_angle])
+        assert integrated_sizes
+        assert set(integrated_sizes) == {1}
+    # End test_only_active_distances_are_integrated method
+# End TestAnglesAtDistances class
+
+
+class TestGreatEllipticForward:
+    """
+    Test Great Elliptic Path Forward
+    """
+    def test_oblique(self):
+        """
+        Test that points follow the great ellipse and are equally spaced.
+        """
+        count = 101
+        lon1, lat1 = 10, 20
+        azi1, distance = 45, 1_000_000
+        geod = WGS84.get_geod()
+        points = great_elliptic_fwd(
+            geod, lon1=lon1, lat1=lat1, azi1=azi1,
+            distance=distance, count=count)
+
+        assert points[0].tolist() == [lon1, lat1]
+        transformer = Transformer.from_crs(4979, 4978, always_xy=True)
+        xyz = array([transformer.transform(lon, lat, 0) for lon, lat in points])
+        initial = xyz[0]
+        lon_rad, lat_rad = radians((lon1, lat1))
+        azi_rad = radians(azi1)
+        tangent = array([
+            -cos(azi_rad) * sin(lat_rad) * cos(lon_rad) -
+            sin(azi_rad) * sin(lon_rad),
+            -cos(azi_rad) * sin(lat_rad) * sin(lon_rad) +
+            sin(azi_rad) * cos(lon_rad),
+            cos(azi_rad) * cos(lat_rad)])
+        plane_normal = cross(initial, tangent)
+        plane_normal /= norm(plane_normal)
+        assert xyz @ plane_normal == approx(zeros(count), abs=1e-3)
+
+        initial_azimuth, _, _ = geod.inv(
+            lon1, lat1, points[1, 0], points[1, 1])
+        assert initial_azimuth == approx(azi1, abs=0.01)
+        _, _, segment_distances = geod.inv(
+            points[:-1, 0], points[:-1, 1], points[1:, 0], points[1:, 1])
+        assert approx([distance / (count - 1)] *
+                      (count - 1), abs=1e-3) == segment_distances
+    # End test_oblique method
+
+    def test_two_endpoints(self):
+        """
+        Test that counts of two or less return the path endpoints.
+        """
+        geod = WGS84.get_geod()
+        points = great_elliptic_fwd(
+            geod, lon1=10, lat1=20, azi1=45, distance=100_000, count=0)
+        assert points.shape == (2, 2)
+        assert points[0].tolist() == [10, 20]
+        assert approx(great_elliptic_fwd(
+            geod, lon1=10, lat1=20, azi1=45,
+            distance=100_000, count=3)[-1]) == points[-1]
+    # End test_two_endpoints method
+# End TestGreatEllipticForward class
+
+
+class TestNormalSectionInverse:
+    """
+    Test Normal Section Inverse
     """
     def test_oblique(self):
         """
@@ -249,8 +558,8 @@ class TestNormalSection:
         """
         (lon1, lat1), (lon2, lat2) = (10, 20), (120, 60)
         geod = WGS84.get_geod()
-        points = normal_section(geod, lon1=lon1, lat1=lat1, lon2=lon2,
-                                lat2=lat2, count=7)
+        points = normal_section_inv(geod, lon1=lon1, lat1=lat1, lon2=lon2,
+                                    lat2=lat2, count=7)
         assert points[0].tolist() == [lon1, lat1]
         assert points[-1].tolist() == [lon2, lat2]
         transformer = Transformer.from_crs(4979, 4978, always_xy=True)
@@ -268,7 +577,7 @@ class TestNormalSection:
         Test meridian
         """
         geod = WGS84.get_geod()
-        points = normal_section(
+        points = normal_section_inv(
             geod=geod, lon1=0, lat1=20, lon2=0, lat2=80, count=7)
         transformer = Transformer.from_crs(4979, 4978, always_xy=True)
         xyz = array(
@@ -294,8 +603,8 @@ class TestNormalSection:
         lon1, lat1 = start
         lon2, lat2 = end
         geod = WGS84.get_geod()
-        assert normal_section(geod, lon1=lon1, lat1=lat1, lon2=lon2, lat2=lat2,
-                              count=3)[1] == approx(expected)
+        assert normal_section_inv(geod, lon1=lon1, lat1=lat1, lon2=lon2, lat2=lat2,
+                                  count=3)[1] == approx(expected)
     # End test special routes method
 
     def test_endpoints_and_polar_routes(self):
@@ -303,17 +612,77 @@ class TestNormalSection:
         Test endpoints and polar routes
         """
         geod = WGS84.get_geod()
-        assert normal_section(geod, lon1=180, lat1=10, lon2=-180, lat2=10,
-                              count=3).tolist() == [[180, 10], [-180, 10]]
-        assert normal_section(geod, lon1=0, lat1=90, lon2=90, lat2=0,
-                              count=2).tolist() == [[0, 90], [90, 0]]
-        polar_points = normal_section(geod, lon1=0, lat1=90, lon2=90, lat2=0,
-                                      count=5)
+        assert normal_section_inv(geod, lon1=180, lat1=10, lon2=-180, lat2=10,
+                                  count=3).tolist() == [[-180, 10], [-180, 10]]
+        assert normal_section_inv(geod, lon1=0, lat1=90, lon2=90, lat2=0,
+                                  count=2).tolist() == [[0, 90], [90, 0]]
+        polar_points = normal_section_inv(geod, lon1=0, lat1=90, lon2=90, lat2=0,
+                                          count=5)
         assert all(isfinite(point).all() for point in polar_points)
-        assert normal_section(geod, lon1=0, lat1=0, lon2=1, lat2=1,
-                              count=2).tolist() == [[0, 0], [1, 1]]
+        assert normal_section_inv(geod, lon1=0, lat1=0, lon2=1, lat2=1,
+                                  count=2).tolist() == [[0, 0], [1, 1]]
     # End test_endpoints_and_polar_routes method
-# End TestNormalSection class
+# End TestNormalSectionInverse class
+
+
+class TestNormalSectionForward:
+    """
+    Test Normal Section Path Forward
+    """
+    def test_oblique(self):
+        """
+        Test that points follow the normal section and are equally spaced.
+        """
+        count = 101
+        lon1, lat1 = 10, 20
+        azi1, distance = 45, 1_000_000
+        geod = WGS84.get_geod()
+        points = normal_section_fwd(
+            geod, lon1=lon1, lat1=lat1, azi1=azi1,
+            distance=distance, count=count)
+
+        assert points[0].tolist() == [lon1, lat1]
+        transformer = Transformer.from_crs(4979, 4978, always_xy=True)
+        xyz = array([transformer.transform(lon, lat, 0) for lon, lat in points])
+        lon_rad, lat_rad = radians((lon1, lat1))
+        azi_rad = radians(azi1)
+        normal = array([
+            cos(lat_rad) * cos(lon_rad),
+            cos(lat_rad) * sin(lon_rad),
+            sin(lat_rad)])
+        tangent = array([
+            -cos(azi_rad) * sin(lat_rad) * cos(lon_rad) -
+            sin(azi_rad) * sin(lon_rad),
+            -cos(azi_rad) * sin(lat_rad) * sin(lon_rad) +
+            sin(azi_rad) * cos(lon_rad),
+            cos(azi_rad) * cos(lat_rad)])
+        plane_normal = cross(normal, tangent)
+        plane_normal /= norm(plane_normal)
+        assert (xyz - xyz[0]) @ plane_normal == approx(zeros(count), abs=1e-7)
+
+        initial_azimuth, _, _ = geod.inv(
+            lon1, lat1, points[1, 0], points[1, 1])
+        assert initial_azimuth == approx(azi1, abs=0.01)
+        _, _, segment_distances = geod.inv(
+            points[:-1, 0], points[:-1, 1], points[1:, 0], points[1:, 1])
+        assert approx([distance / (count - 1)] *
+                      (count - 1), abs=1e-3) == segment_distances
+    # End test_oblique method
+
+    def test_two_endpoints(self):
+        """
+        Test that counts of two or less return the path endpoints.
+        """
+        geod = WGS84.get_geod()
+        points = normal_section_fwd(
+            geod, lon1=10, lat1=20, azi1=45, distance=100_000, count=0)
+        assert points.shape == (2, 2)
+        assert points[0].tolist() == [10, 20]
+        assert approx(normal_section_fwd(
+            geod, lon1=10, lat1=20, azi1=45,
+            distance=100_000, count=3)[-1]) == points[-1]
+    # End test_two_endpoints method
+# End TestNormalSectionForward class
 
 
 class TestGeodeticPath:
@@ -362,7 +731,7 @@ class TestGeodeticPath:
         """
         Test each geodetic path option from IAH to YYT
         """
-        points = GEOMETRY_PATH[path_option](
+        points = GEOMETRY_PATH_INVERSE[path_option](
             WGS84.get_geod(), lon1=-95.3414423, lat1=29.9844333,
             lon2=-52.7519, lat2=47.6186, count=4)
         assert approx(array(expected), abs=1e-6) == points

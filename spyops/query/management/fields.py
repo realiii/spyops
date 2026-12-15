@@ -6,7 +6,7 @@ Query classes for management.fields
 
 from abc import ABCMeta, abstractmethod
 from functools import cached_property
-from typing import TYPE_CHECKING, Type
+from typing import TYPE_CHECKING
 
 from fudgeo import Field, Table
 from fudgeo.constant import COMMA_SPACE
@@ -19,7 +19,7 @@ from spyops.shared.enumeration import (
     StandardizationMethod, TransformationMethod)
 from spyops.shared.field import (
     FIELD_ALIAS, FIELD_NAME, FIELD_TYPE, add_key_fields, make_field_names)
-from spyops.shared.hint import ELEMENT, FIELDS, NUMBER
+from spyops.shared.hint import ELEMENT, FIELDS, NUMBER, OPT_FIELD
 from spyops.shared.sql import IN
 from spyops.shared.stats import (
     DATE_STATS, InterquartileRange, Mean, Median, Min, NUMERIC_STATS, Range,
@@ -89,7 +89,7 @@ class AbstractFieldStatisticsToTableQuery(StatisticsMixin,
     """
     def __init__(self, source: ELEMENT, target: Table, fields: FIELDS,
                  group_fields: FIELDS, where_clause: str, *, 
-                 stat_classes: tuple[tuple[Type, str], ...]) -> None:
+                 stat_classes: tuple[tuple[type, str], ...]) -> None:
         """
         Initialize the AbstractFieldStatisticsToTableQuery class
         """
@@ -97,7 +97,7 @@ class AbstractFieldStatisticsToTableQuery(StatisticsMixin,
         self._target: Table = target
         self._input_fields: FIELDS = fields
         self._where_clause: str = where_clause
-        self._stat_classes: tuple[tuple[Type, str], ...] = stat_classes
+        self._stat_classes: tuple[tuple[type, str], ...] = stat_classes
     # End init built-in
 
     def _get_unique_fields(self) -> FIELDS:
@@ -538,7 +538,7 @@ class QueryReclassifyField(AbstractQueryFieldUpdater):
     Query Reclassify Field
     """
     def __init__(self, source: ELEMENT, field: Field, output_field: Field,
-                 label_field: Field | None, reclass: 'AbstractReclass',
+                 label_field: OPT_FIELD, reclass: 'AbstractReclass',
                  where_clause: str) -> None:
         """
         Initialize the QueryReclassifyField class
@@ -546,7 +546,7 @@ class QueryReclassifyField(AbstractQueryFieldUpdater):
         super().__init__(source, field=field, output_field=output_field,
                          where_clause=where_clause)
         self._reclass: 'AbstractReclass' = reclass
-        self._label_field: Field | None = label_field
+        self._label_field: OPT_FIELD = label_field
     # End init built-in
 
     # noinspection method-overriding
@@ -637,7 +637,7 @@ class QueryReclassifyFieldUniqueValues(QueryReclassifyField):
 # End QueryReclassifyFieldUniqueValues class
 
 
-FIELD_STANDARDIZE_TYPE: dict[StandardizationMethod, Type[AbstractQueryFieldUpdater]] = {
+FIELD_STANDARDIZE_TYPE: dict[StandardizationMethod, type[AbstractQueryFieldUpdater]] = {
     StandardizationMethod.Z_SCORE: QueryStandardizeFieldZScore,
     StandardizationMethod.MIN_MAX: QueryStandardizeFieldMinMax,
     StandardizationMethod.ABSOLUTE_MAX: QueryStandardizeFieldAbsoluteMax,
@@ -645,7 +645,7 @@ FIELD_STANDARDIZE_TYPE: dict[StandardizationMethod, Type[AbstractQueryFieldUpdat
 }
 
 
-FIELD_TRANSFORM_TYPE: dict[TransformationMethod, Type[AbstractQueryTransformField]] = {
+FIELD_TRANSFORM_TYPE: dict[TransformationMethod, type[AbstractQueryTransformField]] = {
     TransformationMethod.INVERSE: QueryTransformFieldInverse,
     TransformationMethod.SQUARE_ROOT: QueryTransformFieldSquareRoot,
     TransformationMethod.SQUARE: QueryTransformFieldSquare,

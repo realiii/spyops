@@ -14,7 +14,7 @@ from fudgeo import FeatureClass, Field, MemoryGeoPackage, SpatialReferenceSystem
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE, SHAPE
 from fudgeo.enumeration import FieldType, ShapeType
 from fudgeo.geometry import Point
-from numpy import array, arange
+from numpy import array, arange, ceil, isfinite
 from pyproj import CRS
 from shapely import (
     GeometryCollection, LineString, MultiLineString, MultiPoint,
@@ -26,8 +26,8 @@ from shapely.strtree import STRtree
 
 from spyops.crs.transform import make_transformer_function
 from spyops.crs.util import (
-    get_crs_from_source, make_geodetic_transformer,
-    make_projected_transformer, srs_from_crs)
+    dd_to_xy, get_crs_from_source, make_geodetic_transformer,
+    make_projected_transformer, srs_from_crs, xy_to_dd)
 from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
@@ -45,7 +45,8 @@ from spyops.geometry.format import to_shapely
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.geometry.minimum import GEOMETRY_MINIMUM, GEOMETRY_MINIMUM_ATTRS
 from spyops.geometry.multi import build_multi, join_linestring
-from spyops.geometry.path import GEOMETRY_DENSIFY
+from spyops.geometry.path import (
+    GEOMETRY_DENSIFY, GEOMETRY_PATH_FORWARD, bearing_to_azimuth)
 from spyops.geometry.segment import GEOMETRY_SEGMENT
 from spyops.geometry.util import get_geoms_iter
 from spyops.geometry.vertex import (
@@ -60,19 +61,21 @@ from spyops.query.management.shared import AbstractQueryDissolveStatistics
 from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.constant import DRID, EMPTY
 from spyops.shared.enumeration import (
-    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
-    PointTypeOption, WeightOption)
+    BearingPathOption, GeodeticPathOption, GeometryAttribute,
+    MinimumGeometryOption, PointTypeOption, WeightOption)
 from spyops.shared.field import (
     MBG_LENGTH, MBG_ORIENTATION, MBG_WIDTH, ORIG_FID, ORIG_SEQ, POINT_M,
     POINT_X, POINT_Y, POINT_Z, REASON, VALUE, add_key_fields, add_orig_fid,
     clone_field, get_geometry_column_name, make_field_names, validate_fields)
 from spyops.shared.hint import (
-    ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, POINT_TYPE,
-    SORT_FIELDS, XY_TOL)
+    ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, OPT_FIELD,
+    POINT_TYPE, SORT_FIELDS, XY_TOL)
 from spyops.shared.keywords import HAS_M_KEY, HAS_Z_KEY, SRS_ID_KEY
 from spyops.shared.sql import SQL_ALL_ID
 from spyops.shared.util import nada
-from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.unit.angular import ANGULAR_UNIT_LUT
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
+from spyops.unit.linear import DISTANCE_UNIT_LUT, Kilometres
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -414,7 +417,7 @@ class QueryCalculateGeometryAttributes(AbstractSourceUpdateQuery):
     # End _inside_attributes property
 
     @property
-    def _output_crs(self) -> 'CRS':
+    def _output_crs(self) -> CRS:
         """
         Output CRS, if not set use the source CRS
         """
@@ -545,14 +548,14 @@ class QueryXYTablePoint(AbstractSourceQuery):
     Query for XY Table to Point Feature Class
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
-                 fields: tuple[Field | None, ...],
+                 fields: tuple[OPT_FIELD, ...],
                  coordinate_system: CRS | SpatialReferenceSystem) -> None:
         """
         Initialize the QueryXYTablePoint class
         """
         # noinspection bad-argument-type
         super().__init__(source, target=target)
-        self._fields: tuple[Field | None, ...] = fields
+        self._fields: tuple[OPT_FIELD, ...] = fields
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
 
@@ -2244,32 +2247,32 @@ class QueryGeodeticDensify(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    @cached_property
-    def output_crs(self) -> 'CRS':
-        """
-        Output CRS
-        """
-        return get_crs_from_source(self.source.spatial_reference_system)
-    # End output_crs property
-
     @property
     def densifier(self) -> Callable:
         """
         Densifier
         """
         return partial(GEOMETRY_DENSIFY[self._get_target_shape_type()],
-                       geod=self.output_crs.get_geod(), distance=self._distance,
+                       geod=self._output_crs.get_geod(), distance=self._distance,
                        path_option=self._path_option)
     # End densifier property
+
+    @cached_property
+    def _output_crs(self) -> CRS:
+        """
+        Output CRS
+        """
+        return get_crs_from_source(self.source)
+    # End _output_crs property
 
     @property
     def to_dd(self) -> Callable:
         """
         To Decimal Degrees
         """
-        if not self.output_crs.is_projected:
+        if not self._output_crs.is_projected:
             return nada
-        transformer = make_geodetic_transformer(self.output_crs)
+        transformer = make_geodetic_transformer(self._output_crs)
         return partial(transform, transformation=transformer.transform,
                        interleaved=False)
     # End to_dd property
@@ -2279,9 +2282,9 @@ class QueryGeodeticDensify(BaseQuerySelect):
         """
         From Decimal Degrees
         """
-        if not self.output_crs.is_projected:
+        if not self._output_crs.is_projected:
             return nada
-        transformer = make_projected_transformer(self.output_crs)
+        transformer = make_projected_transformer(self._output_crs)
         return partial(transform, transformation=transformer.transform,
                        interleaved=False)
     # End to_dd property
@@ -2311,6 +2314,218 @@ class QueryGeodeticDensify(BaseQuerySelect):
             m_enabled=zm.m_enabled)
     # End zm_config property
 # End QueryGeodeticDensify class
+
+
+class QueryBearingDistanceToLine(AbstractSourceQuery):
+    """
+    Query for Bearing Distance to Line
+    """
+    def __init__(self, source: ELEMENT, target: FeatureClass,
+                 fields: FIELDS, distance_unit: LengthUnit,
+                 bearing_unit: AngleUnit, path_option: BearingPathOption,
+                 coordinate_system: CRS, where_clause: str) -> None:
+        """
+        Initialize the QueryBearingDistanceToLine class
+        """
+        # noinspection bad-argument-type
+        super().__init__(source, target=target, where_clause=where_clause)
+        self._fields: FIELDS = fields
+        self._distance_unit: LengthUnit = distance_unit
+        self._bearing_unit: AngleUnit = bearing_unit
+        self._path_option: BearingPathOption = path_option
+        self._coord_sys: CRS = coordinate_system
+    # End init built-in
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        return add_orig_fid(self.source)
+    # End _get_unique_fields method
+
+    def _get_target_shape_type(self) -> ShapeType:
+        """
+        Get Target Shape Type
+        """
+        return ShapeType.linestring
+    # End _get_target_shape_type method
+
+    @cached_property
+    def source_transformer(self) -> Callable | None:
+        """
+        Transformer
+        """
+        return None
+    # End source_transformer property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        return HasZM(has_z=False, has_m=False)
+    # End _has_zm property
+
+    @cached_property
+    def spatial_reference_system(self) -> SpatialReferenceSystem:
+        """
+        Spatial Reference System, the output coordinate system of the query
+        which is determined by the output coordinate system of the analysis
+        environment and if not set, the input coordinate system.
+        """
+        return srs_from_crs(self._coord_sys)
+    # End spatial_reference_system property
+
+    @property
+    def item_getter(self) -> itemgetter:
+        """
+        Item Getter (X, Y, Bearing, Distance)
+        """
+        lookup = {field.name.casefold(): i for i, field in
+                  enumerate(self._get_unique_fields())}
+        indexes = [lookup[field.name.casefold()] for field in self._fields]
+        return itemgetter(*indexes)
+    # End item_getter property
+
+    def build_features(self) -> Generator[list[tuple], None, None]:
+        """
+        Build Features
+        """
+        getter = self.item_getter
+        if self._path_option == BearingPathOption.PLANAR:
+            builder = self._planar
+        else:
+            builder = self._geodesic
+        # noinspection bad-context-manager
+        with self.source.geopackage.connection as cin:
+            cursor = cin.execute(self.select)
+            while records := cursor.fetchmany(FETCH_SIZE):
+                if not (data := self._filter_records(records, getter)):
+                    continue
+                yield builder(data)
+    # End build_features method
+
+    @staticmethod
+    def _filter_records(records: list, getter: itemgetter) \
+            -> list[tuple[tuple, tuple]]:
+        """
+        Filter Records, remove records if any of the coordinates are None,
+        inf or nan, or the distance is less than or equal to zero.
+        """
+        data = [(getter(rec), rec) for rec in records]
+        return [(coords, rec) for coords, rec in data
+                if (None not in coords and isfinite(coords).all() and
+                    coords[-1] > 0)]
+    # End _filter_records method
+
+    @staticmethod
+    def _calculate_count(distances: 'ndarray') -> 'ndarray':
+        """
+        Calculate Count, spacing of ~1km, minimum of 3 points
+        """
+        spacing = Kilometres(1).metres
+        counts = ceil(distances // spacing).astype(int)
+        counts[counts <= 2] = 3
+        return counts
+    # End _calculate_count method
+
+    def _planar(self, data: list[tuple[tuple, tuple]]) \
+            -> list[tuple[bytes, tuple]]:
+        """
+        Planar
+        """
+        features = []
+        crs = self._coord_sys
+        coords, records = zip(*data)
+        coords, counts = self._process_coordinates(coords)
+        fwd = GEOMETRY_PATH_FORWARD[self._path_option]
+        for (x, y, azimuth, distance), row, count in zip(
+                coords, records, counts):
+            points = fwd(crs=crs, x=x, y=y, azimuth=azimuth, distance=distance,
+                         count=count)
+            if len(points) < 2:
+                continue
+            features.append((LineString(points).wkb, *row))
+        return features
+    # End _planar method
+
+    def _geodesic(self, data: list[tuple[tuple, tuple]]) \
+            -> list[tuple[bytes, tuple]]:
+        """
+        Geodesic
+        """
+        features = []
+        crs = self._coord_sys
+        geod = crs.get_geod()
+        fwd = GEOMETRY_PATH_FORWARD[self._path_option]
+        coords, records = zip(*data)
+        coords, counts = self._process_coordinates(coords)
+        coords = xy_to_dd(crs=crs, coordinates=coords)
+        for (lon1, lat1, azimuth, distance), row, count in zip(
+                coords, records, counts):
+            points = fwd(geod, lon1=lon1, lat1=lat1, azi1=azimuth,
+                         distance=distance, count=count)
+            if len(points) < 2:
+                continue
+            points = dd_to_xy(crs=crs, coordinates=points)
+            features.append((LineString(points).wkb, *row))
+        return features
+    # End _geodesic method
+
+    def _process_coordinates(self, coords: list) -> tuple['ndarray', 'ndarray']:
+        """
+        Process Coordinates, standardizing bearings as azimuths and distances
+        as metres.
+        """
+        coords = array(coords, dtype=float)
+        angle_factor = ANGULAR_UNIT_LUT[self._bearing_unit](1.).degrees
+        coords[:, 2] = bearing_to_azimuth(coords[:, 2] * angle_factor)
+        # noinspection bad-index,unresolved-references
+        length_factor = DISTANCE_UNIT_LUT[self._distance_unit](1.).metres
+        coords[:, 3] = coords[:, 3] * length_factor
+        return coords, self._calculate_count(coords[:, 3])
+    # End _process_coordinates method
+
+    @property
+    def select(self) -> str:
+        """
+        Select from Source
+        """
+        return self.select_with_fid
+    # End select property
+
+    def _build_select(self, fields: FIELDS) -> str:
+        """
+        Build Select from a list of fields
+        """
+        where_clause = self._get_where_clause()
+        select_names = make_field_names(fields)
+        return self._make_select(
+            self.source, field_names=select_names, where_clause=where_clause)
+    # End _build_select method
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert Query
+        """
+        fields = self._get_unique_fields()
+        insert_names = make_field_names(fields)
+        geom = get_geometry_column_name(self.target)
+        insert_names = self._concatenate(geom, insert_names)
+        return self._make_insert(
+            self.target.escaped_name, field_names=insert_names,
+            field_count=len(fields) + 1)
+    # End insert property
+
+    @property
+    def zm_config(self) -> ZMConfig:
+        """
+        ZM Configuration
+        """
+        return ZMConfig(is_different=False, z_enabled=False, m_enabled=False)
+    # End zm_config property
+# End QueryBearingDistanceToLine class
 
 
 if __name__ == '__main__':  # pragma: no cover

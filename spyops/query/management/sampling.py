@@ -6,8 +6,7 @@ Queries for Sampling
 
 from abc import ABCMeta, abstractmethod
 from functools import cache, cached_property
-from typing import (
-    Any, Callable, Generator, NamedTuple, TYPE_CHECKING, Type, Union)
+from typing import Any, Callable, Generator, NamedTuple, TYPE_CHECKING, Union
 from warnings import warn
 
 from fudgeo.enumeration import ShapeType
@@ -285,7 +284,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
     # End _to_distance method
 
     @cached_property
-    def _source_unit_cls(self) -> Type[UNIT]:
+    def _source_unit_cls(self) -> type[UNIT]:
         """
         Source Unit Class
         """

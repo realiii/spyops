@@ -12,25 +12,27 @@ from fudgeo.enumeration import FieldType, ShapeType
 from pyproj import CRS
 from pytest import mark, param, approx, raises
 
-from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.shared.exception import CoordinateSystemNotSupportedError
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.management import (
-    add_xy_coordinates, adjust_3d_z, calculate_geometry_attributes,
-    copy_features, delete_features, feature_envelope_to_polygon,
-    feature_to_line, feature_to_point, feature_vertices_to_points,
-    geodetic_densify, multipart_to_singlepart, points_to_line, polygon_to_line,
-    split_line_at_vertices, unsplit_line, xy_to_line, check_geometry,
-    minimum_bounding_geometry, repair_geometry, xy_table_to_point)
+    add_xy_coordinates, adjust_3d_z, bearing_distance_to_line,
+    calculate_geometry_attributes, copy_features, delete_features,
+    feature_envelope_to_polygon, feature_to_line, feature_to_point,
+    feature_vertices_to_points, geodetic_densify, multipart_to_singlepart,
+    points_to_line, polygon_to_line, split_line_at_vertices, unsplit_line,
+    xy_to_line, check_geometry, minimum_bounding_geometry, repair_geometry,
+    xy_table_to_point)
 from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.management.features import feature_to_polygon, split_line_at_point
 from spyops.shared.enumeration import (
-    AttributeSource, GeodeticPathOption, GeometryAttribute, GeometryCheck,
-    GroupOption,
-    LineTypeOption, MinimumGeometryOption, PointTypeOption, WeightOption)
+    AttributeSource, BearingPathOption, GeodeticPathOption, GeometryAttribute,
+    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.field import ORIG_FID, POINT_M, POINT_X, POINT_Y, POINT_Z
 from spyops.shared.sort import Ascending
 from spyops.shared.stats import Average
@@ -2607,6 +2609,86 @@ class TestGeodeticDensify:
         assert fc.has_m == source.has_m
     # End test_all_path_options method
 # End TestGeodeticDensify class
+
+
+class TestBearingDistanceToLine:
+    """
+    Test Bearing Distance to Line
+    """
+    @mark.parametrize('distance_unit', [
+        LengthUnit.KILOMETERS,
+        LengthUnit.MILES,
+    ])
+    @mark.parametrize('path_option', [
+        BearingPathOption.GEODESIC,
+        BearingPathOption.GREAT_ELLIPTIC,
+        BearingPathOption.GREAT_CIRCLE,
+        BearingPathOption.LOXODROME,
+        BearingPathOption.RHUMB_LINE,
+        BearingPathOption.NORMAL_SECTION,
+    ])
+    def test_geodesic(self, geodesic, mem_gpkg, distance_unit, path_option):
+        """
+        Test Geodesic
+        """
+        source = geodesic['honey_liked']
+        fc = bearing_distance_to_line(
+            source, target=FeatureClass(mem_gpkg, f'arcs_{path_option}'),
+            x_field='LON', y_field='LAT', distance_field='DIST',
+            bearing_field='BEAR', distance_unit=distance_unit,
+            bearing_unit=AngleUnit.DEGREES, path_option=path_option,
+            coordinate_system=WGS84, where_clause='ID > 0')
+        assert fc.has_z is False
+        assert fc.has_m is False
+        assert fc.shape_type == ShapeType.linestring
+        assert len(source) > len(fc)
+    # End test_geodesic method
+
+    @mark.parametrize('distance_unit', [
+        LengthUnit.KILOMETERS,
+        LengthUnit.MILES,
+    ])
+    @mark.parametrize('path_option', [
+        BearingPathOption.GEODESIC,
+        BearingPathOption.GREAT_ELLIPTIC,
+        BearingPathOption.GREAT_CIRCLE,
+        BearingPathOption.LOXODROME,
+        BearingPathOption.RHUMB_LINE,
+        BearingPathOption.NORMAL_SECTION,
+        BearingPathOption.PLANAR,
+    ])
+    def test_all_path_options(self, geodesic, mem_gpkg, distance_unit, path_option):
+        """
+        Test All Path Options using CRS(3857)
+        """
+        source = geodesic['honey_liked']
+        fc = bearing_distance_to_line(
+            source, target=FeatureClass(mem_gpkg, f'arcs_{path_option}'),
+            x_field='X', y_field='Y', distance_field='DIST',
+            bearing_field='BEAR', distance_unit=distance_unit,
+            bearing_unit=AngleUnit.DEGREES, path_option=path_option,
+            coordinate_system=CRS(3857), where_clause='ID > 0')
+        assert fc.has_z is False
+        assert fc.has_m is False
+        assert fc.shape_type == ShapeType.linestring
+        assert len(source) > len(fc)
+    # End test_all_path_options method
+
+    def test_planar_exception(self, geodesic, mem_gpkg):
+        """
+        Test Planar Exception
+        """
+        source = geodesic['honey_liked']
+        with raises(CoordinateSystemNotSupportedError):
+            bearing_distance_to_line(
+                source, target=FeatureClass(mem_gpkg, f'arcs'),
+                x_field='LON', y_field='LAT', distance_field='DIST',
+                bearing_field='BEAR', distance_unit=LengthUnit.METERS,
+                bearing_unit=AngleUnit.DEGREES,
+                path_option=BearingPathOption.PLANAR,
+                coordinate_system=WGS84, where_clause='ID > 0')
+    # End test_planar_exception method
+# End TestBearingDistanceToLine class
 
 
 if __name__ == '__main__':  # pragma: no cover
