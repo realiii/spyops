@@ -2424,7 +2424,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         Calculate Count, spacing of ~1km, minimum of 3 points
         """
         spacing = Kilometres(1).metres
-        counts = ceil(distances // spacing)
+        counts = ceil(distances // spacing).astype(int)
         counts[counts <= 2] = 3
         return counts
     # End _calculate_count method
