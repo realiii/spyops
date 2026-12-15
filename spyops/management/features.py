@@ -22,27 +22,28 @@ from spyops.geometry.repair import repair_feature_class_geometry
 from spyops.geometry.util import filter_features
 from spyops.management.util import _build_lines_factory
 from spyops.query.management.features import (
-    QueryAddXYCoordinates, QueryAdjust3DZ, QueryCalculateGeometryAttributes,
-    QueryCheckGeometry, QueryCopyFeatures, QueryFeatureEnvelopeToPolygon,
-    QueryFeatureToLine, QueryFeatureToPoint, QueryFeatureToPolygon,
-    QueryFeatureVerticesToPoints, QueryGeodeticDensify,
-    QueryMinimumBoundingGeometryAll,
-    QueryMinimumBoundingGeometryList, QueryMinimumBoundingGeometryNone,
-    QueryMultiPartToSinglePart, QueryPointsToLineBoth, QueryPointsToLineEnd,
-    QueryPointsToLineNone, QueryPointsToLineStart, QueryPolygonToLine,
-    QueryRepairGeometry, QuerySplitLineAtPoint, QuerySplitLineAtVertices,
-    QueryUnsplitLine, QueryXYTableLine, QueryXYTablePoint)
+    QueryAddXYCoordinates, QueryAdjust3DZ, QueryBearingDistanceToLine,
+    QueryCalculateGeometryAttributes, QueryCheckGeometry, QueryCopyFeatures,
+    QueryFeatureEnvelopeToPolygon, QueryFeatureToLine, QueryFeatureToPoint,
+    QueryFeatureToPolygon, QueryFeatureVerticesToPoints, QueryGeodeticDensify,
+    QueryMinimumBoundingGeometryAll, QueryMinimumBoundingGeometryList,
+    QueryMinimumBoundingGeometryNone, QueryMultiPartToSinglePart,
+    QueryPointsToLineBoth, QueryPointsToLineEnd, QueryPointsToLineNone,
+    QueryPointsToLineStart, QueryPolygonToLine, QueryRepairGeometry,
+    QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryUnsplitLine,
+    QueryXYTableLine, QueryXYTablePoint)
+from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.keywords import (
-    AREA_UNIT, ATTRIBUTE_SOURCE, CHECK_OPTIONS, COORDINATE_SYSTEM, DISTANCE_ARG,
-    END_X_FIELD, END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE,
-    GROUP_FIELDS, GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD,
-    OPERATOR, PATH_OPTION, POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE,
-    START_X_FIELD, START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD,
-    Y_FIELD, Z_FIELD)
+    AREA_UNIT, ATTRIBUTE_SOURCE, BEARING_FIELD, BEARING_UNIT, CHECK_OPTIONS,
+    COORDINATE_SYSTEM, DISTANCE_ARG, DISTANCE_FIELD, DISTANCE_UNIT, END_X_FIELD,
+    END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE, GROUP_FIELDS,
+    GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD, OPERATOR, PATH_OPTION,
+    POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
+    START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
 from spyops.shared.enumeration import (
-    AttributeSource, DEFAULT_GEOM_CHECKS, GeodeticPathOption, GeometryAttribute,
-    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
-    PointTypeOption, WeightOption)
+    AttributeSource, BearingPathOption, DEFAULT_GEOM_CHECKS, GeodeticPathOption,
+    GeometryAttribute, GeometryCheck, GroupOption, LineTypeOption,
+    MinimumGeometryOption, PointTypeOption, WeightOption)
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import (
@@ -50,7 +51,7 @@ from spyops.shared.hint import (
     SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
     etl_source, extend_records, insert_many_features)
-from spyops.unit.enumeration import AreaUnit, LengthUnit
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 from spyops.unit.linear import Kilometres, LinearUnit
 from spyops.validation import (
     validate_coordinate_system, validate_feature_classes, validate_field,
@@ -72,6 +73,7 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = [
     'add_xy_coordinates',
     'adjust_3d_z',
+    'bearing_distance_to_line',
     'calculate_geometry_attributes',
     'check_geometry',
     'copy_features',
@@ -158,6 +160,61 @@ def adjust_3d_z(source: 'FeatureClass',
             cin.execute(query.update)
     return query.target
 # End adjust_3d_z function
+
+
+@validate_result()
+@validate_source_element()
+@validate_target_feature_class()
+@validate_source_numeric_field(X_FIELD)
+@validate_source_numeric_field(Y_FIELD)
+@validate_source_numeric_field(DISTANCE_FIELD)
+@validate_str_enumeration(DISTANCE_UNIT, LengthUnit)
+@validate_source_numeric_field(BEARING_FIELD)
+@validate_str_enumeration(BEARING_UNIT, AngleUnit)
+@validate_str_enumeration(PATH_OPTION, BearingPathOption)
+@validate_coordinate_system(COORDINATE_SYSTEM)
+@validate_overwrite_source()
+def bearing_distance_to_line(source: ELEMENT, target: 'FeatureClass', *,
+                             x_field: Field | str, y_field: Field | str,
+                             distance_field: Field | str,
+                             distance_unit: LengthUnit,
+                             bearing_field: Field | str,
+                             bearing_unit: AngleUnit,
+                             path_option: BearingPathOption,
+                             coordinate_system: CRS | SpatialReferenceSystem,
+                             where_clause: str = '') -> 'FeatureClass':
+    """
+    Bearing Distance to Line
+
+    Create a line feature class from the source table or feature class using
+    the input parameters for XY location, distance, and bearing.  The generated
+    lines are built using the specified path option and in the specified
+    coordinate system.  The PLANAR path option is only applicable to projected
+    coordinate systems.
+    """
+    crs = get_crs_from_source(coordinate_system)
+    if path_option == BearingPathOption.PLANAR:
+        if not crs.is_projected:
+            raise CoordinateSystemNotSupportedError(
+                'coordinate system must be projected for PLANAR path option')
+    # noinspection bad-assignment
+    fields: FIELDS = x_field, y_field, bearing_field, distance_field
+    query = QueryBearingDistanceToLine(
+        source, target=target, fields=fields, distance_unit=distance_unit,
+        bearing_unit=bearing_unit, path_option=path_option,
+        coordinate_system=crs, where_clause=where_clause)
+    records = []
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        for features in query.build_features():
+            insert_many_features(
+                config, executor=executor, transformer=None, filter_empty=True,
+                insert_sql=insert_sql, features=features, records=records)
+    return query.target
+# End bearing_distance_to_line function
 
 
 @validate_result()
