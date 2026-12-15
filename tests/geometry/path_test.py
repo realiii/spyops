@@ -3,6 +3,7 @@
 Tests for Geodetic Path Calculations
 """
 
+from math import pi
 from warnings import catch_warnings, simplefilter
 
 from numpy import (
@@ -15,7 +16,8 @@ from shapely import LineString, MultiLineString, MultiPolygon, Polygon
 
 from spyops.crs.constant import WGS84
 from spyops.geometry.path import (
-    GEOMETRY_PATH_INVERSE, _get_arc_length, densify_linestrings,
+    GEOMETRY_PATH_INVERSE, _angle_at_distance, _angles_at_distances,
+    _get_arc_length, _get_arc_lengths, densify_linestrings,
     densify_multi_linestrings, densify_polygons, densify_multi_polygons,
     estimate_count, geodesic_fwd, geodesic_inv, loxodrome_inv, loxodrome_fwd,
     great_elliptic_inv, great_elliptic_fwd, normal_section_inv,
@@ -23,6 +25,7 @@ from spyops.geometry.path import (
 from spyops.crs.util import isometric_latitude
 from spyops.shared.enumeration import GeodeticPathOption
 from spyops.shared.exception import GeodeticPathWarning
+
 
 pytestmark = [mark.geometry]
 
@@ -404,7 +407,88 @@ class TestArcLength:
         """
         assert _get_arc_length(axis_a, axis_b, start, end) == approx(expected)
     # End test_arc_length method
+
+    def test_arc_lengths(self):
+        """
+        Test array arc lengths match the scalar calculations.
+        """
+        starts = array([.2, 2.4, 1., -.5])
+        ends = array([2.4, .2, 1., 4.8])
+        expected = array([
+            _get_arc_length(5., 3., start, end)
+            for start, end in zip(starts, ends)])
+        assert _get_arc_lengths(5., 3., starts, ends) == approx(expected)
+        assert _get_arc_lengths(
+            5., 5., array([.2, 2.4, 1.]), array([2.4, .2, 1.])) == approx(
+                [11., -11., 0.])
+        assert _get_arc_lengths(5., 3., array([]), array([])).shape == (0,)
+    # End test_arc_lengths method
 # End TestArcLength class
+
+
+class TestAnglesAtDistances:
+    """
+    Test ellipse angles at travelled distances
+    """
+    @mark.parametrize('direction', [1., -1.])
+    def test_array_matches_scalar(self, direction):
+        """
+        Test array calculations match scalar calculations for wrapped values
+        """
+        axis_a, axis_b, start_angle = 5., 3., .4
+        circumference = abs(_get_arc_length(
+            axis_a, axis_b, start_angle, start_angle + 2 * pi))
+        travelled = array([
+            0., 1e-12, .7, circumference, circumference + .7,
+            -circumference - .4, 30.])
+        expected = array([_angle_at_distance(
+            axis_a, axis_b, start_angle, direction, distance)
+            for distance in travelled])
+
+        angles = _angles_at_distances(
+            axis_a, axis_b, start_angle, direction, travelled)
+
+        assert angles.shape == travelled.shape
+        assert angles == approx(expected)
+    # End test_array_matches_scalar method
+
+    def test_empty(self):
+        """
+        Test empty travelled arrays return empty angle arrays
+        """
+        angles = _angles_at_distances(
+            5., 3., .4, 1., array([], dtype=float))
+        assert angles.shape == (0,)
+    # End test_empty method
+
+    def test_only_active_distances_are_integrated(self, monkeypatch):
+        """
+        Test that distances with no remainder are excluded from integration
+        """
+        integrated_sizes = []
+
+        def track_arc_lengths(axis_a, axis_b, start, end):
+            integrated_sizes.append(array(end).size)
+            return _get_arc_lengths(axis_a, axis_b, start, end)
+
+        monkeypatch.setattr(
+            'spyops.geometry.path._get_arc_lengths', track_arc_lengths)
+        axis_a, axis_b, start_angle = 5., 3., .4
+        circumference = abs(_get_arc_length(
+            axis_a, axis_b, start_angle, start_angle + 2 * pi))
+        travelled = array([0., .7, circumference])
+
+        angles = _angles_at_distances(
+            axis_a, axis_b, start_angle, 1., travelled)
+
+        assert angles == approx([
+            start_angle,
+            _angle_at_distance(axis_a, axis_b, start_angle, 1., .7),
+            start_angle])
+        assert integrated_sizes
+        assert set(integrated_sizes) == {1}
+    # End test_only_active_distances_are_integrated method
+# End TestAnglesAtDistances class
 
 
 class TestGreatEllipticForward:

@@ -10,8 +10,8 @@ from warnings import warn
 from fudgeo.enumeration import ShapeType
 from math import nan, pi
 from numpy import (
-    arange, array, asarray, atan2, bool, cos, degrees, dot, full, full_like,
-    hypot, radians, sin, sqrt, zeros_like)
+    arange, array, asarray, atan2, bool, broadcast_arrays, cos, degrees, dot,
+    full, full_like, hypot, maximum, radians, sin, sqrt, where, zeros_like)
 from shapely import (
     LineString, MultiLineString, MultiPolygon, Polygon, get_rings)
 
@@ -296,10 +296,10 @@ def great_elliptic_fwd(geod: 'Geod', *, lon1: float, lat1: float,
     if count <= 2:
         return edge_case
 
-    angles = array([_angle_at_distance(
+    angles = _angles_at_distances(
         axis_a=axis_a, axis_b=axis_b, start_angle=start_angle,
-        direction=direction, travelled=distance * i / (count - 1))
-        for i in range(1, count - 1)], dtype=float)
+        direction=direction,
+        travelled=distance * arange(1, count - 1) / (count - 1))
     xyz = (axis_a * cos(angles)[:, None] * direction_a +
            axis_b * sin(angles)[:, None] * direction_b)
     return _solve_for_latitude(
@@ -392,10 +392,10 @@ def normal_section_fwd(geod: 'Geod', *, lon1: float, lat1: float,
     if count <= 2:
         return edge_case
 
-    angles = array([_angle_at_distance(
+    angles = _angles_at_distances(
         axis_a=axis_a, axis_b=axis_b, start_angle=start_angle,
-        direction=direction, travelled=distance * i / (count - 1))
-        for i in range(1, count - 1)], dtype=float)
+        direction=direction,
+        travelled=distance * arange(1, count - 1) / (count - 1))
     xyz = (center + axis_a * cos(angles)[:, None] * direction_a +
            axis_b * sin(angles)[:, None] * direction_b)
     return _solve_for_latitude(
@@ -451,6 +451,39 @@ def _angle_at_distance(axis_a: float, axis_b: float, start_angle: float,
             break
     return start_angle + direction * (lower + upper) / 2
 # End _angle_at_distance function
+
+
+def _angles_at_distances(axis_a: float, axis_b: float, start_angle: float,
+                         direction: float, travelled: 'ndarray') -> 'ndarray':
+    """
+    Calculate angles at an array of distances
+    """
+    travelled = asarray(travelled, dtype=float)
+    circumference = abs(_get_arc_length(
+        axis_a, axis_b=axis_b, start=start_angle,
+        end=start_angle + 2 * pi))
+    shape = travelled.shape
+    remainder = (abs(travelled) % circumference).reshape(-1)
+    lower = zeros_like(remainder, dtype=float)
+    upper = full_like(remainder, 2 * pi, dtype=float)
+    active = remainder >= 1e-9
+    for _ in range(50):
+        if not active.any():
+            break
+        indices = active.nonzero()[0]
+        offset = (lower[indices] + upper[indices]) / 2
+        arc_lengths = abs(_get_arc_lengths(
+            axis_a, axis_b=axis_b, start=start_angle,
+            end=start_angle + direction * offset))
+        less_than_remainder = arc_lengths < remainder[indices]
+        lower[indices] = where(
+            less_than_remainder, offset, lower[indices])
+        upper[indices] = where(
+            less_than_remainder, upper[indices], offset)
+        active[indices] = upper[indices] - lower[indices] >= 1e-14
+    angles = start_angle + direction * (lower + upper) / 2
+    return where(remainder < 1e-9, start_angle, angles).reshape(shape)
+# End _angles_at_distances function
 
 
 def _get_initial_and_second(longitude: float, latitude: float, azimuth: float,
@@ -520,6 +553,59 @@ def _get_arc_length(axis_a: float, axis_b: float,
         previous_odd_sum = odd_sum
     return current
 # End _get_arc_length function
+
+
+def _get_arc_lengths(axis_a: float, axis_b: float,
+                     start: 'ndarray', end: 'ndarray') -> 'ndarray':
+    """
+    Return ellipse arc lengths between parameter angle arrays.
+
+    axis_a and axis_b are the ellipse's semi-axis lengths. Each interval is
+    integrated using adaptive Simpson's rule.
+    """
+    starts, ends = broadcast_arrays(
+        asarray(start, dtype=float), asarray(end, dtype=float))
+    shape = starts.shape
+    intervals = (ends - starts).reshape(-1)
+    starts = starts.reshape(-1)
+    result = zeros_like(intervals, dtype=float)
+    active = intervals != 0
+    if not active.any():
+        return result.reshape(shape)
+
+    tolerance = maximum(
+        1e-9, abs(intervals) * max(axis_a, axis_b) * 1e-13)
+    sample_count = 2
+    step = intervals / sample_count
+    parameters = starts[:, None] + step[:, None] * arange(sample_count + 1)
+    speeds = sqrt((axis_a * sin(parameters)) ** 2 + (
+            axis_b * cos(parameters)) ** 2)
+    current = step / 3 * (
+        speeds[:, 0] + speeds[:, -1] + 4 * speeds[:, 1])
+    previous_odd_sum = speeds[:, 1]
+    result[active] = current[active]
+    for _ in range(19):
+        indices = active.nonzero()[0]
+        if not len(indices):
+            break
+        sample_count *= 2
+        step = intervals[indices] / sample_count
+        parameters = starts[indices, None] + step[:, None] * arange(
+            1, sample_count, 2)
+        speeds = sqrt((axis_a * sin(parameters)) ** 2 + (
+                axis_b * cos(parameters)) ** 2)
+        odd_sum = speeds.sum(axis=1)
+        refined = current[indices] / 2 + step / 3 * (
+            4 * odd_sum - 2 * previous_odd_sum[indices])
+        difference = refined - current[indices]
+        converged = abs(difference) <= 15 * tolerance[indices]
+        result[indices] = where(
+            converged, refined + difference / 15, refined)
+        current[indices] = refined
+        previous_odd_sum[indices] = odd_sum
+        active[indices[converged]] = False
+    return result.reshape(shape)
+# End _get_arc_lengths function
 
 
 def _get_angle(point: 'ndarray', center: 'ndarray',
