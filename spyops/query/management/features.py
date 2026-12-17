@@ -6,7 +6,7 @@ Query Classes for management.features module
 
 from abc import ABCMeta, abstractmethod
 from collections import defaultdict
-from functools import cache, cached_property, partial
+from functools import cache, cached_property, lru_cache, partial
 from operator import itemgetter
 from typing import Callable, Generator, TYPE_CHECKING, Union
 
@@ -14,20 +14,23 @@ from fudgeo import FeatureClass, Field, MemoryGeoPackage, SpatialReferenceSystem
 from fudgeo.constant import COMMA_SPACE, FETCH_SIZE, SHAPE
 from fudgeo.enumeration import FieldType, ShapeType
 from fudgeo.geometry import Point
-from numpy import array, arange, ceil, isfinite
+from numpy import array, arange, asarray, ceil, full, isfinite
 from pyproj import CRS
 from shapely import (
     GeometryCollection, LineString, MultiLineString, MultiPoint,
     Point as ShapelyPoint, Polygon, get_num_coordinates, get_num_geometries)
+from shapely.affinity import rotate, scale
 # noinspection unresolved-references,protected-member
-from shapely.constructive import split
+from shapely.constructive import boundary, buffer, split
 from shapely.coordinates import get_coordinates, transform
 from shapely.strtree import STRtree
 
-from spyops.crs.transform import make_transformer_function
+from spyops.crs.transform import (
+    get_transform_best_guess, make_transformer_function, transform_azimuth)
 from spyops.crs.util import (
-    dd_to_xy, get_crs_from_source, make_geodetic_transformer,
-    make_projected_transformer, srs_from_crs, xy_to_dd)
+    dd_to_xy, get_crs_from_source, get_equidistant_projections,
+    make_geodetic_transformer, make_projected_transformer, srs_from_crs,
+    xy_to_dd)
 from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
@@ -61,8 +64,9 @@ from spyops.query.management.shared import AbstractQueryDissolveStatistics
 from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.constant import DRID, EMPTY
 from spyops.shared.enumeration import (
-    BearingPathOption, GeodeticPathOption, GeometryAttribute,
-    MinimumGeometryOption, PointTypeOption, WeightOption)
+    BearingPathOption, BufferTypeOption, EllipseGeometryType,
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.field import (
     MBG_LENGTH, MBG_ORIENTATION, MBG_WIDTH, ORIG_FID, ORIG_SEQ, POINT_M,
     POINT_X, POINT_Y, POINT_Z, REASON, VALUE, add_key_fields, add_orig_fid,
@@ -75,7 +79,8 @@ from spyops.shared.sql import SQL_ALL_ID
 from spyops.shared.util import nada
 from spyops.unit.angular import ANGULAR_UNIT_LUT
 from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
-from spyops.unit.linear import DISTANCE_UNIT_LUT, Kilometres
+from spyops.unit.linear import DISTANCE_UNIT_LUT, Kilometres, UNIT_CLASS_MAP
+from spyops.unit.util import get_unit_name
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -2429,8 +2434,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         return counts
     # End _calculate_count method
 
-    def _planar(self, data: list[tuple[tuple, tuple]]) \
-            -> list[tuple[bytes, tuple]]:
+    def _planar(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
         """
         Planar
         """
@@ -2449,8 +2453,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         return features
     # End _planar method
 
-    def _geodesic(self, data: list[tuple[tuple, tuple]]) \
-            -> list[tuple[bytes, tuple]]:
+    def _geodesic(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
         """
         Geodesic
         """
@@ -2474,8 +2477,8 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
 
     def _process_coordinates(self, coords: list) -> tuple['ndarray', 'ndarray']:
         """
-        Process Coordinates, standardizing bearings as azimuths and distances
-        as metres.
+        Process Coordinates, standardizing bearings into degrees and then as
+        azimuths suitable for geodetic calculations.  Distances as metres.
         """
         coords = array(coords, dtype=float)
         angle_factor = ANGULAR_UNIT_LUT[self._bearing_unit](1.).degrees
@@ -2526,6 +2529,291 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         return ZMConfig(is_different=False, z_enabled=False, m_enabled=False)
     # End zm_config property
 # End QueryBearingDistanceToLine class
+
+
+class QueryTableToEllipse(AbstractSourceQuery):
+    """
+    Query for Table to Ellipse
+    """
+    def __init__(self, source: ELEMENT, target: FeatureClass,
+                 fields: FIELDS, distance_unit: LengthUnit,
+                 bearing_unit: AngleUnit, buffer_type: BufferTypeOption,
+                 coordinate_system: CRS, geometry_type: EllipseGeometryType,
+                 resolution: int, where_clause: str) -> None:
+        """
+        Initialize the QueryTableToEllipse class
+        """
+        # noinspection bad-argument-type
+        super().__init__(source, target=target, where_clause=where_clause)
+        self._fields: FIELDS = fields
+        self._distance_unit: LengthUnit = distance_unit
+        self._bearing_unit: AngleUnit = bearing_unit
+        self._buffer_type: BufferTypeOption = buffer_type
+        self._coord_sys: CRS = coordinate_system
+        self._geometry_type: EllipseGeometryType = geometry_type
+        self._resolution: int = resolution
+    # End init built-in
+
+    @property
+    def _is_geodesic(self) -> bool:
+        """
+        Is geodesic
+        """
+        if self._coord_sys.is_projected:
+            return self._buffer_type == BufferTypeOption.GEODESIC
+        return True
+    # End _is_geodesic property
+
+    @property
+    def _boundary_getter(self) -> Callable:
+        """
+        Boundary getter
+        """
+        if self._geometry_type == EllipseGeometryType.LINE:
+            return boundary
+        return nada
+    # End _boundary_getter property
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        return add_orig_fid(self.source)
+    # End _get_unique_fields method
+
+    def _get_target_shape_type(self) -> ShapeType:
+        """
+        Get Target Shape Type
+        """
+        if self._geometry_type == EllipseGeometryType.LINE:
+            return ShapeType.linestring
+        return ShapeType.polygon
+    # End _get_target_shape_type method
+
+    @cached_property
+    def source_transformer(self) -> Callable | None:
+        """
+        Transformer
+        """
+        return None
+    # End source_transformer property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        return HasZM(has_z=False, has_m=False)
+    # End _has_zm property
+
+    @cached_property
+    def spatial_reference_system(self) -> SpatialReferenceSystem:
+        """
+        Spatial Reference System, the output coordinate system of the query
+        which is determined by the output coordinate system of the analysis
+        environment and if not set, the input coordinate system.
+        """
+        return srs_from_crs(self._coord_sys)
+    # End spatial_reference_system property
+
+    @property
+    def item_getter(self) -> itemgetter:
+        """
+        Item Getter (X, Y, Major, Minor, Bearing)
+        """
+        lookup = {field.name.casefold(): i for i, field in
+                  enumerate(self._get_unique_fields())}
+        indexes = [lookup[field.name.casefold()] for field in self._fields]
+        return itemgetter(*indexes)
+    # End item_getter property
+
+    def build_features(self) -> Generator[list[tuple], None, None]:
+        """
+        Build Features
+        """
+        getter = self.item_getter
+        if self._is_geodesic:
+            builder = self._geodesic
+        else:
+            builder = self._planar
+        # noinspection bad-context-manager
+        with self.source.geopackage.connection as cin:
+            cursor = cin.execute(self.select)
+            while records := cursor.fetchmany(FETCH_SIZE):
+                if not (data := self._filter_records(records, getter)):
+                    continue
+                yield builder(data)
+    # End build_features method
+
+    @staticmethod
+    def _filter_records(records: list, getter: itemgetter) \
+            -> list[tuple[tuple, tuple]]:
+        """
+        Filter Records, remove records if any of the coordinates are None,
+        inf or nan, or the semi major semi minor axes are less than or equal
+        to zero.
+        """
+        data = [(getter(rec), rec) for rec in records]
+        return [(coords, rec) for coords, rec in data
+                if (None not in coords and isfinite(coords).all() and
+                    coords[2] > 0 and coords[3] > 0)]
+    # End _filter_records method
+
+    def _planar(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
+        """
+        Planar
+        """
+        coords, records = zip(*data)
+        coords = self._process_coordinates(coords)
+        points = [ShapelyPoint(x, y) for x, y, *_ in coords]
+        circles = buffer(points, distance=1., quad_segs=self._resolution)
+        ellipses = self._boundary_getter(
+            self._transform_circle(circles, coords))
+        return [(e.wkb, *row) for e, row in zip(ellipses, records)]
+    # End _planar method
+
+    def _geodesic(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
+        """
+        Geodesic
+        """
+        crs = self._coord_sys
+        coords, records = zip(*data)
+        coords = self._process_coordinates(coords)
+        points = asarray([ShapelyPoint(x, y)
+                          for x, y, *_ in coords], dtype=object)
+        # NOTE use a copy of the coordinates since internally values for XY
+        #  will be changed to decimal degrees if not already decimal degrees
+        projections = get_equidistant_projections(
+            crs, coordinates=array(coords[:, :2], dtype=float))
+        grouped = defaultdict(list)
+        for i, prj in enumerate(projections):
+            grouped[prj].append(i)
+        kwargs = dict(distance=1., quad_segs=self._resolution)
+        ellipses = full(len(coords), fill_value=None, dtype=object)
+        for prj, indexes in grouped.items():
+            if prj is None:  # pragma: no cover
+                continue
+            to_eqd, from_eqd = self._equidistant_transformers(crs, prj)
+            pts = to_eqd(points[indexes])
+            crds = coords[indexes]
+            # NOTE need original coordinates for azimuth calculation
+            azi = transform_azimuth(
+                x=crds[:, 0], y=crds[:, 1], azimuth=crds[:, 4],
+                source_crs=crs, target_crs=prj)
+            crds[:, 4] = azi
+            xy = get_coordinates(pts)
+            crds[:, 0] = xy[:, 0]
+            crds[:, 1] = xy[:, 1]
+            # noinspection bad-argument-type
+            circles = buffer(pts, **kwargs)
+            transformed = self._transform_circle(circles, crds)
+            ellipses[indexes] = from_eqd(transformed)
+        ellipses = self._boundary_getter(ellipses)
+        return [(e.wkb, *row) for e, row in zip(ellipses, records)]
+    # End _geodesic method
+
+    @staticmethod
+    def _transform_circle(circles: 'ndarray', coords: 'ndarray') -> list:
+        """
+        Transform Circle into Ellipse
+        """
+        ellipses = [scale(c, xfact=major, yfact=minor, origin=(x, y))
+                    for c, (x, y, major, minor, _) in zip(circles, coords)]
+        if not coords[:, 4].any():
+            return ellipses
+        return [rotate(e, angle=angle, origin=(x, y))
+                for e, (x, y, _, _, angle) in zip(ellipses, coords)]
+    # End _transform_circle method
+
+    @lru_cache(maxsize=1000)
+    def _equidistant_transformers(self, crs: CRS, equidistant_crs: CRS) \
+            -> tuple[Callable, Callable]:
+        """
+        Equidistant Transformers
+        """
+        to_equidistant_transformer = get_transform_best_guess(
+            crs, target_crs=equidistant_crs, suppress=True)
+        if not to_equidistant_transformer:
+            return nada, nada
+        to_equidistant = make_transformer_function(
+            shape_type=ShapeType.point, has_z=False, has_m=False,
+            transformer=to_equidistant_transformer)
+        from_equidistant_transformer = get_transform_best_guess(
+            equidistant_crs, target_crs=crs, suppress=True)
+        if not from_equidistant_transformer:  # pragma: no cover
+            return nada, nada
+        from_equidistant = make_transformer_function(
+            shape_type=ShapeType.polygon, has_z=False, has_m=False,
+            transformer=from_equidistant_transformer)
+        # noinspection bad-return
+        return to_equidistant, from_equidistant
+    # End _equidistant_transformers method
+
+    def _process_coordinates(self, coords: list) -> 'ndarray':
+        """
+        Process Coordinates, standardizing bearings to degrees and then as
+        cartesian angles for use with affine transform.  Semi major and
+        semi minor axes as metres (for geodesic) or units of projected CRS.
+        """
+        coords = array(coords, dtype=float)
+        # noinspection bad-index
+        from_unit = DISTANCE_UNIT_LUT[self._distance_unit]
+        if self._is_geodesic:
+            # noinspection unresolved-references
+            length_factor = from_unit(1.).metres
+        else:
+            to_unit_name = get_unit_name(self._coord_sys)
+            # noinspection bad-argument-type
+            to_unit = UNIT_CLASS_MAP.get(to_unit_name, from_unit)
+            # noinspection unsupported-operator,unresolved-references
+            length_factor = from_unit(1.).metres / to_unit(1.).metres
+        coords[:, 2] = coords[:, 2] * length_factor
+        coords[:, 3] = coords[:, 3] * length_factor
+        angle_factor = ANGULAR_UNIT_LUT[self._bearing_unit](1.).degrees
+        coords[:, 4] = bearing_to_azimuth(coords[:, 4] * angle_factor)
+        return coords
+    # End _process_coordinates method
+
+    @property
+    def select(self) -> str:
+        """
+        Select from Source
+        """
+        return self.select_with_fid
+    # End select property
+
+    def _build_select(self, fields: FIELDS) -> str:
+        """
+        Build Select from a list of fields
+        """
+        where_clause = self._get_where_clause()
+        select_names = make_field_names(fields)
+        return self._make_select(
+            self.source, field_names=select_names, where_clause=where_clause)
+    # End _build_select method
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert Query
+        """
+        fields = self._get_unique_fields()
+        insert_names = make_field_names(fields)
+        geom = get_geometry_column_name(self.target)
+        insert_names = self._concatenate(geom, insert_names)
+        return self._make_insert(
+            self.target.escaped_name, field_names=insert_names,
+            field_count=len(fields) + 1)
+    # End insert property
+
+    @property
+    def zm_config(self) -> ZMConfig:
+        """
+        ZM Configuration
+        """
+        return ZMConfig(is_different=False, z_enabled=False, m_enabled=False)
+    # End zm_config property
+# # End QueryTableToEllipse class
 
 
 if __name__ == '__main__':  # pragma: no cover

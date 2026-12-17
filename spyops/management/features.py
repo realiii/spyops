@@ -30,20 +30,22 @@ from spyops.query.management.features import (
     QueryMinimumBoundingGeometryNone, QueryMultiPartToSinglePart,
     QueryPointsToLineBoth, QueryPointsToLineEnd, QueryPointsToLineNone,
     QueryPointsToLineStart, QueryPolygonToLine, QueryRepairGeometry,
-    QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryUnsplitLine,
-    QueryXYTableLine, QueryXYTablePoint)
+    QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryTableToEllipse,
+    QueryUnsplitLine, QueryXYTableLine, QueryXYTablePoint)
 from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.keywords import (
-    AREA_UNIT, ATTRIBUTE_SOURCE, BEARING_FIELD, BEARING_UNIT, CHECK_OPTIONS,
-    COORDINATE_SYSTEM, DISTANCE_ARG, DISTANCE_FIELD, DISTANCE_UNIT, END_X_FIELD,
-    END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE, GEOMETRY_TYPE, GROUP_FIELDS,
-    GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE, M_FIELD, OPERATOR, PATH_OPTION,
-    POINT_COUNT, POINT_TYPE, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
+    AREA_UNIT, ATTRIBUTE_SOURCE, BEARING_FIELD, BEARING_UNIT, BUFFER_TYPE,
+    CHECK_OPTIONS, COORDINATE_SYSTEM, DISTANCE_ARG, DISTANCE_FIELD,
+    DISTANCE_UNIT, END_X_FIELD, END_Y_FIELD, FIELD, GEOMETRY_ATTRIBUTE,
+    GEOMETRY_TYPE, GROUP_FIELDS, GROUP_OPTION, LABEL, LENGTH_UNIT, LINE_TYPE,
+    MAJOR_FIELD, MINOR_FIELD, M_FIELD, OPERATOR, PATH_OPTION, POINT_COUNT,
+    POINT_TYPE, RESOLUTION, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
     START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
 from spyops.shared.enumeration import (
-    AttributeSource, BearingPathOption, DEFAULT_GEOM_CHECKS, GeodeticPathOption,
-    GeometryAttribute, GeometryCheck, GroupOption, LineTypeOption,
-    MinimumGeometryOption, PointTypeOption, WeightOption)
+    AttributeSource, BearingPathOption, BufferTypeOption, DEFAULT_GEOM_CHECKS,
+    EllipseGeometryType, GeodeticPathOption, GeometryAttribute, GeometryCheck,
+    GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
+    WeightOption)
 from spyops.shared.field import (
     GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
 from spyops.shared.hint import (
@@ -92,6 +94,7 @@ __all__ = [
     'repair_geometry',
     'split_line_at_point',
     'split_line_at_vertices',
+    'table_to_ellipse',
     'unsplit_line',
     'xy_table_to_line',
     'xy_table_to_point',
@@ -196,7 +199,7 @@ def bearing_distance_to_line(source: ELEMENT, target: 'FeatureClass', *,
     if path_option == BearingPathOption.PLANAR:
         if not crs.is_projected:
             raise CoordinateSystemNotSupportedError(
-                'coordinate system must be projected for PLANAR path option')
+                'coordinate system must be projected for PLANAR option')
     # noinspection bad-assignment
     fields: FIELDS = x_field, y_field, bearing_field, distance_field
     query = QueryBearingDistanceToLine(
@@ -1004,6 +1007,66 @@ def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
                 insert_sql=insert_sql, features=lines, records=records)
     return query.target
 # End split_line_at_vertices function
+
+
+@validate_result()
+@validate_source_element()
+@validate_target_feature_class()
+@validate_source_numeric_field(X_FIELD)
+@validate_source_numeric_field(Y_FIELD)
+@validate_source_numeric_field(MAJOR_FIELD)
+@validate_source_numeric_field(MINOR_FIELD)
+@validate_str_enumeration(DISTANCE_UNIT, LengthUnit)
+@validate_source_numeric_field(BEARING_FIELD)
+@validate_str_enumeration(BEARING_UNIT, AngleUnit)
+@validate_coordinate_system(COORDINATE_SYSTEM)
+@validate_str_enumeration(BUFFER_TYPE, BufferTypeOption)
+@validate_str_enumeration(GEOMETRY_TYPE, EllipseGeometryType)
+@validate_range(RESOLUTION, default=32, min_value=8, max_value=256, type_=int)
+@validate_overwrite_source()
+def table_to_ellipse(source: ELEMENT, target: 'FeatureClass', *,
+                     x_field: Field | str, y_field: Field | str,
+                     major_field: Field | str, minor_field: Field | str,
+                     distance_unit: LengthUnit,
+                     bearing_field: Field | str, bearing_unit: AngleUnit,
+                     coordinate_system: CRS | SpatialReferenceSystem,
+                     buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
+                     geometry_type: EllipseGeometryType = (
+                             EllipseGeometryType.LINE),
+                     resolution: int = 32,
+                     where_clause: str = '') -> 'FeatureClass':
+    """
+    Table to Ellipse
+
+    Create a feature class containing ellipse geometries as defined by
+    the input parameters of center X and center Y, semi major and semi minor
+    axes, and bearing angle.  The PLANAR option is only available when the
+    coordinate system is a projected coordinate system.
+    """
+    crs = get_crs_from_source(coordinate_system)
+    if buffer_type == BufferTypeOption.PLANAR:
+        if not crs.is_projected:
+            raise CoordinateSystemNotSupportedError(
+                'coordinate system must be projected for PLANAR option')
+    # noinspection bad-assignment
+    fields: FIELDS = x_field, y_field, major_field, minor_field, bearing_field
+    query = QueryTableToEllipse(
+        source, target=target, fields=fields, distance_unit=distance_unit,
+        bearing_unit=bearing_unit, buffer_type=buffer_type,
+        coordinate_system=crs, geometry_type=geometry_type,
+        resolution=resolution, where_clause=where_clause)
+    records = []
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        for features in query.build_features():
+            insert_many_features(
+                config, executor=executor, transformer=None, filter_empty=True,
+                insert_sql=insert_sql, features=features, records=records)
+    return query.target
+# End table_to_ellipse function
 
 
 @validate_result()

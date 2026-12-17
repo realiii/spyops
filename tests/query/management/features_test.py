@@ -28,20 +28,19 @@ from spyops.geometry.config import GeometryConfig
 from spyops.geometry.format import to_shapely
 from spyops.query.management.features import (
     QueryAddXYCoordinates, QueryAdjust3DZ, QueryBearingDistanceToLine,
-    QueryCalculateGeometryAttributes,
-    QueryCheckGeometry, QueryFeatureEnvelopeToPolygon, QueryFeatureToLine,
-    QueryFeatureToPoint, QueryFeatureToPolygon, QueryFeatureVerticesToPoints,
-    QueryGeodeticDensify, QueryMinimumBoundingGeometryAll,
-    QueryMinimumBoundingGeometryList,
+    QueryCalculateGeometryAttributes, QueryCheckGeometry,
+    QueryFeatureEnvelopeToPolygon, QueryFeatureToLine, QueryFeatureToPoint,
+    QueryFeatureToPolygon, QueryFeatureVerticesToPoints, QueryGeodeticDensify,
+    QueryMinimumBoundingGeometryAll, QueryMinimumBoundingGeometryList,
     QueryMinimumBoundingGeometryNone, QueryMultiPartToSinglePart,
     QueryPointsToLineBoth, QueryPointsToLineEnd, QueryPointsToLineNone,
     QueryPointsToLineStart, QueryPolygonToLine, QueryRepairGeometry,
-    QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryXYTableLine,
-    QueryXYTablePoint)
+    QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryTableToEllipse,
+    QueryXYTableLine, QueryXYTablePoint)
 from spyops.query.base import QueryFeatureIntermediate
 from spyops.shared.enumeration import (
-    BearingPathOption, GeodeticPathOption, GeometryAttribute,
-    MinimumGeometryOption,
+    BearingPathOption, BufferTypeOption, EllipseGeometryType,
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
     PointTypeOption, WeightOption)
 from spyops.shared.field import (
     ORIG_FID, ORIG_SEQ, POINT_M, POINT_X, POINT_Y, POINT_Z)
@@ -1785,7 +1784,7 @@ class TestQueryBearingDistanceToLine:
     Test Query Bearing Distance to Line
     """
     @staticmethod
-    def _get_query(source: ELEMENT | None = None) -> QueryBearingDistanceToLine:
+    def _get_query(source: ELEMENT | None = None):
         """
         Get Query
         """
@@ -1904,6 +1903,153 @@ class TestQueryBearingDistanceToLine:
         assert approx(result.tolist()[0], abs=0.001) == expected
     # End test_process_coordinates method
 # End TestQueryBearingDistanceToLine class
+
+
+class TestQueryTableToEllipse:
+    """
+    Test Query Table to Ellipse
+    """
+    @staticmethod
+    def _get_query(source: ELEMENT | None = None):
+        """
+        Get Query
+        """
+        return QueryTableToEllipse(
+            source=source, target=None, fields=[],
+            distance_unit=LengthUnit.METERS,
+            bearing_unit=AngleUnit.DEGREES,
+            buffer_type=BufferTypeOption.GEODESIC,
+            geometry_type=EllipseGeometryType.LINE,
+            coordinate_system=WGS84, where_clause='', resolution=32)
+    # End _get_query method
+
+    @mark.parametrize('buffer_type, epsg, expected', [
+        (BufferTypeOption.GEODESIC, 4326, True),
+        (BufferTypeOption.GEODESIC, 32610, True),
+        (BufferTypeOption.PLANAR, 4326, True),
+        (BufferTypeOption.PLANAR, 32610, False),
+    ])
+    def test_is_geodesic(self, buffer_type, epsg, expected):
+        """
+        Test is geodesic
+        """
+        crs = CRS(epsg)
+        query = QueryTableToEllipse(
+            source=None, target=None, fields=[],
+            distance_unit=LengthUnit.METERS,
+            bearing_unit=AngleUnit.DEGREES,
+            buffer_type=buffer_type,
+            geometry_type=EllipseGeometryType.LINE,
+            coordinate_system=crs, where_clause='', resolution=32)
+        assert query._is_geodesic is expected
+    # End test_is_geodesic method
+
+    @mark.parametrize('name, expected', [
+        ('honey_liked', ['ORIG_FID', 'ID', 'NAME', 'LON', 'LAT', 'BEAR', 'DIST', 'X', 'Y']),
+        ('travel_l', ['ORIG_FID', 'ID', 'NAME']),
+    ])
+    def test_get_unique_fields(self, geodesic, name, expected):
+        """
+        Test get unique fields
+        """
+        query = self._get_query(geodesic[name])
+        assert [f.name for f in query._get_unique_fields()] == expected
+    # End test_get_unique_fields method
+
+    def test_get_target_shape_type(self):
+        """
+        Test get target shape type
+        """
+        query = self._get_query()
+        assert query._get_target_shape_type() == ShapeType.linestring
+    # End test_get_target_shape_type method
+
+    def test_source_transformer(self):
+        """
+        Test source transformer
+        """
+        query = self._get_query()
+        assert query.source_transformer is None
+    # End test_source_transformer method
+
+    def test_has_zm(self):
+        """
+        Test Has ZM
+        """
+        query = self._get_query()
+        assert query._has_zm == (False, False)
+    # End test_has_zm method
+
+    def test_spatial_reference_system(self):
+        """
+        Test spatial reference system
+        """
+        query = self._get_query()
+        assert query.spatial_reference_system.srs_id == 4326
+    # End test_spatial_reference_system method
+
+    @mark.parametrize('name', [
+        'honey_liked',
+        'travel_l',
+    ])
+    def test_select(self, geodesic, name):
+        """
+        Test select
+        """
+        query = self._get_query(geodesic[name])
+        assert query.select.strip().startswith('SELECT fid, ID, NAME')
+    # End test_select method
+
+    def test_zm_config(self):
+        """
+        Test ZM Config
+        """
+        query = self._get_query()
+        assert query.zm_config == (False, False, False)
+    # End test_zm_config method
+
+    def test_filter_records(self):
+        """
+        Test filter records
+        """
+        getter = itemgetter(0, 1, 2, 3, 4)
+        query = self._get_query()
+        records = [(1, 2, 3, 4, 5),
+                   (3, 2, 1, 0, 6),
+                   (3, 2, 1, -123, 7),
+                   (None, 2, None, 4, 8),
+                   (1, nan, 3, nan, 9)]
+        assert query._filter_records(records, getter) == [
+            ((1, 2, 3, 4, 5), (1, 2, 3, 4, 5))]
+    # End test_filter_records method
+
+    @mark.parametrize('buffer_type, epsg, distance_unit, bearing_unit, expected', [
+        (BufferTypeOption.GEODESIC, 4326, LengthUnit.METERS, AngleUnit.DEGREES, [123.45, 56.78, 1000, 2000, 60]),
+        (BufferTypeOption.GEODESIC, 4326, LengthUnit.FEET_INTERNATIONAL, AngleUnit.RADIANS, [123.45, 56.78, 304.8, 609.6, 171.1266]),
+        (BufferTypeOption.PLANAR, 4326, LengthUnit.METERS, AngleUnit.DEGREES, [123.45, 56.78, 1000, 2000, 60]),
+        (BufferTypeOption.PLANAR, 4326, LengthUnit.FEET_INTERNATIONAL, AngleUnit.RADIANS, [123.45, 56.78, 304.8, 609.6, 171.1266]),
+        (BufferTypeOption.GEODESIC, 32610, LengthUnit.METERS, AngleUnit.DEGREES, [123.45, 56.78, 1000, 2000, 60]),
+        (BufferTypeOption.GEODESIC, 32610, LengthUnit.FEET_INTERNATIONAL, AngleUnit.RADIANS, [123.45, 56.78, 304.8, 609.6, 171.1266]),
+        (BufferTypeOption.PLANAR, 32610, LengthUnit.METERS, AngleUnit.DEGREES, [123.45, 56.78, 1000, 2000, 60]),
+        (BufferTypeOption.PLANAR, 32610, LengthUnit.FEET_INTERNATIONAL, AngleUnit.RADIANS, [123.45, 56.78, 304.8, 609.6, 171.1266]),
+    ])
+    def test_process_coordinates(self, buffer_type, epsg, distance_unit, bearing_unit, expected):
+        """
+        Test Process Coordinates
+        """
+        crs = CRS(epsg)
+        coords = [(123.45, 56.78, 1000, 2000, 30)]
+        query = QueryTableToEllipse(
+            source=None, target=None, fields=[],
+            distance_unit=distance_unit,
+            bearing_unit=bearing_unit,
+            buffer_type=buffer_type,
+            geometry_type=EllipseGeometryType.LINE,
+            coordinate_system=crs, where_clause='', resolution=32)
+        result = query._process_coordinates(coords)
+        assert approx(result.tolist()[0], abs=0.001) == expected
+    # End test_process_coordinates method
+# End TestQueryTableToEllipse class
 
 
 if __name__ == '__main__':  # pragma: no cover

@@ -26,6 +26,15 @@ class LineTypeOption(StrEnum):
 # End LineTypeOption class
 
 
+class EllipseGeometryType(StrEnum):
+    """
+    Ellipse Geometry Type
+    """
+    LINE = auto()
+    POLYGON = auto()
+# End EllipseGeometryType class
+
+
 class BufferTypeOption(StrEnum):
     """
     Buffer Type Options

@@ -24,13 +24,16 @@ from spyops.management import (
     calculate_geometry_attributes, copy_features, delete_features,
     feature_envelope_to_polygon, feature_to_line, feature_to_point,
     feature_vertices_to_points, geodetic_densify, multipart_to_singlepart,
-    points_to_line, polygon_to_line, split_line_at_vertices, unsplit_line,
+    points_to_line, polygon_to_line, split_line_at_vertices, table_to_ellipse,
+    unsplit_line,
     xy_to_line, check_geometry, minimum_bounding_geometry, repair_geometry,
     xy_table_to_point)
 from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.management.features import feature_to_polygon, split_line_at_point
 from spyops.shared.enumeration import (
-    AttributeSource, BearingPathOption, GeodeticPathOption, GeometryAttribute,
+    AttributeSource, BearingPathOption, BufferTypeOption, EllipseGeometryType,
+    GeodeticPathOption,
+    GeometryAttribute,
     GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
     PointTypeOption, WeightOption)
 from spyops.shared.field import ORIG_FID, POINT_M, POINT_X, POINT_Y, POINT_Z
@@ -2689,6 +2692,50 @@ class TestBearingDistanceToLine:
                 coordinate_system=WGS84, where_clause='ID > 0')
     # End test_planar_exception method
 # End TestBearingDistanceToLine class
+
+
+class TestTableToEllipse:
+    """
+    Test Table to Ellipse
+    """
+    @mark.parametrize('buffer_type, crs, x, y', [
+        (BufferTypeOption.PLANAR, WGS84, 'LON', 'LAT'),
+        (BufferTypeOption.GEODESIC, WGS84, 'LON', 'LAT'),
+        (BufferTypeOption.PLANAR, CRS(3857), 'X', 'Y'),
+        (BufferTypeOption.GEODESIC, CRS(3857), 'X', 'Y'),
+    ])
+    @mark.parametrize('geometry_type, shape_type', [
+        (EllipseGeometryType.LINE, ShapeType.linestring),
+        (EllipseGeometryType.POLYGON, ShapeType.polygon),
+    ])
+    @mark.parametrize('distance_unit', [
+        LengthUnit.METERS,
+        LengthUnit.FEET,
+    ])
+    def test_geodesic(self, geodesic, mem_gpkg, buffer_type, crs, x, y,
+                      geometry_type, shape_type, distance_unit):
+        """
+        Test Geodesic
+        """
+        source = geodesic['peanut_butter']
+        kwargs = dict(source=source, target=FeatureClass(mem_gpkg, 'ell'),
+                      x_field=x, y_field=y,
+                      major_field='MAJOR', minor_field='MINOR',
+                      bearing_field='BEAR', distance_unit=distance_unit,
+                      bearing_unit=AngleUnit.DEGREES, buffer_type=buffer_type,
+                      geometry_type=geometry_type,
+                      coordinate_system=crs, where_clause='ID > 0')
+        if buffer_type == BufferTypeOption.PLANAR and not crs.is_projected:
+            with raises(CoordinateSystemNotSupportedError):
+                table_to_ellipse(**kwargs)
+        else:
+            fc = table_to_ellipse(**kwargs)
+            assert fc.has_z is False
+            assert fc.has_m is False
+            assert fc.shape_type == shape_type
+            assert len(source) > len(fc)
+    # End test_geodesic method
+# End TestTableToEllipse class
 
 
 if __name__ == '__main__':  # pragma: no cover
