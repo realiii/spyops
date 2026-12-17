@@ -9,7 +9,7 @@ from enum import IntFlag, STRICT, StrEnum, auto
 
 class PlacementOption(StrEnum):
     """
-    Placement Option
+    Placement Options
     """
     DISTANCE = auto()
     PERCENTAGE = auto()
@@ -28,7 +28,7 @@ class LineTypeOption(StrEnum):
 
 class EllipseGeometryType(StrEnum):
     """
-    Ellipse Geometry Type
+    Ellipse Geometry Types
     """
     LINE = auto()
     POLYGON = auto()
@@ -116,7 +116,7 @@ class EliminateConditionOption(StrEnum):
 
 class GeodeticPathOption(StrEnum):
     """
-    Geodetic Path Option
+    Geodetic Path Options
     """
     GEODESIC = auto()
 
@@ -132,7 +132,7 @@ class GeodeticPathOption(StrEnum):
 
 class BearingPathOption(StrEnum):
     """
-    Bearing Path Option
+    Bearing Path Options
     """
     GEODESIC = auto()
 
@@ -193,7 +193,7 @@ class AlgorithmOption(StrEnum):
 
 class SimplifyAlgorithmOption(StrEnum):
     """
-    Simplify Algorithm Option
+    Simplify Algorithm Options
     """
     POINT_REMOVE = auto()
 # End SimplifyAlgorithmOption class
@@ -201,7 +201,7 @@ class SimplifyAlgorithmOption(StrEnum):
 
 class SmoothAlgorithmOption(StrEnum):
     """
-    Smooth Algorithm Option
+    Smooth Algorithm Options
     """
     PAEK = auto()
     BEZIER = auto()
@@ -303,7 +303,7 @@ class GeometryAttribute(StrEnum):
 
 class GeoJSONGeometryType(StrEnum):
     """
-    GeoJSON Geometry Type
+    GeoJSON Geometry Types
     """
     AUTO = auto()
     POINT = auto()
@@ -344,7 +344,7 @@ class GeometryCheck(IntFlag, boundary=STRICT):
 
 class Statistic(StrEnum):
     """
-    Statistic
+    Statistics
     """
     AVERAGE = auto()
     MEDIAN = auto()
@@ -380,7 +380,7 @@ class Statistic(StrEnum):
 
 class SortOrder(StrEnum):
     """
-    Sort Order
+    Sort Orders
     """
     ASCENDING = auto()
     DESCENDING = auto()
@@ -389,7 +389,7 @@ class SortOrder(StrEnum):
 
 class AttributeSource(StrEnum):
     """
-    Attribute Source
+    Attribute Sources
     """
     NONE = auto()
     BOTH = auto()
@@ -400,7 +400,7 @@ class AttributeSource(StrEnum):
 
 class SpatialSortOption(StrEnum):
     """
-    Spatial Sort Option
+    Spatial Sort Options
     """
     NONE = auto()
     UPPER_LEFT_ASCENDING = auto()
@@ -416,7 +416,7 @@ class SpatialSortOption(StrEnum):
 
 class StandardizationMethod(StrEnum):
     """
-    Standardization Method
+    Standardization Methods
     """
     Z_SCORE = auto()
     MIN_MAX = auto()
@@ -427,7 +427,7 @@ class StandardizationMethod(StrEnum):
 
 class TransformationMethod(StrEnum):
     """
-    Transformation Method
+    Transformation Methods
     """
     INVERSE = auto()
     SQUARE_ROOT = auto()
@@ -441,7 +441,7 @@ class TransformationMethod(StrEnum):
 
 class ReclassificationMethod(StrEnum):
     """
-    Reclassification Method
+    Reclassification Methods
     """
     DEFINED_INTERVAL = auto()
     EQUAL_INTERVAL = auto()
@@ -466,7 +466,7 @@ class StandardDeviationOptions(StrEnum):
 
 class FieldCompareOption(StrEnum):
     """
-    Field Compare Option
+    Field Compare Options
     """
     STRICT = auto()
     SIMPLE = auto()
@@ -476,7 +476,7 @@ class FieldCompareOption(StrEnum):
 
 class FieldMatchOption(StrEnum):
     """
-    Field Match Option
+    Field Match Options
     """
     TEST = auto()
     NO_TEST = auto()
