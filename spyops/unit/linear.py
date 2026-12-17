@@ -6,7 +6,6 @@ Linear Units
 
 from typing import Any
 
-from spyops.shared.constant import EMPTY, SPACE, UNDERSCORE
 from spyops.shared.hint import UNIT
 from spyops.shared.util import safe_float
 from spyops.unit.enumeration import DistanceUnit, LengthUnit
@@ -330,91 +329,6 @@ LENGTH_UNIT_LUT: dict[LengthUnit, str | float] = {
     LengthUnit.US_SURVEY_MILES: 'US survey mile',
     LengthUnit.US_SURVEY_YARDS: 0.9144018288036576,
 }
-
-
-UNIT_CLASS_MAP: dict[str, type[UNIT]] = {
-    'ft': FeetInternational,
-    'feet': FeetInternational,
-    'foot': FeetInternational,
-    'feet_int': FeetInternational,
-    'foot_int': FeetInternational,
-    'feet_international': FeetInternational,
-    'foot_international': FeetInternational,
-    'us_survey_foot': FeetUS,
-    'us_survey_feet': FeetUS,
-    'feet_us': FeetUS,
-    'foot_us': FeetUS,
-    'us_feet': FeetUS,
-    'us_foot': FeetUS,
-
-    'km': Kilometers,
-    'kms': Kilometers,
-    'kilometers': Kilometers,
-    'kilometres': Kilometers,
-    'kilometre': Kilometers,
-    'kilometer': Kilometers,
-
-    'm': Meters,
-    'ms': Meters,
-    'meters': Meters,
-    'metres': Meters,
-    'meter': Meters,
-    'metre': Meters,
-
-    'mi': MilesInternational,
-    'miles': MilesInternational,
-    'mile': MilesInternational,
-    'miles_int': MilesInternational,
-    'mile_int': MilesInternational,
-    'miles_international': MilesInternational,
-    'mile_international': MilesInternational,
-    'statute_miles': StatuteMiles,
-    'statute_mile': StatuteMiles,
-    'us_survey_miles': MilesUS,
-    'us_survey_mile': MilesUS,
-    'miles_us': MilesUS,
-    'mile_us': MilesUS,
-    'us_miles': MilesUS,
-    'us_mile': MilesUS,
-
-    'nm': NauticalMilesInternational,
-    'nautical_miles': NauticalMilesInternational,
-    'nautical_mile': NauticalMilesInternational,
-    'nautical_miles_international': NauticalMilesInternational,
-    'nautical_mile_international': NauticalMilesInternational,
-    'nautical_miles_us': NauticalMilesUS,
-    'nautical_mile_us': NauticalMilesUS,
-    'us_nautical_miles': NauticalMilesUS,
-    'us_nautical_mile': NauticalMilesUS,
-
-    'yd': YardsInternational,
-    'yds': YardsInternational,
-    'yards': YardsInternational,
-    'yard': YardsInternational,
-    'yards_int': YardsInternational,
-    'yard_int': YardsInternational,
-    'yards_international': YardsInternational,
-    'yard_international': YardsInternational,
-    'us_survey_yards': YardsUS,
-    'us_survey_yard': YardsUS,
-    'yards_us': YardsUS,
-    'yard_us': YardsUS,
-    'us_yards': YardsUS,
-    'us_yard': YardsUS,
-
-    'dd': DecimalDegrees,
-    'deg': DecimalDegrees,
-    'degrees': DecimalDegrees,
-    'degree': DecimalDegrees,
-    'decimal_degrees': DecimalDegrees,
-    'decimal_degree': DecimalDegrees,
-}
-
-
-UNIT_CLASS_MAP.update(
-    {k.replace(UNDERSCORE, SPACE): v for k, v in UNIT_CLASS_MAP.items()})
-UNIT_CLASS_MAP.update(
-    {k.replace(UNDERSCORE, EMPTY): v for k, v in UNIT_CLASS_MAP.items()})
 
 
 if __name__ == '__main__':  # pragma: no cover
