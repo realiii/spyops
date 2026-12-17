@@ -30,7 +30,7 @@ from spyops.shared.field import (
     SEQ_NUM, get_geometry_column_name, make_field_names)
 from spyops.shared.hint import FIELDS, PLACEMENT, UNIT
 from spyops.shared.util import nada, safe_float
-from spyops.unit.linear import UNIT_CLASS_MAP
+from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
 from spyops.unit.util import get_unit_name, unit_factory
 
 
@@ -289,7 +289,7 @@ class AbstractQueryGenerateAlongLines(AbstractSourceQuery, UnitTypeMixin):
         Source Unit Class
         """
         # noinspection bad-index
-        return UNIT_CLASS_MAP[get_unit_name(self.source_crs)]
+        return LINEAR_UNIT_CLASS_MAP[get_unit_name(self.source_crs)]
     # End _source_unit_cls method
 
     def _build_multi_values(self, geoms: Union[list, 'GeometrySequence'],
