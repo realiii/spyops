@@ -1784,7 +1784,7 @@ class TestQueryBearingDistanceToLine:
     Test Query Bearing Distance to Line
     """
     @staticmethod
-    def _get_query(source: ELEMENT | None = None) -> QueryBearingDistanceToLine:
+    def _get_query(source: ELEMENT | None = None):
         """
         Get Query
         """
