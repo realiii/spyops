@@ -196,7 +196,7 @@ def bearing_distance_to_line(source: ELEMENT, target: 'FeatureClass', *,
     if path_option == BearingPathOption.PLANAR:
         if not crs.is_projected:
             raise CoordinateSystemNotSupportedError(
-                'coordinate system must be projected for PLANAR path option')
+                'coordinate system must be projected for PLANAR option')
     # noinspection bad-assignment
     fields: FIELDS = x_field, y_field, bearing_field, distance_field
     query = QueryBearingDistanceToLine(
