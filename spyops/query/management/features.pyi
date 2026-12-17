@@ -6,7 +6,7 @@ Type stubs for query.management.features module
 
 from abc import ABCMeta, abstractmethod
 from collections import defaultdict
-from functools import cache, cached_property
+from functools import cache, cached_property, lru_cache
 from operator import itemgetter
 from sqlite3 import Connection
 from typing import Callable, Generator, Union
@@ -26,8 +26,9 @@ from spyops.query.base import (
 from spyops.query.management.shared import AbstractQueryDissolveStatistics
 from spyops.query.mixin import DropEmptyMixin
 from spyops.shared.enumeration import (
-    BearingPathOption, GeodeticPathOption, GeometryAttribute,
-    MinimumGeometryOption, PointTypeOption, WeightOption)
+    BearingPathOption, BufferTypeOption, EllipseGeometryType,
+    GeodeticPathOption, GeometryAttribute, MinimumGeometryOption,
+    PointTypeOption, WeightOption)
 from spyops.shared.hint import (
     ELEMENT, FEATURE_CLASSES, FIELDS, GRID_SIZE, LINE_TYPE, NAMES, OPT_FIELD,
     POINT_TYPE, SORT_FIELDS, XY_TOL)
@@ -496,5 +497,53 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
     @property
     def insert(self) -> str: ...
     def _build_select(self, fields: FIELDS) -> str: ...
+    @property
+    def zm_config(self) -> ZMConfig: ...
+
+
+class QueryTableToEllipse(AbstractSourceQuery):
+
+    _fields: FIELDS
+    _distance_unit: LengthUnit
+    _bearing_unit: AngleUnit
+    _buffer_type: BufferTypeOption
+    _coord_sys: CRS
+    _geometry_type: EllipseGeometryType
+    _resolution: int
+
+    def __init__(self, source: ELEMENT, target: FeatureClass,
+                 fields: FIELDS, distance_unit: LengthUnit,
+                 bearing_unit: AngleUnit, buffer_type: BufferTypeOption,
+                 coordinate_system: CRS, geometry_type: EllipseGeometryType,
+                 resolution: int, where_clause: str) -> None: ...
+    @property
+    def _is_geodesic(self) -> bool: ...
+    @property
+    def _boundary_getter(self) -> Callable: ...
+    def _get_unique_fields(self) -> FIELDS: ...
+    def _get_target_shape_type(self) -> ShapeType: ...
+    @cached_property
+    def source_transformer(self) -> Callable | None: ...
+    @property
+    def _has_zm(self) -> HasZM: ...
+    @cached_property
+    def spatial_reference_system(self) -> SpatialReferenceSystem: ...
+    @property
+    def item_getter(self) -> itemgetter: ...
+    def build_features(self) -> Generator[list[tuple], None, None]: ...
+    @staticmethod
+    def _filter_records(records: list, getter: itemgetter) -> list[tuple[tuple, tuple]]: ...
+    def _planar(self, data: list[tuple[tuple, tuple]]) -> list[tuple]: ...
+    def _geodesic(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
+    @staticmethod
+    def _transform_circle(circles: 'ndarray', coords: 'ndarray') -> list: ...
+    @lru_cache(maxsize=1000)
+    def _equidistant_transformers(self, crs: CRS, equidistant_crs: CRS) -> tuple[Callable, Callable]: ...
+    def _process_coordinates(self, coords: list) -> 'ndarray': ...
+    @property
+    def select(self) -> str: ...
+    def _build_select(self, fields: FIELDS) -> str: ...
+    @property
+    def insert(self) -> str: ...
     @property
     def zm_config(self) -> ZMConfig: ...
