@@ -14,11 +14,12 @@ from spyops.crs.util import (
     get_crs_from_source, get_crs_horizontal_component,
     get_crs_vertical_component)
 from spyops.shared.exception import CoordinateSystemNotSupportedError
-from spyops.shared.hint import NUMBER, UNIT
+from spyops.shared.hint import ANY_UNIT, NUMBER, UNIT
 from spyops.shared.util import safe_float
 from spyops.unit.area import AREA_UNIT_LUT
 from spyops.unit.enumeration import AreaUnit, LengthUnit
-from spyops.unit.linear import LENGTH_UNIT_LUT, UNIT_CLASS_MAP
+from spyops.unit.linear import LENGTH_UNIT_LUT
+from spyops.unit.shared import AREAL_UNIT_CLASS_MAP, LINEAR_UNIT_CLASS_MAP
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -99,9 +100,9 @@ def get_conv_factor(value: str | float):
 # End get_conv_factor function
 
 
-def unit_factory(value: str) -> UNIT | None:
+def unit_factory(value: str) -> ANY_UNIT | None:
     """
-    Unit Factory for Linear Units or Decimal Degrees
+    Unit Factory for Linear Units, Areal Units, or Decimal Degrees
     """
     if not value:
         return None
@@ -112,7 +113,8 @@ def unit_factory(value: str) -> UNIT | None:
     # noinspection bad-argument-type
     if (value := safe_float(value)) is None:
         return None
-    if (unit_class := UNIT_CLASS_MAP.get(name.strip().casefold())) is None:
+    unit_lut = {**LINEAR_UNIT_CLASS_MAP, **AREAL_UNIT_CLASS_MAP}
+    if (unit_class := unit_lut.get(name.strip().casefold())) is None:
         return None
     return unit_class(value)
 # End unit_factory function
@@ -126,7 +128,7 @@ def unit_from_number(value: NUMBER, feature_class: 'FeatureClass',
     """
     # noinspection bad-assignment
     unit_name: str = get_unit_name(get_crs_from_source(feature_class))
-    if cls := UNIT_CLASS_MAP.get(unit_name.casefold()):
+    if cls := LINEAR_UNIT_CLASS_MAP.get(unit_name.casefold()):
         return cls(value)
     raise CoordinateSystemNotSupportedError(
         f'{feature_class.name} has unsupported CRS axis units {unit_name}, '
