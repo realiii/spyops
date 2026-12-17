@@ -2429,8 +2429,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         return counts
     # End _calculate_count method
 
-    def _planar(self, data: list[tuple[tuple, tuple]]) \
-            -> list[tuple[bytes, tuple]]:
+    def _planar(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
         """
         Planar
         """
@@ -2449,8 +2448,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         return features
     # End _planar method
 
-    def _geodesic(self, data: list[tuple[tuple, tuple]]) \
-            -> list[tuple[bytes, tuple]]:
+    def _geodesic(self, data: list[tuple[tuple, tuple]]) -> list[tuple]:
         """
         Geodesic
         """
@@ -2474,8 +2472,8 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
 
     def _process_coordinates(self, coords: list) -> tuple['ndarray', 'ndarray']:
         """
-        Process Coordinates, standardizing bearings as azimuths and distances
-        as metres.
+        Process Coordinates, standardizing bearings into degrees and then as
+        azimuths suitable for geodetic calculations.  Distances as metres.
         """
         coords = array(coords, dtype=float)
         angle_factor = ANGULAR_UNIT_LUT[self._bearing_unit](1.).degrees
