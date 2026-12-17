@@ -103,6 +103,17 @@ class GroupOption(StrEnum):
 # End GroupOption class
 
 
+class EliminateConditionOption(StrEnum):
+    """
+    Eliminate Condition Options
+    """
+    AREA = auto()
+    PERCENT = auto()
+    AREA_AND_PERCENT = auto()
+    AREA_OR_PERCENT = auto()
+# End EliminateConditionOption class
+
+
 class GeodeticPathOption(StrEnum):
     """
     Geodetic Path Option
