@@ -8,15 +8,16 @@ from os.path import pathsep
 from pathlib import Path
 from warnings import simplefilter, catch_warnings
 
+from numpy import array
 from pyproj import CRS, Transformer
 from pyproj.aoi import AreaOfInterest
 from pyproj.datadir import append_data_dir, get_data_dir, set_data_dir
-from pytest import mark, raises
+from pytest import mark, raises, approx
 
 from spyops.crs.constant import WGS84
 from spyops.crs.transform import (
-    get_transform_best_guess, get_transforms, _validate_crs_for_transform,
-    _validate_aoi_for_crs, _make_boxes)
+    get_transform_best_guess, get_transforms, transform_azimuth,
+    _validate_crs_for_transform, _validate_aoi_for_crs, _make_boxes)
 from spyops.shared.exception import (
     CoordinateSystemNotSupportedError,
     InvalidAreaOfInterestError, NoValidTransformerError, OperationsWarning)
@@ -165,6 +166,32 @@ def test_get_transform_best_guess(from_code, to_code, flag, has_warning):
                 assert len(ws) == 2 - flag
                 assert issubclass(ws[-1].category, OperationsWarning)
 # End test_get_transform_best_guess function
+
+
+@mark.parametrize('source_crs, target_crs, x, y', [
+    (CRS(4326), CRS(32610), -123.1, 49.2),
+    (CRS(32610), CRS(4326), 492000, 5440000),
+    (CRS(4326), CRS(4267), -123.1, 49.2),
+    (CRS(4326), CRS(32610), array([-123.1] * 10, dtype=float), array([49.2] * 10, dtype=float)),
+    (CRS(32610), CRS(4326), array([492000] * 10, dtype=float), array([5440000] * 10, dtype=float)),
+    (CRS(4326), CRS(4267), array([-123.1] * 10, dtype=float), array([49.2] * 10 , dtype=float)),
+])
+def test_transform_azimuth(source_crs, target_crs, x, y):
+    """
+    Test azimuth transformation between geographic and projected CRS
+    """
+    azimuth = 72.3
+    if not isinstance(x, (float, int)):
+        azimuth = array([azimuth] * len(x), dtype=float)
+    target_x, target_y = Transformer.from_crs(
+        source_crs, target_crs, always_xy=True).transform(x, y)
+    converted = transform_azimuth(
+        azimuth=azimuth, x=x, y=y, source_crs=source_crs, target_crs=target_crs)
+    reverse = transform_azimuth(
+        azimuth=converted, x=target_x, y=target_y,
+        source_crs=target_crs, target_crs=source_crs)
+    assert approx(reverse, abs=0.001) == azimuth
+# End test_transform_azimuth function
 
 
 @mark.parametrize('crs, expected, throw', [

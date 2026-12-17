@@ -9,7 +9,7 @@ from typing import Callable, Optional, TYPE_CHECKING, Union
 from warnings import warn
 
 from fudgeo.enumeration import ShapeType
-from numpy import array, isfinite
+from numpy import array, atan2, cos, degrees, isfinite, ones_like, radians, sin
 from pyproj import CRS
 from pyproj.transformer import Transformer, TransformerGroup
 from shapely.creation import box
@@ -31,6 +31,7 @@ from spyops.shared.exception import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass, SpatialReferenceSystem
+    from numpy import ndarray
     from shapely import Polygon
     from pyproj.aoi import AreaOfInterest
 
@@ -216,6 +217,45 @@ def _check_transforms(aoi: Optional['AreaOfInterest'],
         checked.append(record)
     return checked
 # End _check_transforms function
+
+
+def transform_azimuth(*, x: Union[float, 'ndarray'], y: Union[float, 'ndarray'],
+                      azimuth: Union[float, 'ndarray'],
+                      source_crs: CRS, target_crs: CRS) \
+        -> Union[float, 'ndarray']:
+    """
+    Transform an azimuth at a point from one CRS to another.  X and Y are in
+    the units of the source CRS, azimuths are in degrees.  The source and target
+    CRSs must be 2D or 3D (e.g. geographic, projected, compound, etc.) and not
+    solely a vertical CRS.
+    """
+    if isinstance(azimuth, (float, int)):
+        one_metre = 1.
+    else:
+        one_metre = ones_like(azimuth, dtype=float)
+    if source_crs.is_projected:
+        azi_rads = radians(azimuth)
+        distance = one_metre / source_crs.axis_info[0].unit_conversion_factor
+        x_end = x + sin(azi_rads) * distance
+        y_end = y + cos(azi_rads) * distance
+    else:
+        geod = source_crs.get_geod()
+        x_end, y_end, _ = geod.fwd(lons=x, lats=y, az=azimuth, dist=one_metre)
+    transformer = get_transform_best_guess(
+        source_crs=source_crs, target_crs=target_crs, suppress=True)
+    if transformer is None:
+        x_origin, y_origin = x, y
+    else:
+        x_origin, y_origin = transformer.transform(x, y)
+        x_end, y_end = transformer.transform(x_end, y_end)
+    if target_crs.is_projected:
+        target_azimuth = degrees(atan2(x_end - x_origin, y_end - y_origin))
+    else:
+        geod = target_crs.get_geod()
+        target_azimuth, _, _ = geod.inv(
+            lons1=x_origin, lats1=y_origin, lons2=x_end, lats2=y_end)
+    return target_azimuth % 360
+# End transform_azimuth function
 
 
 if __name__ == '__main__':  # pragma: no cover
