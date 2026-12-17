@@ -17,7 +17,6 @@ from spyops.unit.linear import (
 pytestmark = [mark.unit]
 
 
-
 @mark.parametrize('from_name, to_name, expected', [
     ('metre', 'metre', 1.),
     ('metre', 'foot', 3.280839895013123),
