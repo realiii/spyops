@@ -10,10 +10,9 @@ from sqlite3 import OperationalError
 from fudgeo import FeatureClass, Field, GeoPackage, Table
 from fudgeo.enumeration import FieldType, ShapeType
 from pyproj import CRS
-from pytest import mark, param, approx, raises
+from pytest import approx, mark, param, raises
 
-from spyops.shared.exception import CoordinateSystemNotSupportedError
-from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
+from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.crs.util import get_crs_from_source
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
@@ -21,26 +20,23 @@ from spyops.environment.core import zm_config
 from spyops.geometry.lookup import FUDGEO_GEOMETRY_LOOKUP
 from spyops.management import (
     add_xy_coordinates, adjust_3d_z, bearing_distance_to_line,
-    calculate_geometry_attributes, copy_features, delete_features,
-    feature_envelope_to_polygon, feature_to_line, feature_to_point,
-    feature_vertices_to_points, geodetic_densify, multipart_to_singlepart,
-    points_to_line, polygon_to_line, split_line_at_vertices, table_to_ellipse,
-    unsplit_line,
-    xy_to_line, check_geometry, minimum_bounding_geometry, repair_geometry,
-    xy_table_to_point)
-from spyops.crs.constant import EPSG, ESRI, WGS84
-from spyops.management.features import feature_to_polygon, split_line_at_point
+    calculate_geometry_attributes, check_geometry, copy_features,
+    delete_features, feature_envelope_to_polygon, feature_to_line,
+    feature_to_point, feature_to_polygon, feature_vertices_to_points,
+    geodetic_densify, minimum_bounding_geometry, multipart_to_singlepart,
+    points_to_line, polygon_to_line, repair_geometry, split_line_at_point,
+    split_line_at_vertices, table_to_ellipse, unsplit_line, xy_table_to_point,
+    xy_to_line)
 from spyops.shared.enumeration import (
     AttributeSource, BearingPathOption, BufferTypeOption, EllipseGeometryType,
-    GeodeticPathOption,
-    GeometryAttribute,
-    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
-    PointTypeOption, WeightOption)
+    GeodeticPathOption, GeometryAttribute, GeometryCheck, GroupOption,
+    LineTypeOption, MinimumGeometryOption, PointTypeOption, WeightOption)
+from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.field import ORIG_FID, POINT_M, POINT_X, POINT_Y, POINT_Z
 from spyops.shared.sort import Ascending
 from spyops.shared.stats import Average
+from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 from spyops.unit.linear import Kilometres, Miles
-
 from tests.util import UseGrids, needs_tolerance_change
 
 
