@@ -7,7 +7,6 @@ Data Management for Features
 from typing import Callable, Optional, TYPE_CHECKING
 
 from fudgeo import Field, SpatialReferenceSystem
-from fudgeo import Table
 from fudgeo.constant import FETCH_SIZE
 from fudgeo.context import ExecuteMany
 from fudgeo.enumeration import ShapeType
@@ -32,7 +31,17 @@ from spyops.query.management.features import (
     QueryPointsToLineStart, QueryPolygonToLine, QueryRepairGeometry,
     QuerySplitLineAtPoint, QuerySplitLineAtVertices, QueryTableToEllipse,
     QueryUnsplitLine, QueryXYTableLine, QueryXYTablePoint)
+from spyops.shared.enumeration import (
+    AttributeSource, BearingPathOption, BufferTypeOption, DEFAULT_GEOM_CHECKS,
+    EllipseGeometryType, GeodeticPathOption, GeometryAttribute, GeometryCheck,
+    GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
+    WeightOption)
 from spyops.shared.exception import CoordinateSystemNotSupportedError
+from spyops.shared.field import (
+    GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
+from spyops.shared.hint import (
+    ELEMENT, FEATURE_CLASSES, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD_STR,
+    SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.keywords import (
     AREA_UNIT, ATTRIBUTE_SOURCE, BEARING_FIELD, BEARING_UNIT, BUFFER_TYPE,
     CHECK_OPTIONS, COORDINATE_SYSTEM, DISTANCE_ARG, DISTANCE_FIELD,
@@ -41,34 +50,25 @@ from spyops.shared.keywords import (
     MAJOR_FIELD, MINOR_FIELD, M_FIELD, OPERATOR, PATH_OPTION, POINT_COUNT,
     POINT_TYPE, RESOLUTION, SORT_FIELDS_ARG, SOURCE, START_X_FIELD,
     START_Y_FIELD, STATISTICS, TARGET, WEIGHT_OPTION, X_FIELD, Y_FIELD, Z_FIELD)
-from spyops.shared.enumeration import (
-    AttributeSource, BearingPathOption, BufferTypeOption, DEFAULT_GEOM_CHECKS,
-    EllipseGeometryType, GeodeticPathOption, GeometryAttribute, GeometryCheck,
-    GroupOption, LineTypeOption, MinimumGeometryOption, PointTypeOption,
-    WeightOption)
-from spyops.shared.field import (
-    GEOM_TYPE_LINES, GEOM_TYPE_MULTI, GEOM_TYPE_POINTS, GEOM_TYPE_POLYGONS)
-from spyops.shared.hint import (
-    ELEMENT, FEATURE_CLASSES, FIELDS, FIELD_NAMES, NUMBER, OPT_FIELD_STR,
-    SORT_FIELDS, STATS_FIELDS, UNIT_INPUT, XY_TOL)
 from spyops.shared.records import (
     etl_source, extend_records, insert_many_features)
 from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
 from spyops.unit.linear import Kilometres, LinearUnit
 from spyops.validation import (
-    validate_coordinate_system, validate_feature_classes, validate_field,
+    validate_coordinate_system, validate_feature_class,
+    validate_feature_classes, validate_field, validate_geometry_attribute,
     validate_geometry_group_option, validate_group_option,
     validate_int_flag_enumeration, validate_linear_unit,
-    validate_operator_feature_class, validate_overwrite_input, validate_range,
-    validate_sort_field, validate_source_element, validate_source_numeric_field,
-    validate_statistic_field, validate_str_enumeration, validate_feature_class,
-    validate_geometry_attribute, validate_overwrite_source, validate_result,
-    validate_source_feature_class, validate_supported_crs,
+    validate_operator_feature_class, validate_overwrite_input,
+    validate_overwrite_source, validate_range, validate_result,
+    validate_sort_field, validate_source_element, validate_source_feature_class,
+    validate_source_numeric_field, validate_statistic_field,
+    validate_str_enumeration, validate_supported_crs,
     validate_target_feature_class, validate_target_table, validate_xy_tolerance)
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass
+    from fudgeo import FeatureClass, Table
     from numpy import ndarray
 
 
