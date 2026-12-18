@@ -101,6 +101,8 @@ AREAL_UNIT_CLASS_MAP.update(
     {k.replace('2', '^2'): v for k, v in AREAL_UNIT_CLASS_MAP.items()})
 AREAL_UNIT_CLASS_MAP.update(
     {k.replace('2', '**2'): v for k, v in AREAL_UNIT_CLASS_MAP.items()})
+AREAL_UNIT_CLASS_MAP.update(
+    {k.replace('2', ' ** 2'): v for k, v in AREAL_UNIT_CLASS_MAP.items()})
 
 
 LINEAR_UNIT_CLASS_MAP: dict[str, type[UNIT]] = {
