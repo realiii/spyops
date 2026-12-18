@@ -15,11 +15,12 @@ from spyops.crs.util import (
     get_crs_vertical_component)
 from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.hint import ANY_UNIT, NUMBER, UNIT
-from spyops.shared.util import safe_float
-from spyops.unit.area import AREA_UNIT_LUT
+from spyops.shared.util import nada, safe_float
+from spyops.unit.area import AREA_UNIT_LUT, ArealUnit, SquareMetres
 from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.unit.linear import LENGTH_UNIT_LUT
-from spyops.unit.shared import AREAL_UNIT_CLASS_MAP, LINEAR_UNIT_CLASS_MAP
+from spyops.unit.shared import (
+    AREAL_UNIT_CLASS_MAP, LINEAR_NAME_TO_AREAL_CLASS_MAP, LINEAR_UNIT_CLASS_MAP)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -113,10 +114,12 @@ def unit_factory(value: str) -> ANY_UNIT | None:
     # noinspection bad-argument-type
     if (value := safe_float(value)) is None:
         return None
-    unit_lut = {**LINEAR_UNIT_CLASS_MAP, **AREAL_UNIT_CLASS_MAP}
-    if (unit_class := unit_lut.get(name.strip().casefold())) is None:
-        return None
-    return unit_class(value)
+    lookups = LINEAR_UNIT_CLASS_MAP, AREAL_UNIT_CLASS_MAP
+    adjustments = nada, abs
+    for lut, adjust in zip(lookups, adjustments):
+        if unit_class := lut.get(name.strip().casefold()):
+            return unit_class(adjust(value))
+    return None
 # End unit_factory function
 
 
