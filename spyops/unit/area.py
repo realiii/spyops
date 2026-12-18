@@ -69,6 +69,10 @@ class ArealUnit:
         Value
         """
         return self._value
+
+    @value.setter
+    def value(self, value: float | None) -> None:
+        self._value = value
     # End value property
 
     @property
