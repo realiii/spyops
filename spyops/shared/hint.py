@@ -33,6 +33,7 @@ type UNIT = LinearUnit | DecimalDegrees
 type PLACEMENT = UNIT | Field | NUMBER
 type DISTANCE = PLACEMENT | str
 type UNIT_INPUT = UNIT | str | NUMBER
+type AREAL_UNIT_INPUT = ArealUnit | str | NUMBER
 type RADIUS = UNIT_INPUT
 type UNIT_TOLERANCE = UNIT_INPUT
 type TRANSECT_LENGTH = UNIT_INPUT
