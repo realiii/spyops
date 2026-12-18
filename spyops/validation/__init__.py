@@ -26,10 +26,11 @@ from spyops.validation.file import ValidateFile
 from spyops.validation.range import ValidateRange
 from spyops.validation.result import ValidateResult
 from spyops.validation.setting import ValidateTolerance, ValidateXYTolerance
-from spyops.validation.unit import ValidateLinearUnit
+from spyops.validation.unit import ValidateArealUnit, ValidateLinearUnit
 
 
 # NOTE aliases, decorators look better as snake case
+validate_areal_unit = ValidateArealUnit
 validate_compatible_fields = ValidateCompatibleFields
 validate_coordinate_system = ValidateCoordinateSystem
 validate_dissolve_option = ValidateDissolveOption
