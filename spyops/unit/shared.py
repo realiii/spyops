@@ -2,13 +2,15 @@
 """
 Shared Unit
 """
+
+
 from spyops.shared.constant import EMPTY, SPACE, UNDERSCORE
 from spyops.shared.hint import UNIT
 from spyops.unit.area import (
     AcresInternational, AcresUS, ArealUnit, Hectares, SquareFeetInternational,
     SquareFeetUS, SquareKilometres, SquareMetres, SquareMilesInternational,
     SquareMilesUS, SquareNauticalMilesInternational, SquareNauticalMilesUS,
-    SquareYardsInternational, SquareYardsUS)
+    SquareStatuteMiles, SquareYardsInternational, SquareYardsUS)
 from spyops.unit.linear import (
     DecimalDegrees, FeetInternational, FeetUS, Kilometers, Meters,
     MilesInternational, MilesUS, NauticalMilesInternational, NauticalMilesUS,
@@ -184,6 +186,86 @@ LINEAR_UNIT_CLASS_MAP.update(
     {k.replace(UNDERSCORE, SPACE): v for k, v in LINEAR_UNIT_CLASS_MAP.items()})
 LINEAR_UNIT_CLASS_MAP.update(
     {k.replace(UNDERSCORE, EMPTY): v for k, v in LINEAR_UNIT_CLASS_MAP.items()})
+
+
+LINEAR_NAME_TO_AREAL_CLASS_MAP: dict[str, type[ArealUnit]] = {
+    'ft': SquareFeetInternational,
+    'feet': SquareFeetInternational,
+    'foot': SquareFeetInternational,
+    'feet_int': SquareFeetInternational,
+    'foot_int': SquareFeetInternational,
+    'feet_international': SquareFeetInternational,
+    'foot_international': SquareFeetInternational,
+    'us_survey_foot': SquareFeetUS,
+    'us_survey_feet': SquareFeetUS,
+    'feet_us': SquareFeetUS,
+    'foot_us': SquareFeetUS,
+    'us_feet': SquareFeetUS,
+    'us_foot': SquareFeetUS,
+
+    'km': SquareKilometres,
+    'kms': SquareKilometres,
+    'kilometers': SquareKilometres,
+    'kilometres': SquareKilometres,
+    'kilometre': SquareKilometres,
+    'kilometer': SquareKilometres,
+
+    'm': SquareMetres,
+    'ms': SquareMetres,
+    'meters': SquareMetres,
+    'metres': SquareMetres,
+    'meter': SquareMetres,
+    'metre': SquareMetres,
+
+    'mi': SquareMilesInternational,
+    'miles': SquareMilesInternational,
+    'mile': SquareMilesInternational,
+    'miles_int': SquareMilesInternational,
+    'mile_int': SquareMilesInternational,
+    'miles_international': SquareMilesInternational,
+    'mile_international': SquareMilesInternational,
+    'statute_miles': SquareStatuteMiles,
+    'statute_mile': SquareStatuteMiles,
+    'us_survey_miles': SquareMilesUS,
+    'us_survey_mile': SquareMilesUS,
+    'miles_us': SquareMilesUS,
+    'mile_us': SquareMilesUS,
+    'us_miles': SquareMilesUS,
+    'us_mile': SquareMilesUS,
+
+    'nm': SquareNauticalMilesInternational,
+    'nautical_miles': SquareNauticalMilesInternational,
+    'nautical_mile': SquareNauticalMilesInternational,
+    'nautical_miles_international': SquareNauticalMilesInternational,
+    'nautical_mile_international': SquareNauticalMilesInternational,
+    'nautical_miles_us': SquareNauticalMilesUS,
+    'nautical_mile_us': SquareNauticalMilesUS,
+    'us_nautical_miles': SquareNauticalMilesUS,
+    'us_nautical_mile': SquareNauticalMilesUS,
+
+    'yd': SquareYardsInternational,
+    'yds': SquareYardsInternational,
+    'yards': SquareYardsInternational,
+    'yard': SquareYardsInternational,
+    'yards_int': SquareYardsInternational,
+    'yard_int': SquareYardsInternational,
+    'yards_international': SquareYardsInternational,
+    'yard_international': SquareYardsInternational,
+    'us_survey_yards': SquareYardsUS,
+    'us_survey_yard': SquareYardsUS,
+    'yards_us': SquareYardsUS,
+    'yard_us': SquareYardsUS,
+    'us_yards': SquareYardsUS,
+    'us_yard': SquareYardsUS,
+}
+
+
+LINEAR_NAME_TO_AREAL_CLASS_MAP.update(
+    {k.replace(UNDERSCORE, SPACE): v
+     for k, v in LINEAR_NAME_TO_AREAL_CLASS_MAP.items()})
+LINEAR_NAME_TO_AREAL_CLASS_MAP.update(
+    {k.replace(UNDERSCORE, EMPTY): v
+     for k, v in LINEAR_NAME_TO_AREAL_CLASS_MAP.items()})
 
 
 if __name__ == '__main__':  # pragma: no cover
