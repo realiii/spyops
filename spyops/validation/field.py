@@ -25,7 +25,7 @@ from spyops.shared.sort import AbstractSortField
 from spyops.shared.stats import AbstractStatisticField
 from spyops.shared.util import safe_float
 from spyops.unit.linear import DecimalDegrees, LinearUnit
-from spyops.unit.util import unit_factory, unit_from_number
+from spyops.unit.util import unit_factory, linear_unit_from_number
 from spyops.validation.base import AbstractValidate, AbstractValidateType
 
 
@@ -240,7 +240,7 @@ class ValidateDistance(ValidateField):
             self._validate_type(obj)
             element = self._get_element(kwargs)
             if isinstance(obj, (float, int)):
-                obj = unit_from_number(
+                obj = linear_unit_from_number(
                     obj, feature_class=element, name=self._name)
             if isinstance(obj, str):
                 if unit := unit_factory(obj):
@@ -293,7 +293,7 @@ class ValidatePlacement(ValidateDistance):
                 obj = percent
             elif enum_value == PlacementOption.DISTANCE:
                 if isinstance(obj, (float, int)):
-                    obj = unit_from_number(
+                    obj = linear_unit_from_number(
                         obj, feature_class=element, name=self._name)
                 elif isinstance(obj, str):
                     obj = unit_factory(obj)

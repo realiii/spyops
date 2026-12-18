@@ -21,8 +21,8 @@ from spyops.shared.keywords import METRES_ATTR, VALUE_ATTR
 from spyops.validation.base import AbstractValidate
 from spyops.unit.linear import DecimalDegrees, LinearUnit
 from spyops.unit.util import (
-    get_linear_unit_conversion_factor, get_unit_name, unit_factory,
-    unit_from_number)
+    areal_unit_from_number, get_linear_unit_conversion_factor, get_unit_name,
+    linear_unit_from_number, unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -111,7 +111,7 @@ class ValidateLinearUnit(AbstractValidate):
         if isinstance(obj, (float, int)):
             if self._as_number:
                 return abs(obj)
-            unit = unit_from_number(
+            unit = linear_unit_from_number(
                 obj, feature_class=feature_class, name=self._name)
         elif isinstance(obj, str):
             unit = unit_factory(obj)
