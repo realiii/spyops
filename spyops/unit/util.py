@@ -5,7 +5,7 @@ Utility Functions
 
 
 from functools import cache
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from pyproj import get_units_map
 
@@ -123,20 +123,53 @@ def unit_factory(value: str) -> ANY_UNIT | None:
 # End unit_factory function
 
 
-def unit_from_number(value: NUMBER, feature_class: 'FeatureClass',
-                     name: str) -> UNIT:
+def _unit_from_number(value: float, *, crs: 'CRS', name: str,
+                      base_name: str, fc_name: str, lut: dict[str, Any]) -> Any:
     """
-    Build a Linear Unit or Decimal Degrees from a number and the unit of
-    the spatial reference system of the feature class
+    Unit from Number
     """
     # noinspection bad-assignment
-    unit_name: str = get_unit_name(get_crs_from_source(feature_class))
-    if cls := LINEAR_UNIT_CLASS_MAP.get(unit_name.casefold()):
+    unit_name: str = get_unit_name(crs)
+    if cls := lut.get(unit_name.casefold()):
         return cls(value)
     raise CoordinateSystemNotSupportedError(
-        f'{feature_class.name} has unsupported CRS axis units {unit_name}, '
-        f'use a LinearUnit object instead of a number for {name}')
-# End unit_from_number function
+        f'{fc_name} has unsupported CRS axis units {unit_name}, '
+        f'use a {base_name} object instead of a number for {name}')
+# End _unit_from_number function
+
+
+def linear_unit_from_number(value: NUMBER, feature_class: 'FeatureClass',
+                            name: str) -> UNIT:
+    """
+    Build a Linear Unit or Decimal Degrees from a number and the unit of
+    the feature class spatial reference system
+    """
+    return _unit_from_number(
+        value, crs=get_crs_from_source(feature_class), name=name,
+        base_name='LinearUnit', fc_name=feature_class.name,
+        lut=LINEAR_UNIT_CLASS_MAP)
+# End linear_unit_from_number function
+
+
+def areal_unit_from_number(value: float, feature_class: 'FeatureClass',
+                           name: str) -> ArealUnit:
+    """
+    Build an Areal Unit from a number and the unit of the feature class
+    spatial reference system.  Account for geographic coordinate systems
+    by converting to square meters.
+    """
+    crs = get_crs_from_source(feature_class)
+    if crs.is_projected:
+        return _unit_from_number(
+            value, crs=get_crs_from_source(feature_class), name=name,
+            base_name='ArealUnit', fc_name=feature_class.name,
+            lut=LINEAR_NAME_TO_AREAL_CLASS_MAP)
+    else:
+        from spyops.environment.util import tolerance_scale_factor
+        scale_factor = tolerance_scale_factor(feature_class)
+        value /= scale_factor ** 2
+    return SquareMetres(value)
+# End areal_unit_from_number function
 
 
 @cache
