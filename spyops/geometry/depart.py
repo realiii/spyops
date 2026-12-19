@@ -60,32 +60,6 @@ def _get_area(geoms: list[Polygon], crs: 'CRS') -> 'ndarray':
 # End _get_area function
 
 
-def _filter_on_exterior(geoms: 'ndarray', condition: EliminateConditionOption,
-                        crs: 'CRS', area_threshold: float,
-                        percent_threshold: float) -> 'ndarray':
-    """
-    Filter parts in a MultiPolygon based on Exterior Area of each Part,
-    only keep parts that meet the condition
-    """
-    mask = get_num_geometries(geoms) > 1
-    if not mask.any():
-        return geoms
-    if condition != EliminateConditionOption.AREA:
-        percent_threshold /= 100.
-    processed = []
-    filterer = EXTERIOR_PART_FILTER[condition]
-    for geom in geoms[mask]:
-        parts = get_geoms(geom)
-        keeps = filterer(
-            parts, crs=crs, area_threshold=area_threshold,
-            percent_threshold=percent_threshold)
-        processed.append(
-            MultiPolygon([part for part, truth in zip(parts, keeps) if truth]))
-    geoms[mask] = processed
-    return geoms
-# End _filter_on_exterior function
-
-
 def _by_area_int(geom: Polygon, *, crs: 'CRS', area_threshold: float, 
                  **kwargs) -> tuple[list[Polygon], 'ndarray']:
     """
@@ -191,6 +165,32 @@ def _by_area_or_percent_ext(geoms: 'ndarray', *, crs: 'CRS',
             (areas / nansum(areas)) >= percent_threshold)
     return _keeps_or_largest(areas=areas, keeps=keeps)
 # End _by_area_or_percent_ext function
+
+
+def _filter_on_exterior(geoms: 'ndarray', condition: EliminateConditionOption,
+                        crs: 'CRS', area_threshold: float,
+                        percent_threshold: float) -> 'ndarray':
+    """
+    Filter parts in a MultiPolygon based on Exterior Area of each Part,
+    only keep parts that meet the condition
+    """
+    mask = get_num_geometries(geoms) > 1
+    if not mask.any():
+        return geoms
+    if condition != EliminateConditionOption.AREA:
+        percent_threshold /= 100.
+    processed = []
+    filterer = EXTERIOR_PART_FILTER[condition]
+    for geom in geoms[mask]:
+        parts = get_geoms(geom)
+        keeps = filterer(
+            parts, crs=crs, area_threshold=area_threshold,
+            percent_threshold=percent_threshold)
+        processed.append(
+            MultiPolygon([part for part, truth in zip(parts, keeps) if truth]))
+    geoms[mask] = processed
+    return geoms
+# End _filter_on_exterior function
 
 
 def depart_polygons(geoms: 'ndarray', *, condition: EliminateConditionOption,
