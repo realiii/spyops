@@ -46,6 +46,20 @@ def _get_interior_areas(geom: Polygon, crs: 'CRS') \
 # End _get_interior_areas function
 
 
+def _get_area(geoms: list[Polygon], crs: 'CRS') -> 'ndarray':
+    """
+    Get Area from Polygon Geometries, units of CRS if projected otherwise
+    in units of square metres
+    """
+    geoms = orient_polygons(geoms)
+    if crs.is_projected:
+        return area(geoms)
+    geod = get_geod(crs, 'calculate geodesic area')
+    return array([geod.geometry_area_perimeter(geom)[0]
+                  for geom in geoms], dtype=float)
+# End _get_area function
+
+
 def _filter_on_exterior(geoms: 'ndarray', condition: EliminateConditionOption,
                         crs: 'CRS', area_threshold: float,
                         percent_threshold: float) -> 'ndarray':
@@ -70,20 +84,6 @@ def _filter_on_exterior(geoms: 'ndarray', condition: EliminateConditionOption,
     geoms[mask] = processed
     return geoms
 # End _filter_on_exterior function
-
-
-def _get_area(geoms: list[Polygon], crs: 'CRS') -> 'ndarray':
-    """
-    Get Area from Polygon Geometries, units of CRS if projected otherwise
-    in units of square metres
-    """
-    geoms = orient_polygons(geoms)
-    if crs.is_projected:
-        return area(geoms)
-    geod = get_geod(crs, 'calculate geodesic area')
-    return array([geod.geometry_area_perimeter(geom)[0]
-                  for geom in geoms], dtype=float)
-# End _get_area function
 
 
 def _by_area_int(geom: Polygon, *, crs: 'CRS', area_threshold: float, 
