@@ -16,6 +16,9 @@ pytestmark = [mark.geometry]
 
 
 class TestGetExteriorAreas:
+    """
+    Test get exterior areas
+    """
     def test_get_exterior_areas_projected(self):
         """
         Test exterior areas in projected coordinate units, excluding holes
