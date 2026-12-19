@@ -13,7 +13,7 @@ from spyops.geometry.depart import (
     _by_area_and_percent_ext, _by_area_and_percent_int, _by_area_ext,
     _by_area_int, _by_area_or_percent_ext, _by_area_or_percent_int,
     _by_percent_ext, _by_percent_int, _filter_on_exterior, _get_area,
-    _get_exterior_areas, _get_interior_areas)
+    _get_exterior_areas, _get_interior_areas, depart_polygons)
 from spyops.shared.enumeration import EliminateConditionOption
 
 
@@ -326,6 +326,102 @@ class TestFilterOnExterior:
         assert result is geoms
     # End test_filter_without_multipart_geometry method
 # End TestFilterOnExterior class
+
+
+class TestDepartPolygons:
+    """
+    Test removing polygon interior parts
+    """
+    @staticmethod
+    def _geometry():
+        return Polygon([(0, 0), (0, 10), (10, 10), (10, 0)], holes=[
+            [(1, 1), (1, 3), (3, 3), (3, 1)],
+            [(5, 5), (5, 8), (8, 8), (8, 5)]])
+    # End _geometry method
+
+    @staticmethod
+    def _expected_geometry(holes):
+        return Polygon([(0, 0), (0, 10), (10, 10), (10, 0)], holes=holes)
+    # End _expected_geometry method
+
+    @mark.parametrize(
+        'condition, area_threshold, percent_threshold', [
+            (EliminateConditionOption.AREA, 6., 0.),
+            (EliminateConditionOption.PERCENT, 0., 5.),
+            (EliminateConditionOption.AREA_AND_PERCENT, 6., 8.),
+            (EliminateConditionOption.AREA_OR_PERCENT, 10., 5.)])
+    def test_depart_polygons_filters_interiors(
+            self, condition, area_threshold, percent_threshold):
+        """
+        Test filtering interior parts using each eliminate condition
+        """
+        geometries = array([self._geometry()], dtype=object)
+        result = depart_polygons(
+            geometries, condition=condition, crs=CRS.from_epsg(3857),
+            area_threshold=area_threshold,
+            percent_threshold=percent_threshold)
+        expected = self._expected_geometry([
+            [(5, 5), (5, 8), (8, 8), (8, 5)]])
+        assert result is geometries
+        assert result[0] == expected
+    # End test_depart_polygons_filters_interiors method
+
+    def test_depart_polygons_removes_all_interiors(self):
+        """
+        Test removing every interior part
+        """
+        geometries = array([self._geometry()], dtype=object)
+        result = depart_polygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=10.,
+            percent_threshold=0.)
+        assert result[0] == self._expected_geometry([])
+    # End test_depart_polygons_removes_all_interiors method
+
+    def test_depart_polygons_keeps_all_interiors(self):
+        """
+        Test retaining every interior part
+        """
+        geom = self._geometry()
+        geometries = array([geom], dtype=object)
+        result = depart_polygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=0.,
+            percent_threshold=0.)
+        assert result[0] is geom
+    # End test_depart_polygons_keeps_all_interiors method
+
+    def test_depart_polygons_without_interiors(self):
+        """
+        Test leaving polygons without interiors unchanged
+        """
+        geom = self._expected_geometry([])
+        geometries = array([geom], dtype=object)
+        result = depart_polygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=10.,
+            percent_threshold=0.)
+        assert result is geometries
+        assert result[0] is geom
+    # End test_depart_polygons_without_interiors method
+
+    def test_depart_polygons_preserves_polygons_without_interiors(self):
+        """
+        Test modifying polygons with interiors without changing other items
+        """
+        unchanged = self._expected_geometry([])
+        geometries = array([unchanged, self._geometry()], dtype=object)
+        result = depart_polygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=6.,
+            percent_threshold=0.)
+        expected = self._expected_geometry([
+            [(5, 5), (5, 8), (8, 8), (8, 5)]])
+        assert result is geometries
+        assert result[0] is unchanged
+        assert result[1] == expected
+    # End test_depart_polygons_preserves_polygons_without_interiors method
+# End TestDepartPolygons class
 
 
 if __name__ == '__main__':  # pragma: no cover
