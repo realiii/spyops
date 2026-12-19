@@ -13,7 +13,8 @@ from spyops.geometry.depart import (
     _by_area_and_percent_ext, _by_area_and_percent_int, _by_area_ext,
     _by_area_int, _by_area_or_percent_ext, _by_area_or_percent_int,
     _by_percent_ext, _by_percent_int, _filter_on_exterior, _get_area,
-    _get_exterior_areas, _get_interior_areas, depart_polygons)
+    _get_exterior_areas, _get_interior_areas, depart_multipolygons,
+    depart_polygons)
 from spyops.shared.enumeration import EliminateConditionOption
 
 
@@ -422,6 +423,60 @@ class TestDepartPolygons:
         assert result[1] == expected
     # End test_depart_polygons_preserves_polygons_without_interiors method
 # End TestDepartPolygons class
+
+
+class TestDepartMultipolygons:
+    """
+    Test removing parts from multipolygons
+    """
+    @staticmethod
+    def _contained_geometry():
+        return MultiPolygon([
+            Polygon([(0, 0), (0, 2), (2, 2), (2, 0)]),
+            Polygon([(10, 0), (10, 10), (20, 10), (20, 0)], holes=[
+                [(12, 2), (12, 4), (14, 4), (14, 2)],
+                [(15, 5), (15, 8), (18, 8), (18, 5)]])])
+    # End _contained_geometry method
+
+    def test_depart_multipolygons_filters_interiors_when_contained_only(self):
+        """
+        Test filtering contained parts without removing exterior parts
+        """
+        geom = self._contained_geometry()
+        geometries = array([geom], dtype=object)
+        result = depart_multipolygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=5.,
+            percent_threshold=0., contained_only=True)
+        expected = MultiPolygon([
+            Polygon([(0, 0), (0, 2), (2, 2), (2, 0)]),
+            Polygon([(10, 0), (10, 10), (20, 10), (20, 0)], holes=[
+                [(15, 5), (15, 8), (18, 8), (18, 5)]])])
+        assert result is not geometries
+        assert result[0] == expected
+        assert geometries[0] is geom
+    # End test_depart_multipolygons_filters_interiors_when_contained_only method
+
+    def test_depart_multipolygons_filters_exteriors_and_interiors(self):
+        """
+        Test filtering exterior and contained parts
+        """
+        small = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+        medium = Polygon([(10, 0), (10, 3), (13, 3), (13, 0)], holes=[
+            [(11, 1), (11, 2), (12, 2), (12, 1)]])
+        large = Polygon([(20, 0), (20, 4), (24, 4), (24, 0)], holes=[
+            [(20.5, 0.5), (20.5, 3.5), (23.5, 3.5), (23.5, 0.5)]])
+        geometries = array([MultiPolygon([small, medium, large])], dtype=object)
+        result = depart_multipolygons(
+            geometries, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=8.,
+            percent_threshold=0., contained_only=False)
+        expected = MultiPolygon([
+            Polygon([(10, 0), (10, 3), (13, 3), (13, 0)]),
+            large])
+        assert result[0] == expected
+    # End test_depart_multipolygons_filters_exteriors_and_interiors method
+# End TestDepartMultipolygons class
 
 
 if __name__ == '__main__':  # pragma: no cover
