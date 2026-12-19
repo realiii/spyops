@@ -63,9 +63,9 @@ def _segmentize_with_measures(geometry, max_segment_length, **kwargs):
 # End _segmentize_with_measures function
 
 
-def _segmentize_linestrings(geometries, *, max_segment_length: float,
-                            has_z: bool, has_m: bool,
-                            geom_cls: LINE_TYPE, **kwargs) -> 'ndarray':
+def segmentize_linestrings(geometries, *, max_segment_length: float,
+                           has_z: bool, has_m: bool,
+                           geom_cls: LINE_TYPE, **kwargs) -> 'ndarray':
     """
     Segmentize for LineStrings
     """
@@ -84,28 +84,28 @@ def _segmentize_linestrings(geometries, *, max_segment_length: float,
     # noinspection bad-argument-type
     return from_wkb([geom_cls(coordinates[b:e], srs_id=SRS_ID_WKB).wkb
                      for b, e in zip(ids[:-1], ids[1:])])
-# End _segmentize_linestrings function
+# End segmentize_linestrings function
 
 
-def _segmentize_multi_linestrings(geometries, *, max_segment_length: float,
-                                  has_z: bool, has_m: bool,
-                                  geom_cls: LINE_TYPE, **kwargs) -> 'ndarray':
+def segmentize_multi_linestrings(geometries, *, max_segment_length: float,
+                                 has_z: bool, has_m: bool,
+                                 geom_cls: LINE_TYPE, **kwargs) -> 'ndarray':
     """
     Segmentize for MultiLineStrings
     """
     geoms = []
     for geometry in geometries:
-        lines = _segmentize_linestrings(
+        lines = segmentize_linestrings(
             get_geoms_iter(geometry), max_segment_length=max_segment_length,
             has_z=has_z, has_m=has_m, geom_cls=geom_cls, **kwargs)
         geoms.append(MultiLineString(lines.tolist()))
     return asarray(geoms, dtype=object)
-# End _segmentize_multi_linestrings function
+# End segmentize_multi_linestrings function
 
 
-def _segmentize_polygons(geometries, *, max_segment_length: float,
-                         has_z: bool, has_m: bool,
-                         geom_cls: POLY_TYPE, **kwargs) -> 'ndarray':
+def segmentize_polygons(geometries, *, max_segment_length: float,
+                        has_z: bool, has_m: bool,
+                        geom_cls: POLY_TYPE, **kwargs) -> 'ndarray':
     """
     Segmentize for Polygons
     """
@@ -134,30 +134,30 @@ def _segmentize_polygons(geometries, *, max_segment_length: float,
                 srs_id=SRS_ID_WKB).wkb)
     # noinspection bad-argument-type
     return from_wkb(polygons)
-# End _segmentize_polygons function
+# End segmentize_polygons function
 
 
-def _segmentize_multi_polygons(geometries, *, max_segment_length: float,
-                               has_z: bool, has_m: bool,
-                               geom_cls: POLY_TYPE, **kwargs) -> 'ndarray':
+def segmentize_multi_polygons(geometries, *, max_segment_length: float,
+                              has_z: bool, has_m: bool,
+                              geom_cls: POLY_TYPE, **kwargs) -> 'ndarray':
     """
     Segmentize for Multi Polygons
     """
     geoms = []
     for geometry in geometries:
-        polys = _segmentize_polygons(
+        polys = segmentize_polygons(
             get_geoms_iter(geometry), max_segment_length=max_segment_length,
             has_z=has_z, has_m=has_m, geom_cls=geom_cls, **kwargs)
         geoms.append(MultiPolygon(polys))
     return asarray(geoms, dtype=object)
-# End _segmentize_multi_polygons function
+# End segmentize_multi_polygons function
 
 
 GEOMETRY_SEGMENTIZE: dict[str, Callable] = {
-    ShapeType.linestring: _segmentize_linestrings,
-    ShapeType.multi_linestring: _segmentize_multi_linestrings,
-    ShapeType.polygon: _segmentize_polygons,
-    ShapeType.multi_polygon: _segmentize_multi_polygons,
+    ShapeType.linestring: segmentize_linestrings,
+    ShapeType.multi_linestring: segmentize_multi_linestrings,
+    ShapeType.polygon: segmentize_polygons,
+    ShapeType.multi_polygon: segmentize_multi_polygons,
 }
 
 

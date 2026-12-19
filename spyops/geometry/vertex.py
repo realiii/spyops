@@ -30,7 +30,7 @@ def get_midpoints(lines: Union['ndarray', list['LineString']]) -> 'ndarray':
 # End get_midpoints function
 
 
-def _vertices_points(features: list[tuple], **kwargs) \
+def vertices_points(features: list[tuple], **kwargs) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from Points
@@ -41,10 +41,10 @@ def _vertices_points(features: list[tuple], **kwargs) \
             continue
         vertices[fid].append(pt)
     return vertices
-# End _vertices_point function
+# End vertices_points function
 
 
-def _vertices_multi_points(features: list[tuple], getter: itemgetter) \
+def vertices_multi_points(features: list[tuple], getter: itemgetter) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from MultiPoints
@@ -55,10 +55,10 @@ def _vertices_multi_points(features: list[tuple], getter: itemgetter) \
             continue
         vertices[fid].extend(getter(multi.points))
     return vertices
-# End _vertices_multi_points function
+# End vertices_multi_points function
 
 
-def _vertices_linestrings(features: list[tuple], getter: itemgetter) \
+def vertices_linestrings(features: list[tuple], getter: itemgetter) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from LineStrings
@@ -69,10 +69,10 @@ def _vertices_linestrings(features: list[tuple], getter: itemgetter) \
             continue
         vertices[fid].extend(getter(line.points))
     return vertices
-# End _vertices_linestrings function
+# End vertices_linestrings function
 
 
-def _vertices_multi_linestrings(features: list[tuple], getter: itemgetter) \
+def vertices_multi_linestrings(features: list[tuple], getter: itemgetter) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from MultiLineStrings
@@ -86,10 +86,10 @@ def _vertices_multi_linestrings(features: list[tuple], getter: itemgetter) \
                 continue
             vertices[fid].extend(getter(line.points))
     return vertices
-# End _vertices_multi_linestrings function
+# End vertices_multi_linestrings function
 
 
-def _vertices_polygons(features: list[tuple], getter: itemgetter) \
+def vertices_polygons(features: list[tuple], getter: itemgetter) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from Polygons
@@ -103,10 +103,10 @@ def _vertices_polygons(features: list[tuple], getter: itemgetter) \
                 continue
             vertices[fid].extend(getter(ring.points))
     return vertices
-# End _vertices_polygons function
+# End vertices_polygons function
 
 
-def _vertices_multi_polygons(features: list[tuple], getter: itemgetter) \
+def vertices_multi_polygons(features: list[tuple], getter: itemgetter) \
         -> defaultdict[int, list[POINT]]:
     """
     Vertices from MultiPolygons
@@ -123,7 +123,7 @@ def _vertices_multi_polygons(features: list[tuple], getter: itemgetter) \
                     continue
                 vertices[fid].extend(getter(ring.points))
     return vertices
-# End _vertices_multi_polygons function
+# End vertices_multi_polygons function
 
 
 def _middle_multi_linear(features: list[tuple], *, has_z: bool, has_m: bool,
@@ -248,18 +248,18 @@ def _rings_to_lines(features: list[tuple], has_z: bool, has_m: bool,
 
 _ALL_GETTER = itemgetter(slice(None))
 all_vertices_multi_points = partial(
-    _vertices_multi_points, getter=_ALL_GETTER)
+    vertices_multi_points, getter=_ALL_GETTER)
 all_vertices_linestrings = partial(
-    _vertices_linestrings, getter=_ALL_GETTER)
+    vertices_linestrings, getter=_ALL_GETTER)
 all_vertices_multi_linestrings = partial(
-    _vertices_multi_linestrings, getter=_ALL_GETTER)
+    vertices_multi_linestrings, getter=_ALL_GETTER)
 all_vertices_polygons = partial(
-    _vertices_polygons, getter=_ALL_GETTER)
+    vertices_polygons, getter=_ALL_GETTER)
 all_vertices_multi_polygons = partial(
-    _vertices_multi_polygons, getter=_ALL_GETTER)
+    vertices_multi_polygons, getter=_ALL_GETTER)
 
 GEOMETRY_VERTICES_ALL: dict[str, Callable] = {
-    ShapeType.point: _vertices_points,
+    ShapeType.point: vertices_points,
     ShapeType.multi_point: all_vertices_multi_points,
     ShapeType.linestring: all_vertices_linestrings,
     ShapeType.multi_linestring: all_vertices_multi_linestrings,
@@ -269,18 +269,18 @@ GEOMETRY_VERTICES_ALL: dict[str, Callable] = {
 
 _START_GETTER = itemgetter(slice(0, 1))
 start_vertices_multi_points = partial(
-    _vertices_multi_points, getter=_START_GETTER)
+    vertices_multi_points, getter=_START_GETTER)
 start_vertices_linestrings = partial(
-    _vertices_linestrings, getter=_START_GETTER)
+    vertices_linestrings, getter=_START_GETTER)
 start_vertices_multi_linestrings = partial(
-    _vertices_multi_linestrings, getter=_START_GETTER)
+    vertices_multi_linestrings, getter=_START_GETTER)
 start_vertices_polygons = partial(
-    _vertices_polygons, getter=_START_GETTER)
+    vertices_polygons, getter=_START_GETTER)
 start_vertices_multi_polygons = partial(
-    _vertices_multi_polygons, getter=_START_GETTER)
+    vertices_multi_polygons, getter=_START_GETTER)
 
 GEOMETRY_VERTICES_START: dict[str, Callable] = {
-    ShapeType.point: _vertices_points,
+    ShapeType.point: vertices_points,
     ShapeType.multi_point: start_vertices_multi_points,
     ShapeType.linestring: start_vertices_linestrings,
     ShapeType.multi_linestring: start_vertices_multi_linestrings,
@@ -290,18 +290,18 @@ GEOMETRY_VERTICES_START: dict[str, Callable] = {
 
 _END_GETTER = itemgetter(slice(-1, None))
 end_vertices_multi_points = partial(
-    _vertices_multi_points, getter=_END_GETTER)
+    vertices_multi_points, getter=_END_GETTER)
 end_vertices_linestrings = partial(
-    _vertices_linestrings, getter=_END_GETTER)
+    vertices_linestrings, getter=_END_GETTER)
 end_vertices_multi_linestrings = partial(
-    _vertices_multi_linestrings, getter=_END_GETTER)
+    vertices_multi_linestrings, getter=_END_GETTER)
 end_vertices_polygons = partial(
-    _vertices_polygons, getter=_END_GETTER)
+    vertices_polygons, getter=_END_GETTER)
 end_vertices_multi_polygons = partial(
-    _vertices_multi_polygons, getter=_END_GETTER)
+    vertices_multi_polygons, getter=_END_GETTER)
 
 GEOMETRY_VERTICES_END: dict[str, Callable] = {
-    ShapeType.point: _vertices_points,
+    ShapeType.point: vertices_points,
     ShapeType.multi_point: end_vertices_multi_points,
     ShapeType.linestring: end_vertices_linestrings,
     ShapeType.multi_linestring: end_vertices_multi_linestrings,
@@ -311,18 +311,18 @@ GEOMETRY_VERTICES_END: dict[str, Callable] = {
 
 _BOTH_ENDS_GETTER = itemgetter(0, -1)
 both_ends_vertices_multi_points = partial(
-    _vertices_multi_points, getter=_BOTH_ENDS_GETTER)
+    vertices_multi_points, getter=_BOTH_ENDS_GETTER)
 both_ends_vertices_linestrings = partial(
-    _vertices_linestrings, getter=_BOTH_ENDS_GETTER)
+    vertices_linestrings, getter=_BOTH_ENDS_GETTER)
 both_ends_vertices_multi_linestrings = partial(
-    _vertices_multi_linestrings, getter=_BOTH_ENDS_GETTER)
+    vertices_multi_linestrings, getter=_BOTH_ENDS_GETTER)
 both_ends_vertices_polygons = partial(
-    _vertices_polygons, getter=_BOTH_ENDS_GETTER)
+    vertices_polygons, getter=_BOTH_ENDS_GETTER)
 both_ends_vertices_multi_polygons = partial(
-    _vertices_multi_polygons, getter=_BOTH_ENDS_GETTER)
+    vertices_multi_polygons, getter=_BOTH_ENDS_GETTER)
 
 GEOMETRY_VERTICES_BOTH_ENDS: dict[str, Callable] = {
-    ShapeType.point: _vertices_points,
+    ShapeType.point: vertices_points,
     ShapeType.multi_point: both_ends_vertices_multi_points,
     ShapeType.linestring: both_ends_vertices_linestrings,
     ShapeType.multi_linestring: both_ends_vertices_multi_linestrings,
@@ -331,7 +331,7 @@ GEOMETRY_VERTICES_BOTH_ENDS: dict[str, Callable] = {
 }
 
 GEOMETRY_VERTICES_MIDDLE: dict[str, Callable] = {
-    ShapeType.point: _vertices_points,
+    ShapeType.point: vertices_points,
     ShapeType.multi_point: middle_multi_points,
     ShapeType.linestring: middle_linestrings,
     ShapeType.multi_linestring: middle_multi_linestrings,

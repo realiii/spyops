@@ -112,9 +112,9 @@ def _rebuild_coordinates(geoms: 'ndarray', lookup: dict[float, 'ndarray'],
 # End _rebuild_coordinates function
 
 
-def _simplify_linestrings(geoms: list, *, tolerance: float,
-                          preserve_topology: bool, has_z: bool,
-                          **kwargs) -> 'ndarray':
+def simplify_linestrings(geoms: list, *, tolerance: float,
+                         preserve_topology: bool, has_z: bool,
+                         **kwargs) -> 'ndarray':
     """
     Simplify LineStrings that have Measures
     """
@@ -131,12 +131,12 @@ def _simplify_linestrings(geoms: list, *, tolerance: float,
     geoms = [cls_geom(coords[b:e], srs_id=SRS_ID_WKB)
              for b, e in zip(ids[:-1], ids[1:])]
     return fix_geometries(geoms)
-# End _simplify_linestrings function
+# End simplify_linestrings function
 
 
-def _simplify_multi_linestrings(geoms: list, *, tolerance: float,
-                                preserve_topology: bool, has_z: bool,
-                                **kwargs) -> 'ndarray':
+def simplify_multi_linestrings(geoms: list, *, tolerance: float,
+                               preserve_topology: bool, has_z: bool,
+                               **kwargs) -> 'ndarray':
     """
     Simplify MultiLineStrings that have Measures
     """
@@ -144,12 +144,12 @@ def _simplify_multi_linestrings(geoms: list, *, tolerance: float,
         geoms, tolerance=tolerance, preserve_topology=preserve_topology,
         shape_type=ShapeType.multi_linestring, has_z=has_z,
         getter=get_geoms_iter, **kwargs)
-# End _simplify_multi_linestrings function
+# End simplify_multi_linestrings function
 
 
-def _simplify_polygons(geoms: list, *, tolerance: float,
-                       preserve_topology: bool, has_z: bool,
-                       **kwargs) -> 'ndarray':
+def simplify_polygons(geoms: list, *, tolerance: float,
+                      preserve_topology: bool, has_z: bool,
+                      **kwargs) -> 'ndarray':
     """
     Simplify Polygons that have Measures
     """
@@ -157,12 +157,12 @@ def _simplify_polygons(geoms: list, *, tolerance: float,
         geoms, tolerance=tolerance, preserve_topology=preserve_topology,
         shape_type=ShapeType.polygon, has_z=has_z, getter=get_rings,
         **kwargs)
-# End _simplify_polygons function
+# End simplify_polygons function
 
 
-def _simplify_multi_polygons(geoms: list, *, tolerance: float,
-                             preserve_topology: bool, has_z: bool,
-                             **kwargs) -> 'ndarray':
+def simplify_multi_polygons(geoms: list, *, tolerance: float,
+                            preserve_topology: bool, has_z: bool,
+                            **kwargs) -> 'ndarray':
     """
     Simplify MultiPolygons that have Measures
     """
@@ -195,7 +195,7 @@ def _simplify_multi_polygons(geoms: list, *, tolerance: float,
         polygons.append(cls_geom(poly_coords, srs_id=SRS_ID_WKB))
         poly_coords.clear()
     return fix_geometries(polygons)
-# End _simplify_multi_polygons function
+# End simplify_multi_polygons function
 
 
 def _simplify_groups(geoms: list, *, tolerance: float,
@@ -228,10 +228,10 @@ def _simplify_groups(geoms: list, *, tolerance: float,
 
 
 GEOMETRY_SIMPLIFY: dict[str, Callable] = {
-    ShapeType.linestring: _simplify_linestrings,
-    ShapeType.multi_linestring: _simplify_multi_linestrings,
-    ShapeType.polygon: _simplify_polygons,
-    ShapeType.multi_polygon: _simplify_multi_polygons,
+    ShapeType.linestring: simplify_linestrings,
+    ShapeType.multi_linestring: simplify_multi_linestrings,
+    ShapeType.polygon: simplify_polygons,
+    ShapeType.multi_polygon: simplify_multi_polygons,
 }
 
 

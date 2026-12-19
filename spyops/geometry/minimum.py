@@ -62,7 +62,7 @@ minimum_rotated_rectangle_width = frompyfunc(
     _minimum_rotated_rectangle_width, 1, 1)
 
 
-def _rectangle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
+def rectangle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
     """
     Rectangle Width (shorter side) and Length (longer side) in units of the
     geometry and Orientation in degrees measured clockwise from north along
@@ -87,20 +87,20 @@ def _rectangle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
         (x, y), (other_x, other_y) = sorted(points, key=itemgetter(1))
         wlo.append((width, length, _angle_continuous(other_x - x, other_y - y)))
     return wlo
-# End _rectangle_attributes function
+# End rectangle_attributes function
 
 
-def _circle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
+def circle_attributes(geoms: 'ndarray') -> list[tuple[float, float, float]]:
     """
     Circle Diameter reported as Width and Length in units of the geometry.
     Orientation is 0.
     """
-    wlo = _convex_hull_attributes(geoms)
+    wlo = convex_hull_attributes(geoms)
     return [(length, length, 0.) for _, length, _ in wlo]
-# End _rectangle_attributes function
+# End rectangle_attributes function
 
 
-def _convex_hull_attributes(geoms: 'ndarray') \
+def convex_hull_attributes(geoms: 'ndarray') \
         -> list[tuple[float, float, float]]:
     """
     Convex Hull Width (shortest antipodal distance) and Length (longest
@@ -126,7 +126,7 @@ def _convex_hull_attributes(geoms: 'ndarray') \
         (x, y), (other_x, other_y) = sorted(points, key=itemgetter(1))
         wlo.append((width, length, _angle_continuous(other_x - x, other_y - y)))
     return wlo
-# End _convex_hull_attributes function
+# End convex_hull_attributes function
 
 
 def _angle_continuous(x_coord: float, y_coord: float) -> float:
@@ -224,11 +224,11 @@ GEOMETRY_MINIMUM: dict[MinimumGeometryOption, Callable] = {
 
 
 GEOMETRY_MINIMUM_ATTRS: dict[MinimumGeometryOption, Callable] = {
-    MinimumGeometryOption.RECTANGLE_BY_AREA: _rectangle_attributes,
-    MinimumGeometryOption.RECTANGLE_BY_WIDTH: _rectangle_attributes,
-    MinimumGeometryOption.CONVEX_HULL: _convex_hull_attributes,
-    MinimumGeometryOption.CIRCLE: _circle_attributes,
-    MinimumGeometryOption.ENVELOPE: _rectangle_attributes,
+    MinimumGeometryOption.RECTANGLE_BY_AREA: rectangle_attributes,
+    MinimumGeometryOption.RECTANGLE_BY_WIDTH: rectangle_attributes,
+    MinimumGeometryOption.CONVEX_HULL: convex_hull_attributes,
+    MinimumGeometryOption.CIRCLE: circle_attributes,
+    MinimumGeometryOption.ENVELOPE: rectangle_attributes,
 }
 
 

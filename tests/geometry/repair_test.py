@@ -20,8 +20,8 @@ from shapely.io import from_wkb
 from shapely.predicates import is_empty, is_valid, is_valid_reason
 
 from spyops.geometry.repair import (
-    _repair_linestrings, _repair_multi_points, _repair_points, _repair_polygons,
-    _repair_multi_linestrings, _repair_multi_polygons,
+    repair_linestrings, repair_multi_points, repair_points, repair_polygons,
+    repair_multi_linestrings, repair_multi_polygons,
     repair_feature_class_geometry)
 from spyops.geometry.format import to_shapely
 from spyops.geometry.wa.valid import make_valid_structure
@@ -339,7 +339,7 @@ def test_repair_points():
     assert is_empty(geometries).tolist() == [True, False, True]
     ids = array([fid for _, fid in features], dtype=int)
     deletes = []
-    _repair_points(geometries, ids=ids, deletes=deletes)
+    repair_points(geometries, ids=ids, deletes=deletes)
     assert deletes == [1, 3]
 # End test_repair_point function
 
@@ -378,7 +378,7 @@ def test_repair_multipoints(has_m):
     deletes = []
     empties = []
     updates = []
-    _repair_multi_points(
+    repair_multi_points(
         geometries, ids=ids, updates=updates, deletes=deletes,
         empties=empties, has_m=has_m)
     assert deletes == [2, 5]
@@ -442,7 +442,7 @@ def test_repair_linestrings(has_m):
     deletes = []
     empties = []
     updates = []
-    _repair_linestrings(
+    repair_linestrings(
         geometries, ids=ids, updates=updates, deletes=deletes,
         empties=empties, has_m=has_m)
     assert deletes == [2]
@@ -566,7 +566,7 @@ def test_repair_polygons(has_m):
     deletes = []
     empties = []
     updates = []
-    _repair_polygons(geometries, ids, deletes=deletes, empties=empties, updates=updates, has_m=has_m)
+    repair_polygons(geometries, ids, deletes=deletes, empties=empties, updates=updates, has_m=has_m)
     assert deletes == [2, 11]
     assert set(empties) == {1, 5, 6, 7, 12}
     ids, polys = zip(*updates)
@@ -621,7 +621,7 @@ def test_repair_multi_linestrings(has_m):
     deletes = []
     empties = []
     updates = []
-    _repair_multi_linestrings(
+    repair_multi_linestrings(
         geometries, ids=ids, updates=updates, deletes=deletes,
         empties=empties, has_m=has_m)
     assert not deletes
@@ -721,8 +721,8 @@ def test_repair_multi_polygons(has_m):
     deletes = []
     empties = []
     updates = []
-    _repair_multi_polygons(geometries, ids, deletes=deletes, empties=empties,
-                           updates=updates, has_m=has_m)
+    repair_multi_polygons(geometries, ids, deletes=deletes, empties=empties,
+                          updates=updates, has_m=has_m)
     assert not deletes
     assert not empties
     ids, multi = updates[0]
