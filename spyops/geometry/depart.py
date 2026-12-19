@@ -207,7 +207,7 @@ def depart_polygons(geoms: 'ndarray', *, condition: EliminateConditionOption,
         exterior_areas = ones_like(geometries, dtype=float)
     else:
         percent_threshold /= 100.
-        _, exterior_areas = _get_exterior_areas(geometries, crs)
+        exterior_areas = _get_exterior_areas(geometries, crs)
     processed = []
     filterer = INTERIOR_PART_FILTER[condition]
     for geom, ext_area in zip(geometries, exterior_areas):
