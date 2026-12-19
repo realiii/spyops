@@ -10,8 +10,10 @@ from pytest import approx, mark
 from shapely import Polygon
 
 from spyops.geometry.depart import (
-    _by_area_and_percent_int, _by_area_int, _by_area_or_percent_int,
-    _by_percent_int, _get_area, _get_exterior_areas, _get_interior_areas)
+    _by_area_and_percent_ext, _by_area_and_percent_int, _by_area_ext,
+    _by_area_int, _by_area_or_percent_ext, _by_area_or_percent_int,
+    _by_percent_ext, _by_percent_int, _get_area, _get_exterior_areas,
+    _get_interior_areas)
 
 
 pytestmark = [mark.geometry]
@@ -185,6 +187,79 @@ class TestInteriorFilters:
         assert keeps.tolist() == [True, True]
     # End test_by_area_or_percent_int method
 # End TestInteriorFilters class
+
+
+class TestExteriorFilters:
+    """
+    Test filters for exterior areas
+    """
+    @staticmethod
+    def _geometries():
+        return array([
+            Polygon([(0, 0), (0, 2), (2, 2), (2, 0)]),
+            Polygon([(0, 0), (0, 3), (3, 3), (3, 0)]),
+            Polygon([(0, 0), (0, 4), (4, 4), (4, 0)])], dtype=object)
+    # End _geometries method
+
+    @mark.parametrize('area_threshold, expected', [
+        (8., [False, True, True]),
+        (20., [False, False, True])])
+    def test_by_area_ext(self, area_threshold, expected):
+        """
+        Test filtering exterior areas by area threshold
+        """
+        geoms = self._geometries()
+        crs = CRS.from_epsg(3857)
+        keeps = _by_area_ext(geoms, crs=crs, area_threshold=area_threshold)
+        assert keeps.tolist() == expected
+    # End test_by_area_ext method
+
+    @mark.parametrize('percent_threshold, expected', [
+        (.3, [False, True, True]),
+        (.6, [False, False, True])])
+    def test_by_percent_ext(self, percent_threshold, expected):
+        """
+        Test filtering exterior areas by percentage threshold
+        """
+        geoms = self._geometries()
+        crs = CRS.from_epsg(3857)
+        keeps = _by_percent_ext(
+            geoms, crs=crs, percent_threshold=percent_threshold)
+        assert keeps.tolist() == expected
+    # End test_by_percent_ext method
+
+    @mark.parametrize('area_threshold, percent_threshold, expected', [
+        (8., .5, [False, False, True]),
+        (20., .6, [False, False, True])])
+    def test_by_area_and_percent_ext(
+            self, area_threshold, percent_threshold, expected):
+        """
+        Test filtering exterior areas by both thresholds
+        """
+        geoms = self._geometries()
+        crs = CRS.from_epsg(3857)
+        keeps = _by_area_and_percent_ext(
+            geoms, crs=crs, area_threshold=area_threshold,
+            percent_threshold=percent_threshold)
+        assert keeps.tolist() == expected
+    # End test_by_area_and_percent_ext method
+
+    @mark.parametrize('area_threshold, percent_threshold, expected', [
+        (8., .5, [False, True, True]),
+        (20., .6, [False, False, True])])
+    def test_by_area_or_percent_ext(
+            self, area_threshold, percent_threshold, expected):
+        """
+        Test filtering exterior areas by either threshold
+        """
+        geoms = self._geometries()
+        crs = CRS.from_epsg(3857)
+        keeps = _by_area_or_percent_ext(
+            geoms, crs=crs, area_threshold=area_threshold,
+            percent_threshold=percent_threshold)
+        assert keeps.tolist() == expected
+    # End test_by_area_or_percent_ext method
+# End TestExteriorFilters class
 
 
 if __name__ == '__main__':  # pragma: no cover
