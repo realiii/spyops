@@ -109,16 +109,6 @@ def _by_area_or_percent_int(geom: Polygon, *, crs: 'CRS', exterior_area: float,
 # End _by_area_or_percent_int function
 
 
-def _keeps_or_largest(areas: 'ndarray', keeps: 'ndarray') -> 'ndarray':
-    """
-    Return keeps if any truth, otherwise return truth for largest polygon(s)
-    """
-    if keeps.any():
-        return keeps
-    return areas == nanmax(areas)
-# End _keeps_or_largest function
-
-
 def _by_area_ext(geoms: 'ndarray', *, crs: 'CRS', area_threshold: float,
                  **kwargs) -> 'ndarray':
     """
@@ -165,6 +155,16 @@ def _by_area_or_percent_ext(geoms: 'ndarray', *, crs: 'CRS',
             (areas / nansum(areas)) >= percent_threshold)
     return _keeps_or_largest(areas=areas, keeps=keeps)
 # End _by_area_or_percent_ext function
+
+
+def _keeps_or_largest(areas: 'ndarray', keeps: 'ndarray') -> 'ndarray':
+    """
+    Return keeps if any truth, otherwise return truth for largest polygon(s)
+    """
+    if keeps.any():
+        return keeps
+    return areas == nanmax(areas)
+# End _keeps_or_largest function
 
 
 def _filter_on_exterior(geoms: 'ndarray', condition: EliminateConditionOption,
