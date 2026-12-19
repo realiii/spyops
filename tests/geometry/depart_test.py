@@ -9,7 +9,8 @@ from pyproj import CRS
 from pytest import approx, mark
 from shapely import Polygon
 
-from spyops.geometry.depart import _get_exterior_areas
+from spyops.geometry.depart import (
+    _get_exterior_areas, _get_interior_areas)
 
 
 pytestmark = [mark.geometry]
@@ -47,6 +48,48 @@ class TestGetExteriorAreas:
                 [12_308_778_361.469, 12_308_778_361.469])
     # End test_get_exterior_areas_geographic method
 # End TestGetExteriorAreas class
+
+
+class TestGetInteriorAreas:
+    """
+    Test get interior areas
+    """
+    def test_get_interior_areas_projected(self):
+        """
+        Test interior polygons and their areas in projected coordinate units
+        """
+        geom = Polygon([(0, 0), (0, 10), (10, 10), (10, 0)], holes=[
+            [(1, 1), (1, 3), (3, 3), (3, 1)],
+            [(5, 5), (5, 8), (8, 8), (8, 5)]])
+        interiors, areas = _get_interior_areas(geom, crs=CRS.from_epsg(3857))
+        assert interiors == [
+            Polygon([(1, 1), (1, 3), (3, 3), (3, 1)]),
+            Polygon([(5, 5), (5, 8), (8, 8), (8, 5)])]
+        assert approx(areas.tolist(), abs=0.001) == [4., 9.]
+    # End test_get_interior_areas_projected method
+
+    def test_get_interior_areas_geographic(self):
+        """
+        Test interior area in square metres for a geographic CRS
+        """
+        geom = Polygon([(0, 0), (0, 1), (1, 1), (1, 0)],
+                       holes=[[(0.2, 0.2), (0.2, 0.8), (0.8, 0.8), (0.8, 0.2)]])
+        interiors, areas = _get_interior_areas(geom, crs=CRS.from_epsg(4326))
+        assert interiors == [
+            Polygon([(0.2, 0.2), (0.2, 0.8), (0.8, 0.8), (0.8, 0.2)])]
+        assert approx(areas.tolist(), abs=1.) == [4_431_122_789.055]
+    # End test_get_interior_areas_geographic method
+
+    def test_get_interior_areas_without_interiors(self):
+        """
+        Test a polygon without interior rings
+        """
+        geom = Polygon([(0, 0), (0, 10), (10, 10), (10, 0)])
+        interiors, areas = _get_interior_areas(geom, crs=CRS.from_epsg(3857))
+        assert interiors == []
+        assert areas.tolist() == []
+    # End test_get_interior_areas_without_interiors method
+# End TestGetInteriorAreas class
 
 
 if __name__ == '__main__':  # pragma: no cover
