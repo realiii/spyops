@@ -7,13 +7,14 @@ Tests for Geometry De-part Module
 from numpy import array
 from pyproj import CRS
 from pytest import approx, mark
-from shapely import Polygon
+from shapely import MultiPolygon, Polygon
 
 from spyops.geometry.depart import (
     _by_area_and_percent_ext, _by_area_and_percent_int, _by_area_ext,
     _by_area_int, _by_area_or_percent_ext, _by_area_or_percent_int,
-    _by_percent_ext, _by_percent_int, _get_area, _get_exterior_areas,
-    _get_interior_areas)
+    _by_percent_ext, _by_percent_int, _filter_on_exterior, _get_area,
+    _get_exterior_areas, _get_interior_areas)
+from spyops.shared.enumeration import EliminateConditionOption
 
 
 pytestmark = [mark.geometry]
@@ -260,6 +261,71 @@ class TestExteriorFilters:
         assert keeps.tolist() == expected
     # End test_by_area_or_percent_ext method
 # End TestExteriorFilters class
+
+
+class TestFilterOnExterior:
+    """
+    Test filtering MultiPolygon parts by exterior area
+    """
+    @staticmethod
+    def _geometries():
+        parts = [
+            Polygon([(0, 0), (0, 2), (2, 2), (2, 0)]),
+            Polygon([(10, 0), (10, 3), (13, 3), (13, 0)]),
+            Polygon([(20, 0), (20, 4), (24, 4), (24, 0)])]
+        return parts, array([
+            MultiPolygon(parts),
+            MultiPolygon([Polygon([(30, 0), (30, 2), (32, 2), (32, 0)])])],
+            dtype=object)
+    # End _geometries method
+
+    @mark.parametrize(
+        'condition, area_threshold, percent_threshold, expected', [
+            (EliminateConditionOption.AREA, 8., 0., [1, 2]),
+            (EliminateConditionOption.PERCENT, 0., 50., [2]),
+            (EliminateConditionOption.AREA_AND_PERCENT, 8., 40., [2]),
+            (EliminateConditionOption.AREA_OR_PERCENT, 15., 30., [1, 2])])
+    def test_filter_conditions(self, condition, area_threshold, percent_threshold, expected):
+        """
+        Test filtering exterior parts for each eliminate condition
+        """
+        parts, geoms = self._geometries()
+        unchanged = geoms[1]
+        result = _filter_on_exterior(
+            geoms, condition=condition, crs=CRS.from_epsg(3857),
+            area_threshold=area_threshold,
+            percent_threshold=percent_threshold)
+        assert result is geoms
+        assert result[0] == MultiPolygon([parts[index] for index in expected])
+        assert result[1] == unchanged
+    # End test_filter_conditions method
+
+    def test_filter_falls_back_to_largest_part(self):
+        """
+        Test retaining the largest exterior part when none meets the threshold
+        """
+        parts, geoms = self._geometries()
+        result = _filter_on_exterior(
+            geoms, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=20.,
+            percent_threshold=0.)
+        assert result[0] == MultiPolygon([parts[2]])
+    # End test_filter_falls_back_to_largest_part method
+
+    def test_filter_without_multipart_geometry(self):
+        """
+        Test returning the input unchanged when it has multipart polygons
+        with only one part.
+        """
+        geoms = array([MultiPolygon([
+            Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])])], dtype=object)
+        result = _filter_on_exterior(
+            geoms, condition=EliminateConditionOption.AREA,
+            crs=CRS.from_epsg(3857), area_threshold=1.,
+            percent_threshold=0.)
+        assert result is geoms
+    # End test_filter_without_multipart_geometry method
+# End TestFilterOnExterior class
 
 
 if __name__ == '__main__':  # pragma: no cover
