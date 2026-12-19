@@ -10,7 +10,7 @@ from pytest import approx, mark
 from shapely import Polygon
 
 from spyops.geometry.depart import (
-    _get_exterior_areas, _get_interior_areas)
+    _get_area, _get_exterior_areas, _get_interior_areas)
 
 
 pytestmark = [mark.geometry]
@@ -90,6 +90,32 @@ class TestGetInteriorAreas:
         assert areas.tolist() == []
     # End test_get_interior_areas_without_interiors method
 # End TestGetInteriorAreas class
+
+
+class TestGetArea:
+    """
+    Test get area
+    """
+    def test_get_area_projected(self):
+        """
+        Test areas in projected coordinate units
+        """
+        geometries = [
+            Polygon([(0, 0), (0, 10), (10, 10), (10, 0)]),
+            Polygon([(0, 0), (0, 20), (20, 20), (20, 0)])]
+        result = _get_area(geometries, crs=CRS.from_epsg(3857))
+        assert approx(result.tolist(), abs=0.001) == [100., 400.]
+    # End test_get_area_projected method
+
+    def test_get_area_geographic(self):
+        """
+        Test geodesic areas in square metres
+        """
+        geometries = [Polygon([(0, 0), (0, 1), (1, 1), (1, 0)])]
+        result = _get_area(geometries, crs=CRS.from_epsg(4326))
+        assert approx(result.tolist(), abs=1.) == [12_308_778_361.469]
+    # End test_get_area_geographic method
+# End TestGetArea class
 
 
 if __name__ == '__main__':  # pragma: no cover
