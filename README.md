@@ -54,6 +54,7 @@ MIT
 - added `geodetic_densify` (Management - Features)
 - added `bearing_distance_to_line` (Management - Features)
 - added `table_to_ellipse` (Management - Features)
+- added `eliminate_polygon_part` (Management - Generalization)
 
 ### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)
