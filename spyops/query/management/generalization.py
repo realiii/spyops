@@ -89,13 +89,6 @@ class QueryEliminatePolygonPart(BaseQuerySelect):
         return add_orig_fid(self.source)
     # End _get_unique_fields method
 
-    def _get_target_shape_type(self) -> ShapeType:
-        """
-        Get Target Shape Type
-        """
-        return self.source.shape_type
-    # End _get_target_shape_type method
-
     @property
     def select(self) -> str:
         """
