@@ -93,10 +93,10 @@ def eliminate_polygon_part(source: 'FeatureClass', target: 'FeatureClass',
     """
     Eliminate Polygon Part
 
-    Removes parts of polygons based on absolute area, percentage area, absolute
-    and percentage area, or absolute or percentage area.  When contained_only
-    is False and the source polygons are multipart then any polygon in multipart
-    may be removed.
+    Removes parts of polygons smaller than an absolute area, percentage area,
+    absolute and percentage area, or absolute or percentage area.  When
+    contained_only is False and the source polygons are multipart then any
+    polygon in multipart may be removed.
     """
     records = []
     area: float
