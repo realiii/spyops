@@ -114,6 +114,15 @@ class EliminateConditionOption(StrEnum):
 # End EliminateConditionOption class
 
 
+class EliminateMergeOption(StrEnum):
+    """
+    Eliminate Merge Options
+    """
+    AREA = auto()
+    LENGTH = auto()
+# End EliminateMergeOption class
+
+
 class GeodeticPathOption(StrEnum):
     """
     Geodetic Path Options
