@@ -21,7 +21,7 @@ from spyops.management.fields import (
     standardize_field, transform_field)
 from spyops.management.general import (
     append, copy, delete, delete_identical, find_identical, rename, sort)
-from spyops.management.generalization import dissolve
+from spyops.management.generalization import dissolve, eliminate_polygon_part
 from spyops.management.indexes import (
     add_attribute_index, add_spatial_index, remove_attribute_index,
     remove_spatial_index)
@@ -35,11 +35,12 @@ from spyops.management.workspace import (
     create_folder, create_geopackage, create_sqlite_database)
 from spyops.shared.enumeration import (
     AttributeSource, BearingPathOption, BufferTypeOption, DistanceTypeOption,
-    EllipseGeometryType, FieldCompareOption, FieldMatchOption, FieldProperty,
-    GeodeticPathOption, GeometryAttribute, GeometryCheck, GroupOption,
-    LineTypeOption, MinimumGeometryOption, PlacementOption, PointTypeOption,
-    SpatialSortOption, StandardDeviationOptions, StandardizationMethod,
-    StatisticOutputOption, TransformationMethod, WeightOption)
+    EliminateConditionOption, EllipseGeometryType, FieldCompareOption,
+    FieldMatchOption, FieldProperty, GeodeticPathOption, GeometryAttribute,
+    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
+    PlacementOption, PointTypeOption, SpatialSortOption,
+    StandardDeviationOptions, StandardizationMethod, StatisticOutputOption,
+    TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
     DefinedIntervalReclass, EqualIntervalReclass, ManualReclass,
     NaturalBreaksReclass, QuantileReclass, StandardDeviationReclass,
@@ -53,6 +54,14 @@ from spyops.shared.stats import (
     Skew, Skewness, StandardDeviation, StdDev, Sum, Summation, ThirdQuartile,
     Unique, Var, Variance, Variation)
 from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
+from spyops.unit.area import (
+    Acres, AcresInternational, AcresUS, Hectares, SquareFeet,
+    SquareFeetInternational, SquareFeetUS, SquareKilometers, SquareKilometres,
+    SquareMeters, SquareMetres, SquareMiles, SquareMilesInternational,
+    SquareMilesUS, SquareNauticalMiles, SquareNauticalMilesInternational,
+    SquareNauticalMilesUS, SquareStatuteMiles, SquareUSNauticalMiles,
+    SquareUSSurveyFeet, SquareUSSurveyMiles, SquareUSSurveyYards, SquareYards,
+    SquareYardsInternational, SquareYardsUS)
 from spyops.unit.linear import (
     Feet, FeetInternational, FeetUS, Kilometers, Kilometres, Meters, Metres,
     Miles, MilesInternational, MilesUS, NauticalMiles,
@@ -112,6 +121,7 @@ __all__ = [
     'sort',
 
     'dissolve',
+    'eliminate_polygon_part',
 
     'add_attribute_index',
     'add_spatial_index',
@@ -141,6 +151,7 @@ __all__ = [
     'BearingPathOption',
     'BufferTypeOption',
     'DistanceTypeOption',
+    'EliminateConditionOption',
     'EllipseGeometryType',
     'FieldCompareOption',
     'FieldMatchOption',
@@ -193,6 +204,32 @@ __all__ = [
     'Yards',
     'YardsInternational',
     'YardsUS',
+
+    'Acres',
+    'AcresInternational',
+    'AcresUS',
+    'Hectares',
+    'SquareFeet',
+    'SquareFeetInternational',
+    'SquareFeetUS',
+    'SquareKilometers',
+    'SquareKilometres',
+    'SquareMeters',
+    'SquareMetres',
+    'SquareMiles',
+    'SquareMilesInternational',
+    'SquareMilesUS',
+    'SquareNauticalMiles',
+    'SquareNauticalMilesInternational',
+    'SquareNauticalMilesUS',
+    'SquareStatuteMiles',
+    'SquareUSNauticalMiles',
+    'SquareUSSurveyFeet',
+    'SquareUSSurveyMiles',
+    'SquareUSSurveyYards',
+    'SquareYards',
+    'SquareYardsInternational',
+    'SquareYardsUS',
 
     'Average',
     'Avg',

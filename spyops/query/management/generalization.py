@@ -121,7 +121,7 @@ class QueryEliminatePolygonPart(BaseQuerySelect):
         """
         return partial(GEOMETRY_DEPART[self.source.shape_type],
                        condition=self._condition,
-                       crs=self._output_crs, area_threshold=self._area,
+                       crs=self._output_crs, area_threshold=self.area,
                        percent_threshold=self._percentage,
                        contained_only=self.contained_only)
     # End eliminator property

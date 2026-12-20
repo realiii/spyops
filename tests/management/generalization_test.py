@@ -5,6 +5,7 @@ Tests for Generalization Data Management
 
 
 from fudgeo import FeatureClass
+from fudgeo.enumeration import ShapeType
 from pyproj import CRS
 from pytest import mark, param, approx
 
@@ -12,8 +13,10 @@ from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
-from spyops.management import dissolve
+from spyops.management import dissolve, eliminate_polygon_part
+from spyops.shared.enumeration import EliminateConditionOption
 from spyops.shared.stats import Average, Concatenate, First, Last, Mode
+from spyops.unit.area import SquareMetres
 from tests.util import UseGrids, needs_tolerance_change
 
 
@@ -280,6 +283,80 @@ class TestDissolve:
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
 # End TestDissolve class
+
+
+class TestEliminatePolygonPart:
+    """
+    Test Eliminate Polygon Part
+    """
+    @mark.parametrize('fc_name, shape_type, srs_id, has_z, has_m', [
+        ('hydro_a', ShapeType.polygon, 4617, False, False),
+        param('hydro_lcc_a', ShapeType.polygon, 102002, False, False, marks=mark.large),
+        param('hydro_utm11_zm_a', ShapeType.polygon, 2955, True, True, marks=mark.large),
+        param('structures_a', ShapeType.polygon, 4617, False, False, marks=mark.large),
+        param('structures_10tm_a', ShapeType.polygon, 102179, False, False, marks=mark.large),
+        param('structures_6654_ma', ShapeType.multi_polygon, 6654, False, False, marks=mark.large),
+        ('structures_10tm_z_ma', ShapeType.multi_polygon, 102179, True, False),
+    ])
+    @mark.parametrize('condition', [
+        EliminateConditionOption.AREA,
+        EliminateConditionOption.PERCENT,
+        EliminateConditionOption.AREA_AND_PERCENT,
+        EliminateConditionOption.AREA_OR_PERCENT,
+    ])
+    @mark.parametrize('area', [
+        SquareMetres(0),
+        SquareMetres(1000),
+        '1 hectare',
+    ])
+    @mark.parametrize('percentage', [
+        0,
+        25,
+        50,
+    ])
+    @mark.parametrize('contained_only', [
+        True,
+        False,
+    ])
+    def test_feature_class(self, ntdb_zm_small, mem_gpkg, fc_name,
+                           shape_type, srs_id, has_z, has_m, condition, area,
+                           percentage, contained_only):
+        """
+        Test polygon elimination with polygon and multipolygon feature classes
+        in geographic and projected coordinate systems
+        """
+        source = ntdb_zm_small[fc_name]
+        target = FeatureClass(geopackage=mem_gpkg, name='output_fc')
+        result = eliminate_polygon_part(
+            source, target, condition=condition, area=area,
+            percentage=percentage, contained_only=contained_only)
+        assert result.name == target.name
+        assert len(result) == len(source)
+        assert result.shape_type is shape_type
+        assert result.spatial_reference_system.srs_id == srs_id
+        assert result.has_z is has_z
+        assert result.has_m is has_m
+    # End test_feature_class method
+
+    def test_output_crs(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test polygon elimination with output CRS and Z/M enabled
+        """
+        source = ntdb_zm_small['hydro_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='output_fc')
+        crs = CRS.from_authority(auth_name=EPSG, code=2955)
+        with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs),
+              Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
+              Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
+              Swap(Setting.Z_VALUE, 123.456)):
+            result = eliminate_polygon_part(
+                source, target, condition=EliminateConditionOption.AREA,
+                area=SquareMetres(0), percentage=0, contained_only=False)
+        assert result.spatial_reference_system.srs_id == 2955
+        assert result.has_z
+        assert result.has_m
+    # End test_output_crs method
+# End TestEliminatePolygonPart class
 
 
 if __name__ == '__main__':  # pragma: no cover
