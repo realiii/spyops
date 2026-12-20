@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Union
 from bottleneck import nanmean
 from numpy import isfinite, sign, zeros
 
-from spyops.crs.util import xy_to_dd
+from spyops.crs.util import get_geod, xy_to_dd
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -31,8 +31,7 @@ def degrees_to_metres(crs: 'CRS', coordinates: 'ndarray',
     coordinates = xy_to_dd(crs, coordinates=coordinates)
     lon = coordinates[:, 0]
     lat = coordinates[:, 1]
-    if not (geod := crs.get_geod()):
-        raise ValueError('Cannot convert degrees to metres without a Geod')
+    geod = get_geod(crs, 'convert degrees to metres')
     *_, east = geod.inv(lons1=lon, lats1=lat, lons2=lon + value, lats2=lat)
     *_, west = geod.inv(lons1=lon, lats1=lat, lons2=lon - value, lats2=lat)
     *_, north = geod.inv(lons1=lon, lats1=lat, lons2=lon, lats2=lat + value)

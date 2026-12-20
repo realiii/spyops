@@ -19,7 +19,8 @@ from spyops.crs.enumeration import InfoOption
 from spyops.crs.message import (
     CRS_REQUIRED, INVALID_AOI, NO_TRANSFORMER, UNSUPPORTED_CRS)
 from spyops.crs.util import (
-    change_crs_dimension, equals, get_crs_authority, get_crs_from_source)
+    change_crs_dimension, equals, get_crs_authority, get_crs_from_source,
+    get_geod)
 from spyops.geometry.transform import GEOMETRY_TRANSFORM
 from spyops.shared.constant import SKIP_FILE_PREFIXES
 from spyops.shared.keywords import (
@@ -233,13 +234,14 @@ def transform_azimuth(*, x: Union[float, 'ndarray'], y: Union[float, 'ndarray'],
         one_metre = 1.
     else:
         one_metre = ones_like(azimuth, dtype=float)
+    msg = 'calculate azimuth'
     if source_crs.is_projected:
         azi_rads = radians(azimuth)
         distance = one_metre / source_crs.axis_info[0].unit_conversion_factor
         x_end = x + sin(azi_rads) * distance
         y_end = y + cos(azi_rads) * distance
     else:
-        geod = source_crs.get_geod()
+        geod = get_geod(source_crs, msg)
         x_end, y_end, _ = geod.fwd(lons=x, lats=y, az=azimuth, dist=one_metre)
     transformer = get_transform_best_guess(
         source_crs=source_crs, target_crs=target_crs, suppress=True)
@@ -251,7 +253,7 @@ def transform_azimuth(*, x: Union[float, 'ndarray'], y: Union[float, 'ndarray'],
     if target_crs.is_projected:
         target_azimuth = degrees(atan2(x_end - x_origin, y_end - y_origin))
     else:
-        geod = target_crs.get_geod()
+        geod = get_geod(target_crs, msg)
         target_azimuth, _, _ = geod.inv(
             lons1=x_origin, lats1=y_origin, lons2=x_end, lats2=y_end)
     return target_azimuth % 360

@@ -642,9 +642,9 @@ def _get_ellipse_parameters(origin: 'ndarray', normal: 'ndarray',
     q = array([1 / semi_major ** 2, 1 / semi_major ** 2,
                1 / (semi_major * (1 - flattening)) ** 2], dtype=float)
 
-    a = (q * normal**2).sum()
+    a = (q * normal ** 2).sum()
     b = (q * normal * second_axis).sum()
-    c = (q * second_axis**2).sum()
+    c = (q * second_axis ** 2).sum()
     d = (q * origin * normal).sum()
     e = (q * origin * second_axis).sum()
     f = (q * origin ** 2).sum() - 1

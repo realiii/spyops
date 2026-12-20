@@ -6,8 +6,10 @@ Tests for Unit Validation
 
 from pytest import raises, mark, approx
 
+from spyops.unit.area import Hectares, SquareMetres
 from spyops.unit.linear import DecimalDegrees, Feet, Metres
-from spyops.validation import validate_feature_class, validate_linear_unit
+from spyops.validation import (
+    validate_areal_unit, validate_feature_class, validate_linear_unit)
 
 
 pytestmark = [mark.validation]
@@ -92,6 +94,40 @@ def test_validate_linear_unit(ntdb_zm_small, fc_name, value, expected):
     fc = ntdb_zm_small[fc_name]
     assert unit_function(fc, value) == expected
 # End test_validate_linear_unit function
+
+
+def test_validate_areal_unit(ntdb_zm_small):
+    """
+    Test validate areal unit
+    """
+    @validate_feature_class('name')
+    @validate_areal_unit('area', feature_class_name='name')
+    def area_function(name, area):
+        return area
+    fc = ntdb_zm_small['hydro_utm11_a']
+    assert area_function(fc, -100) == SquareMetres(100)
+    assert area_function(fc, '-2 hectares') == Hectares(2)
+    fc = ntdb_zm_small['hydro_a']
+    assert approx(area_function(fc, 0.001).value, abs=1) == 7021811.5
+    assert area_function(fc, '-2 sq m') == SquareMetres(2)
+    assert area_function(fc, '-2 m**2') == SquareMetres(2)
+# End test_validate_areal_unit function
+
+
+def test_validate_areal_unit_as_number(ntdb_zm_small):
+    """
+    Test validate areal unit as number
+    """
+    @validate_feature_class('name')
+    @validate_areal_unit(
+        'area', feature_class_name='name', as_number=True, to_metres=True)
+    def area_function(name, area):
+        return area
+    fc = ntdb_zm_small['hydro_utm11_a']
+    assert approx(area_function(fc, Hectares(1)), abs=0.001) == 10000
+    fc = ntdb_zm_small['hydro_a']
+    assert approx(area_function(fc, Hectares(1)), abs=0.001) == 10000
+# End test_validate_areal_unit_as_number function
 
 
 if __name__ == '__main__':  # pragma: no cover

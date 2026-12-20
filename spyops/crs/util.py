@@ -40,6 +40,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from numpy import ndarray
     from shapely import Polygon, Point
     from spyops.environment.base import Extent, FeatureClassProxy
+    from pyproj import Geod
 
 
 def configure_grids(data_path: Path | str | None = None,
@@ -457,6 +458,16 @@ def to_ecef(*, a: float, es: float, lon: Union[float, 'ndarray'],
     # NOTE access XYZ via coords[:, 0], coords[:, 1], coords[:, 2]
     return coords.T
 # End to_ecef function
+
+
+def get_geod(crs: CRS, attribute: str) -> 'Geod':
+    """
+    Get Geod from CRS
+    """
+    if not (geod := crs.get_geod()):  # pragma: no cover
+        raise ValueError(f'Cannot {attribute} without a Geod')
+    return geod
+# End get_geod function
 
 
 if __name__ == '__main__':  # pragma: no cover

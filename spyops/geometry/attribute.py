@@ -14,7 +14,7 @@ from shapely.constructive import boundary, orient_polygons
 from shapely.coordinates import transform
 from shapely.measurement import area, length
 
-from spyops.crs.util import equals, make_geodetic_transformer
+from spyops.crs.util import equals, get_geod, make_geodetic_transformer
 from spyops.geometry.util import get_geoms_iter
 from spyops.unit.area import AREA_UNIT_LUT
 from spyops.unit.enumeration import AreaUnit, LengthUnit
@@ -35,8 +35,7 @@ def line_azimuth(geoms: 'ndarray', *, crs: 'CRS') -> 'ndarray':
     start_x, start_y = get_x(starts), get_y(starts)
     ends = _transform_geometries(_get_points(geoms, index=-1), crs)
     end_x, end_y = get_x(ends), get_y(ends)
-    if not (geod := crs.get_geod()):  # pragma: no cover
-        raise ValueError('Cannot calculate line azimuth without a Geod')
+    geod = get_geod(crs, 'calculate line azimuth')
     forward, _, _ = geod.inv(
         lons1=start_x, lats1=start_y, lons2=end_x, lats2=end_y)
     return forward
@@ -85,8 +84,7 @@ def length_geodesic(geoms: 'ndarray', *, crs: 'CRS',
     if any(isinstance(geom, (Polygon, MultiPolygon)) for geom in geoms):  # pragma: no cover
         geoms = boundary(geoms)
     geoms = _transform_geometries(geoms, crs)
-    if not (geod := crs.get_geod()):  # pragma: no cover
-        raise ValueError('Cannot calculate geodesic length without a Geod')
+    geod = get_geod(crs, 'calculate geodesic length')
     factor = get_unit_conversion(from_unit=LengthUnit.METERS, to_unit=unit)
     return array([geod.geometry_length(geom)
                   for geom in geoms], dtype=float) * factor
@@ -101,8 +99,7 @@ def area_geodesic(geoms: 'ndarray', *, crs: 'CRS', unit: AreaUnit) -> 'ndarray':
         return array([], dtype=float)
     geoms = orient_polygons(geoms)
     geoms = _transform_geometries(geoms, crs)
-    if not (geod := crs.get_geod()):  # pragma: no cover
-        raise ValueError('Cannot calculate geodesic area without a Geod')
+    geod = get_geod(crs, 'calculate geodesic area')
     factor = get_unit_conversion(from_unit=AreaUnit.SQUARE_METERS, to_unit=unit)
     return array([geod.geometry_area_perimeter(geom)[0]
                   for geom in geoms], dtype=float) * factor

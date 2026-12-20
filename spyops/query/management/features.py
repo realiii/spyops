@@ -29,8 +29,8 @@ from spyops.crs.transform import (
     get_transform_best_guess, make_transformer_function, transform_azimuth)
 from spyops.crs.util import (
     dd_to_xy, get_crs_from_source, get_equidistant_projections,
-    make_geodetic_transformer, make_projected_transformer, srs_from_crs,
-    xy_to_dd)
+    get_geod, make_geodetic_transformer, make_projected_transformer,
+    srs_from_crs, xy_to_dd)
 from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
@@ -79,7 +79,8 @@ from spyops.shared.sql import SQL_ALL_ID
 from spyops.shared.util import nada
 from spyops.unit.angular import ANGULAR_UNIT_LUT
 from spyops.unit.enumeration import AngleUnit, AreaUnit, LengthUnit
-from spyops.unit.linear import DISTANCE_UNIT_LUT, Kilometres, UNIT_CLASS_MAP
+from spyops.unit.linear import DISTANCE_UNIT_LUT, Kilometres
+from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
 from spyops.unit.util import get_unit_name
 
 
@@ -2257,8 +2258,9 @@ class QueryGeodeticDensify(BaseQuerySelect):
         """
         Densifier
         """
+        geod = get_geod(self._output_crs, 'densify geometries')
         return partial(GEOMETRY_DENSIFY[self._get_target_shape_type()],
-                       geod=self._output_crs.get_geod(), distance=self._distance,
+                       geod=geod, distance=self._distance,
                        path_option=self._path_option)
     # End densifier property
 
@@ -2459,7 +2461,7 @@ class QueryBearingDistanceToLine(AbstractSourceQuery):
         """
         features = []
         crs = self._coord_sys
-        geod = crs.get_geod()
+        geod = get_geod(crs, 'build geodesic lines')
         fwd = GEOMETRY_PATH_FORWARD[self._path_option]
         coords, records = zip(*data)
         coords, counts = self._process_coordinates(coords)
@@ -2764,7 +2766,7 @@ class QueryTableToEllipse(AbstractSourceQuery):
         else:
             to_unit_name = get_unit_name(self._coord_sys)
             # noinspection bad-argument-type
-            to_unit = UNIT_CLASS_MAP.get(to_unit_name, from_unit)
+            to_unit = LINEAR_UNIT_CLASS_MAP.get(to_unit_name, from_unit)
             # noinspection unsupported-operator,unresolved-references
             length_factor = from_unit(1.).metres / to_unit(1.).metres
         coords[:, 2] = coords[:, 2] * length_factor

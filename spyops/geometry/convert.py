@@ -201,16 +201,16 @@ def _cast_groups(geoms: 'ndarray', *, has_z: bool, has_m: bool, srs_id: int,
 # End _cast_groups function
 
 
-def _polygon_as_multilinestring(geom: Union['Polygon', 'MultiPolygon']) \
+def polygon_as_multilinestring(geom: Union['Polygon', 'MultiPolygon']) \
         -> MultiLineString:
     """
     Polygon as MultiLineString
     """
-    return _line_as_multilinestring(boundary(geom))
-# End _polygon_as_multilinestring function
+    return line_as_multilinestring(boundary(geom))
+# End polygon_as_multilinestring function
 
 
-def _line_as_multilinestring(geom: Union['LineString', MultiLineString]) \
+def line_as_multilinestring(geom: Union['LineString', MultiLineString]) \
         -> MultiLineString:
     """
     LineString as MultiLineString
@@ -220,7 +220,7 @@ def _line_as_multilinestring(geom: Union['LineString', MultiLineString]) \
         return geom
     # noinspection bad-argument-type
     return MultiLineString([geom])
-# End _line_as_multilinestring function
+# End line_as_multilinestring function
 
 
 GEOMETRY_CAST: dict[str, Callable] = {
@@ -234,10 +234,10 @@ GEOMETRY_CAST: dict[str, Callable] = {
 
 
 GEOMETRY_AS_MULTILINE: dict[str, Callable] = {
-    ShapeType.linestring: _line_as_multilinestring,
-    ShapeType.multi_linestring: _line_as_multilinestring,
-    ShapeType.polygon: _polygon_as_multilinestring,
-    ShapeType.multi_polygon: _polygon_as_multilinestring,
+    ShapeType.linestring: line_as_multilinestring,
+    ShapeType.multi_linestring: line_as_multilinestring,
+    ShapeType.polygon: polygon_as_multilinestring,
+    ShapeType.multi_polygon: polygon_as_multilinestring,
 }
 
 

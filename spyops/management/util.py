@@ -12,7 +12,7 @@ from fudgeo.geometry import LineString
 from numpy import array, linspace, outer
 from pyproj.transformer import Transformer
 
-from spyops.crs.util import make_geodetic_transformer
+from spyops.crs.util import get_geod, make_geodetic_transformer
 from spyops.shared.enumeration import LineTypeOption
 from spyops.shared.records import extend_records
 
@@ -81,8 +81,7 @@ def _build_geodesic_lines(coordinates: 'ndarray', *, srs_id: int, crs: 'CRS',
     Build Geodesic Lines
     """
     lines = []
-    if not (geod := crs.get_geod()):
-        raise ValueError('Cannot build geodesic lines without a Geod')
+    geod = get_geod(crs, 'build geodesic lines')
     npts = point_count + 2
     coordinates = _prepare_coordinates(coordinates, crs=crs)
     for values in coordinates:

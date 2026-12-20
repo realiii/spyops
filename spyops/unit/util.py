@@ -5,7 +5,7 @@ Utility Functions
 
 
 from functools import cache
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from pyproj import get_units_map
 
@@ -14,11 +14,13 @@ from spyops.crs.util import (
     get_crs_from_source, get_crs_horizontal_component,
     get_crs_vertical_component)
 from spyops.shared.exception import CoordinateSystemNotSupportedError
-from spyops.shared.hint import NUMBER, UNIT
-from spyops.shared.util import safe_float
-from spyops.unit.area import AREA_UNIT_LUT
+from spyops.shared.hint import ANY_UNIT, NUMBER, UNIT
+from spyops.shared.util import nada, safe_float
+from spyops.unit.area import AREA_UNIT_LUT, ArealUnit, SquareMetres
 from spyops.unit.enumeration import AreaUnit, LengthUnit
-from spyops.unit.linear import LENGTH_UNIT_LUT, UNIT_CLASS_MAP
+from spyops.unit.linear import LENGTH_UNIT_LUT
+from spyops.unit.shared import (
+    AREAL_UNIT_CLASS_MAP, LINEAR_NAME_TO_AREAL_CLASS_MAP, LINEAR_UNIT_CLASS_MAP)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -99,9 +101,9 @@ def get_conv_factor(value: str | float):
 # End get_conv_factor function
 
 
-def unit_factory(value: str) -> UNIT | None:
+def unit_factory(value: str) -> ANY_UNIT | None:
     """
-    Unit Factory for Linear Units or Decimal Degrees
+    Unit Factory for Linear Units, Areal Units, or Decimal Degrees
     """
     if not value:
         return None
@@ -112,26 +114,62 @@ def unit_factory(value: str) -> UNIT | None:
     # noinspection bad-argument-type
     if (value := safe_float(value)) is None:
         return None
-    if (unit_class := UNIT_CLASS_MAP.get(name.strip().casefold())) is None:
-        return None
-    return unit_class(value)
+    lookups = LINEAR_UNIT_CLASS_MAP, AREAL_UNIT_CLASS_MAP
+    adjustments = nada, abs
+    for lut, adjust in zip(lookups, adjustments):
+        if unit_class := lut.get(name.strip().casefold()):
+            return unit_class(adjust(value))
+    return None
 # End unit_factory function
 
 
-def unit_from_number(value: NUMBER, feature_class: 'FeatureClass',
-                     name: str) -> UNIT:
+def _unit_from_number(value: float, *, crs: 'CRS', name: str,
+                      base_name: str, fc_name: str, lut: dict[str, Any]) -> Any:
     """
-    Build a Linear Unit or Decimal Degrees from a number and the unit of
-    the spatial reference system of the feature class
+    Unit from Number
     """
     # noinspection bad-assignment
-    unit_name: str = get_unit_name(get_crs_from_source(feature_class))
-    if cls := UNIT_CLASS_MAP.get(unit_name.casefold()):
+    unit_name: str = get_unit_name(crs)
+    if cls := lut.get(unit_name.casefold()):
         return cls(value)
     raise CoordinateSystemNotSupportedError(
-        f'{feature_class.name} has unsupported CRS axis units {unit_name}, '
-        f'use a LinearUnit object instead of a number for {name}')
-# End unit_from_number function
+        f'{fc_name} has unsupported CRS axis units {unit_name}, '
+        f'use a {base_name} object instead of a number for {name}')
+# End _unit_from_number function
+
+
+def linear_unit_from_number(value: NUMBER, feature_class: 'FeatureClass',
+                            name: str) -> UNIT:
+    """
+    Build a Linear Unit or Decimal Degrees from a number and the unit of
+    the feature class spatial reference system
+    """
+    return _unit_from_number(
+        value, crs=get_crs_from_source(feature_class), name=name,
+        base_name='LinearUnit', fc_name=feature_class.name,
+        lut=LINEAR_UNIT_CLASS_MAP)
+# End linear_unit_from_number function
+
+
+def areal_unit_from_number(value: float, feature_class: 'FeatureClass',
+                           name: str) -> ArealUnit:
+    """
+    Build an Areal Unit from a number and the unit of the feature class
+    spatial reference system.  Account for geographic coordinate systems
+    by converting to square meters.
+    """
+    crs = get_crs_from_source(feature_class)
+    if crs.is_projected:
+        return _unit_from_number(
+            value, crs=get_crs_from_source(feature_class), name=name,
+            base_name='ArealUnit', fc_name=feature_class.name,
+            lut=LINEAR_NAME_TO_AREAL_CLASS_MAP)
+    else:
+        from spyops.environment.util import tolerance_scale_factor
+        scale_factor = tolerance_scale_factor(feature_class)
+        value /= scale_factor ** 2
+    return SquareMetres(value)
+# End areal_unit_from_number function
 
 
 @cache

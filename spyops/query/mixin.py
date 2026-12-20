@@ -52,7 +52,8 @@ from spyops.shared.keywords import (
 from spyops.shared.records import etl_source
 from spyops.shared.sql import IN, TEMP_SCHEMA
 from spyops.unit.enumeration import LengthUnit
-from spyops.unit.linear import DecimalDegrees, LinearUnit, UNIT_CLASS_MAP
+from spyops.unit.linear import DecimalDegrees, LinearUnit
+from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
 from spyops.unit.util import (
     get_linear_unit_conversion_factor, get_unit_conversion, get_unit_name,
     unit_factory)
@@ -945,7 +946,8 @@ class NearMixin:
             value = nanmean(degrees_to_metres(
                 extent.crs, coordinates=coordinates, value=unit.value))
         # noinspection bad-argument-type
-        if to_unit := UNIT_CLASS_MAP.get(get_unit_name(self._distance_crs)):
+        if to_unit := LINEAR_UNIT_CLASS_MAP.get(
+                get_unit_name(self._distance_crs)):
             # noinspection unsupported-operator
             value *= get_unit_conversion(LengthUnit.METERS, to_unit(0).unit)
         # noinspection bad-return
@@ -1008,7 +1010,8 @@ class NearMixin:
         """
         records = self._flatten_coordinates(coords)
         # noinspection bad-argument-type
-        if from_unit := UNIT_CLASS_MAP.get(get_unit_name(self._distance_crs)):
+        if from_unit := LINEAR_UNIT_CLASS_MAP.get(
+                get_unit_name(self._distance_crs)):
             # noinspection unresolved-references
             distances *= get_unit_conversion(from_unit(0).unit, self._unit)
         delta_x = records[:, 2] - records[:, 0]

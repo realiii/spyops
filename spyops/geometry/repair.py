@@ -86,18 +86,18 @@ def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
 # End repair_feature_class_geometry function
 
 
-def _repair_points(geoms: 'ndarray', ids: 'ndarray', *,
-                   deletes: DELETES, **kwargs) -> None:
+def repair_points(geoms: 'ndarray', ids: 'ndarray', *,
+                  deletes: DELETES, **kwargs) -> None:
     """
     Repair Points, build up empty points as features to drop
     """
     deletes.extend(ids[~is_valid(geoms) | is_empty(geoms)])
-# End _repair_points function
+# End repair_points function
 
 
-def _repair_multi_points(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
-                         updates: UPDATES_SHAPELY, empties: EMPTIES,
-                         has_m: bool, **kwargs) -> None:
+def repair_multi_points(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
+                        updates: UPDATES_SHAPELY, empties: EMPTIES,
+                        has_m: bool, **kwargs) -> None:
     """
     Repair Multi Points, removes empty points
     """
@@ -113,12 +113,12 @@ def _repair_multi_points(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
                 empties.append(fid)
             else:
                 updates.append((fid, geom))
-# End _repair_multi_points function
+# End repair_multi_points function
 
 
-def _repair_linestrings(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
-                        updates: UPDATES_SHAPELY, empties: EMPTIES, has_m: bool,
-                        **kwargs) -> None:
+def repair_linestrings(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
+                       updates: UPDATES_SHAPELY, empties: EMPTIES, has_m: bool,
+                       **kwargs) -> None:
     """
     Repair LineStrings, removes empty points and changes lines with incorrect
     line count to empty lines.  Coincident points are left as is, this is
@@ -143,12 +143,12 @@ def _repair_linestrings(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
             geoms[mask], ids=ids[mask], updates=updates, empties=empties)
         _linestring_point_count(
             geoms, ids=ids, updates=updates, empties=empties, reasons=reasons)
-# End _repair_linestrings function
+# End repair_linestrings function
 
 
-def _repair_polygons(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
-                     updates: UPDATES_SHAPELY, empties: EMPTIES, has_m: bool,
-                     **kwargs) -> None:
+def repair_polygons(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
+                    updates: UPDATES_SHAPELY, empties: EMPTIES, has_m: bool,
+                    **kwargs) -> None:
     """
     Repair Polygons, removes empty points, removes empty rings, closes rings,
     resolves overlapping interior rings, resolves interior rings outside of
@@ -181,12 +181,12 @@ def _repair_polygons(geoms: 'ndarray', ids: 'ndarray', *, deletes: DELETES,
                 empties.append(fid)
             else:
                 updates.append((fid, fixer(geom)))
-# End _repair_polygons function
+# End repair_polygons function
 
 
-def _repair_multi_linestrings(geoms: 'ndarray', ids: 'ndarray', *,
-                              deletes: DELETES, updates: UPDATES_SHAPELY,
-                              empties: EMPTIES, **kwargs) -> None:
+def repair_multi_linestrings(geoms: 'ndarray', ids: 'ndarray', *,
+                             deletes: DELETES, updates: UPDATES_SHAPELY,
+                             empties: EMPTIES, **kwargs) -> None:
     """
     Repair MultiLineStrings
     """
@@ -199,12 +199,12 @@ def _repair_multi_linestrings(geoms: 'ndarray', ids: 'ndarray', *,
             empties.append(fid)
         else:
             updates.append((fid, MultiLineString(parts)))
-# End _repair_multi_linestrings function
+# End repair_multi_linestrings function
 
 
-def _repair_multi_polygons(geoms: 'ndarray', ids: 'ndarray', *,
-                           deletes: DELETES, updates: UPDATES_SHAPELY,
-                           empties: EMPTIES, **kwargs) -> None:
+def repair_multi_polygons(geoms: 'ndarray', ids: 'ndarray', *,
+                          deletes: DELETES, updates: UPDATES_SHAPELY,
+                          empties: EMPTIES, **kwargs) -> None:
     """
     Repair MultiPolygons
     """
@@ -218,7 +218,7 @@ def _repair_multi_polygons(geoms: 'ndarray', ids: 'ndarray', *,
             empties.append(fid)
         else:
             updates.append((fid, fixer(MultiPolygon(parts))))
-# End _repair_multi_polygons function
+# End repair_multi_polygons function
 
 
 def _fix_polygon_parts(geoms: list[Polygon]) -> list[Polygon]:
@@ -352,12 +352,12 @@ def _correct_polygon(geom: Polygon) -> Polygon | None:
 
 
 GEOMETRY_REPAIRER: dict[str, Callable] = {
-    ShapeType.point: _repair_points,
-    ShapeType.multi_point: _repair_multi_points,
-    ShapeType.linestring: _repair_linestrings,
-    ShapeType.multi_linestring: _repair_multi_linestrings,
-    ShapeType.polygon: _repair_polygons,
-    ShapeType.multi_polygon: _repair_multi_polygons,
+    ShapeType.point: repair_points,
+    ShapeType.multi_point: repair_multi_points,
+    ShapeType.linestring: repair_linestrings,
+    ShapeType.multi_linestring: repair_multi_linestrings,
+    ShapeType.polygon: repair_polygons,
+    ShapeType.multi_polygon: repair_multi_polygons,
 }
 
 

@@ -105,8 +105,8 @@ def _smooth_config(geometry: ndarray | list | BaseGeometry) \
 # End _smooth_config function
 
 
-def _smooth_bezier_linestring(geometry: ndarray | list, *, density: int,
-                              has_z: bool, has_m: bool) -> list[LINE]:
+def smooth_bezier_linestring(geometry: ndarray | list, *, density: int,
+                             has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth LineString using Bezier curves
     """
@@ -114,11 +114,11 @@ def _smooth_bezier_linestring(geometry: ndarray | list, *, density: int,
     coordinates = _smooth_bezier(
         geometry, density=density, has_z=has_z, has_m=has_m)
     return [cls(coords, srs_id=SRS_ID_WKB) for coords in coordinates]
-# End _smooth_bezier_linestring function
+# End smooth_bezier_linestring function
 
 
-def _smooth_bezier_multi_linestring(geometry: ndarray | list, *, density: int,
-                                    has_z: bool, has_m: bool) -> list[LINE]:
+def smooth_bezier_multi_linestring(geometry: ndarray | list, *, density: int,
+                                   has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth MultiLineString using Bezier curves
     """
@@ -127,11 +127,11 @@ def _smooth_bezier_multi_linestring(geometry: ndarray | list, *, density: int,
     return [cls(_smooth_bezier(
         get_geoms_iter(geom), density=density, has_z=has_z, has_m=has_m),
         srs_id=SRS_ID_WKB) for geom in geometry]
-# End _smooth_bezier_multi_linestring function
+# End smooth_bezier_multi_linestring function
 
 
-def _smooth_bezier_polygon(geometry: ndarray | list, *, density: int,
-                           has_z: bool, has_m: bool) -> list[POLY]:
+def smooth_bezier_polygon(geometry: ndarray | list, *, density: int,
+                          has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth Polygon using Bezier curves
     """
@@ -142,11 +142,11 @@ def _smooth_bezier_polygon(geometry: ndarray | list, *, density: int,
             get_rings(poly), density=density, has_z=has_z, has_m=has_m)
         polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
     return polygons
-# End _smooth_bezier_polygon function
+# End smooth_bezier_polygon function
 
 
-def _smooth_bezier_multi_polygon(geometry: ndarray | list, *, density: int,
-                                 has_z: bool, has_m: bool) -> list[POLY]:
+def smooth_bezier_multi_polygon(geometry: ndarray | list, *, density: int,
+                                has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth MultiPolygon using Bezier curves
     """
@@ -158,11 +158,11 @@ def _smooth_bezier_multi_polygon(geometry: ndarray | list, *, density: int,
             for poly in get_geoms_iter(geom)]
         polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
     return polygons
-# End _smooth_bezier_multi_polygon function
+# End smooth_bezier_multi_polygon function
 
 
-def _smooth_paek_linestring(geometry: ndarray | list, *, tolerance: float,
-                            has_z: bool, has_m: bool) -> list[LINE]:
+def smooth_paek_linestring(geometry: ndarray | list, *, tolerance: float,
+                           has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth LineString using PAEK
     """
@@ -170,11 +170,11 @@ def _smooth_paek_linestring(geometry: ndarray | list, *, tolerance: float,
     coordinates = _smooth_paek(
         geometry, tolerance=tolerance, has_z=has_z, has_m=has_m)
     return [cls(coords, srs_id=SRS_ID_WKB) for coords in coordinates]
-# End _smooth_paek_linestring function
+# End smooth_paek_linestring function
 
 
-def _smooth_paek_multi_linestring(geometry: ndarray | list, *, tolerance: float,
-                                  has_z: bool, has_m: bool) -> list[LINE]:
+def smooth_paek_multi_linestring(geometry: ndarray | list, *, tolerance: float,
+                                 has_z: bool, has_m: bool) -> list[LINE]:
     """
     Smooth MultiLineString using PAEK
     """
@@ -183,11 +183,11 @@ def _smooth_paek_multi_linestring(geometry: ndarray | list, *, tolerance: float,
     return [cls(_smooth_paek(
         get_geoms_iter(geom), tolerance=tolerance, has_z=has_z, has_m=has_m),
         srs_id=SRS_ID_WKB) for geom in geometry]
-# End _smooth_paek_multi_linestring function
+# End smooth_paek_multi_linestring function
 
 
-def _smooth_paek_polygon(geometry: ndarray | list, *, tolerance: float,
-                         has_z: bool, has_m: bool) -> list[POLY]:
+def smooth_paek_polygon(geometry: ndarray | list, *, tolerance: float,
+                        has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth Polygon using PAEK
     """
@@ -198,11 +198,11 @@ def _smooth_paek_polygon(geometry: ndarray | list, *, tolerance: float,
             get_rings(poly), tolerance=tolerance, has_z=has_z, has_m=has_m)
         polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
     return polygons
-# End _smooth_paek_polygon function
+# End smooth_paek_polygon function
 
 
-def _smooth_paek_multi_polygon(geometry: ndarray | list, *, tolerance: float,
-                               has_z: bool, has_m: bool) -> list[POLY]:
+def smooth_paek_multi_polygon(geometry: ndarray | list, *, tolerance: float,
+                              has_z: bool, has_m: bool) -> list[POLY]:
     """
     Smooth MultiPolygon using PAEK
     """
@@ -214,7 +214,7 @@ def _smooth_paek_multi_polygon(geometry: ndarray | list, *, tolerance: float,
             for poly in get_geoms_iter(geom)]
         polygons.append(cls(coordinates, srs_id=SRS_ID_WKB))
     return polygons
-# End _smooth_paek_multi_polygon function
+# End smooth_paek_multi_polygon function
 
 
 def _smooth_bezier(geometry: ndarray | list, *, density: int,
@@ -406,17 +406,17 @@ def _weighted_polynomial_fit(design: ndarray, values: ndarray,
 
 
 GEOMETRY_SMOOTH_BEZIER: dict[str, Callable] = {
-    ShapeType.linestring: _smooth_bezier_linestring,
-    ShapeType.multi_linestring: _smooth_bezier_multi_linestring,
-    ShapeType.polygon: _smooth_bezier_polygon,
-    ShapeType.multi_polygon: _smooth_bezier_multi_polygon,
+    ShapeType.linestring: smooth_bezier_linestring,
+    ShapeType.multi_linestring: smooth_bezier_multi_linestring,
+    ShapeType.polygon: smooth_bezier_polygon,
+    ShapeType.multi_polygon: smooth_bezier_multi_polygon,
 }
 
 GEOMETRY_SMOOTH_PAEK: dict[str, Callable] = {
-    ShapeType.linestring: _smooth_paek_linestring,
-    ShapeType.multi_linestring: _smooth_paek_multi_linestring,
-    ShapeType.polygon: _smooth_paek_polygon,
-    ShapeType.multi_polygon: _smooth_paek_multi_polygon,
+    ShapeType.linestring: smooth_paek_linestring,
+    ShapeType.multi_linestring: smooth_paek_multi_linestring,
+    ShapeType.polygon: smooth_paek_polygon,
+    ShapeType.multi_polygon: smooth_paek_multi_polygon,
 }
 
 

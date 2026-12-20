@@ -4,6 +4,7 @@ Validation for Settings that might also be an input
 """
 
 
+from abc import abstractmethod
 from functools import wraps
 from typing import Any, Callable, TYPE_CHECKING
 
@@ -16,13 +17,14 @@ from spyops.environment import ANALYSIS_SETTINGS
 from spyops.environment.util import tolerance_scale_factor
 from spyops.geometry.extent import extent_from_feature_class
 from spyops.shared.constant import METRE
-from spyops.shared.hint import UNIT, UNIT_TOLERANCE
+from spyops.shared.hint import AREAL_UNIT_INPUT, UNIT, UNIT_TOLERANCE
 from spyops.shared.keywords import METRES_ATTR, VALUE_ATTR
 from spyops.validation.base import AbstractValidate
+from spyops.unit.area import ArealUnit
 from spyops.unit.linear import DecimalDegrees, LinearUnit
 from spyops.unit.util import (
-    get_linear_unit_conversion_factor, get_unit_name, unit_factory,
-    unit_from_number)
+    areal_unit_from_number, get_linear_unit_conversion_factor, get_unit_name,
+    linear_unit_from_number, unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -30,15 +32,15 @@ if TYPE_CHECKING:  # pragma: no cover
     from pyproj import CRS
 
 
-class ValidateLinearUnit(AbstractValidate):
+class AbstractValidateUnit(AbstractValidate):
     """
-    Validate Linear Unit
+    Abstract Validate Unit
     """
     def __init__(self, name: str, *, feature_class_name: str,
                  as_number: bool = False, use_source_crs: bool = True,
                  to_metres: bool = False, is_optional: bool = False) -> None:
         """
-        Initialize the ValidateLinearUnit class
+        Initialize the AbstractValidateUnit class
 
         :param name: Name of the argument to validate
         :param feature_class_name: Name of the feature class argument from
@@ -83,21 +85,45 @@ class ValidateLinearUnit(AbstractValidate):
         return wrapper
     # End call built-in
 
-    def _get_object(self, kwargs: dict[str, Any]) -> UNIT_TOLERANCE:
+    def _get_object(self, kwargs: dict[str, Any]) -> Any:
         """
         Get Object from kwargs and optionally perform some checks
         """
         return kwargs[self._name]
     # End _get_object method
 
-    def _set_object(self, obj: UNIT | float | None,
-                    kwargs: dict[str, Any]) -> None:
+    def _set_object(self, obj: Any, kwargs: dict[str, Any]) -> None:
         """
         Set Object into the kwargs
         """
         kwargs[self._name] = obj
     # End _set_object method
 
+    @abstractmethod
+    def _validate_value(self, obj: Any, feature_class: 'FeatureClass') -> Any:
+        """
+        Validate Value
+        """
+        pass
+    # End _validate_value method
+
+    @staticmethod
+    def _get_conversion_factor(crs: 'CRS') -> float:
+        """
+        Get Conversion Factor for metres and for 1D, square it for areas
+        """
+        if not (unit_name := get_unit_name(crs)):
+            return 1.
+        return get_linear_unit_conversion_factor(
+            from_name=METRE, to_name=unit_name)
+    # End _get_conversion_factor method
+# End AbstractValidateUnit class
+
+
+class ValidateLinearUnit(AbstractValidateUnit):
+    """
+    Validate Linear Unit
+    """
     def _validate_value(self, obj: UNIT_TOLERANCE | None,
                         feature_class: 'FeatureClass') -> UNIT | float | None:
         """
@@ -111,7 +137,7 @@ class ValidateLinearUnit(AbstractValidate):
         if isinstance(obj, (float, int)):
             if self._as_number:
                 return abs(obj)
-            unit = unit_from_number(
+            unit = linear_unit_from_number(
                 obj, feature_class=feature_class, name=self._name)
         elif isinstance(obj, str):
             unit = unit_factory(obj)
@@ -157,18 +183,60 @@ class ValidateLinearUnit(AbstractValidate):
                 value *= tolerance_scale_factor(feature_class)
         return value
     # End _convert_to_number method
-
-    @staticmethod
-    def _get_conversion_factor(crs: 'CRS') -> float:
-        """
-        Get Conversion Factor
-        """
-        if not (unit_name := get_unit_name(crs)):
-            return 1.
-        return get_linear_unit_conversion_factor(
-            from_name=METRE, to_name=unit_name)
-    # End _get_conversion_factor method
 # End ValidateLinearUnit class
+
+
+class ValidateArealUnit(AbstractValidateUnit):
+    """
+    Validate Areal Unit
+    """
+    def _validate_value(self, obj: AREAL_UNIT_INPUT | None,
+                        feature_class: 'FeatureClass') \
+            -> ArealUnit | float | None:
+        """
+        Validate Value
+        """
+        if not isinstance(obj, (ArealUnit, float, int, str)):
+            if self._is_optional and obj is None:
+                return None
+            raise TypeError(f'Invalid type for {self._name}: {type(obj)}')
+        unit = obj
+        if isinstance(obj, (float, int)):
+            if self._as_number:
+                return abs(obj)
+            unit = areal_unit_from_number(
+                obj, feature_class=feature_class, name=self._name)
+        elif isinstance(obj, str):
+            unit = unit_factory(obj)
+        if not isinstance(unit, ArealUnit):
+            raise ValueError(
+                f'{self._name} value {obj} could not be interpreted as a unit')
+        unit.value = abs(unit.value or 0)
+        if not self._as_number:
+            return unit
+        return self._convert_to_number(unit, feature_class)
+    # End _validate_value method
+
+    def _convert_to_number(self, unit: ArealUnit,
+                           feature_class: 'FeatureClass') -> float:
+        """
+        Convert to Number, translating unit to same units as the feature class
+        or from output coordinate system
+        """
+        crs = get_crs_from_source(feature_class)
+        output_crs = ANALYSIS_SETTINGS.output_coordinate_system
+        if not self._use_source_crs and output_crs:
+            crs = output_crs
+        value = unit.square_metres or 0
+        if self._to_metres:
+            return value
+        if crs.is_projected:
+            value *= self._get_conversion_factor(crs) ** 2
+        else:
+            value *= tolerance_scale_factor(feature_class) ** 2
+        return value
+    # End _convert_to_number method
+# End ValidateArealUnit class
 
 
 if __name__ == '__main__':  # pragma: no cover

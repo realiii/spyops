@@ -5,17 +5,19 @@ Tests for unit utilities
 from pyproj import CRS
 from pytest import mark, approx, raises
 
+from spyops.unit.area import (
+    AcresInternational, SquareFeetInternational,
+    SquareKilometres, SquareMetres)
 from spyops.unit.enumeration import AreaUnit, LengthUnit
 from spyops.unit.util import (
-    get_linear_unit_conversion_factor,
-    get_unit_conversion, get_unit_name, unit_factory, unit_from_number)
+    areal_unit_from_number, get_linear_unit_conversion_factor,
+    get_unit_conversion, get_unit_name, unit_factory, linear_unit_from_number)
 from spyops.unit.linear import (
     DecimalDegrees, FeetInternational, FeetUS,
     Kilometres, Metres)
 
 
 pytestmark = [mark.unit]
-
 
 
 @mark.parametrize('from_name, to_name, expected', [
@@ -76,7 +78,7 @@ class TestGetUnitConversion:
             1000000., 1.,
             2589988.110336, 3429904., 0.83612736, 0.09290304,
             2589998.4703195295, 3434528.1495040003, 0.8361307045194736, 0.09290341161327473,
-            100000000., 4046.8564224, 4046.8726098742472]
+            10000., 4046.8564224, 4046.8726098742472]
     # End test_area method
 # End TestGetUnitConversion class
 
@@ -125,6 +127,9 @@ def test_get_unit_name(code, use_horizontal, expected):
     ('1.234 degrees', DecimalDegrees(1.234), None),
     ('1.234 degree', DecimalDegrees(1.234), None),
     ('-1.234 degree', DecimalDegrees(-1.234), None),
+    ('-10.115 ft**2', SquareFeetInternational(10.115), None),
+    ('5 sqkm', SquareKilometres(5), None),
+    ('5.4321 acres', AcresInternational(5.4321), None),
 ])
 def test_unit_factory_valid(value, expected, metres):
     """
@@ -140,6 +145,7 @@ def test_unit_factory_valid(value, expected, metres):
 @mark.parametrize('value', [
     None,
     '',
+    'sqm',
     'invalid_unit',
     'meter',
     'oo meter',
@@ -164,13 +170,31 @@ def test_unit_factory_invalid(value):
     ('hydro_lcc_a', Metres(100)),
     ('hydro_utm11_a', Metres(100)),
 ])
-def test_unit_from_number(ntdb_zm_small, fc_name, expected):
+def test_linear_unit_from_number(ntdb_zm_small, fc_name, expected):
     """
-    Test unit_from_number
+    Test linear unit from number
     """
     source = ntdb_zm_small[fc_name]
-    assert unit_from_number(100, feature_class=source, name='') == expected
-# End test_unit_from_number function
+    assert linear_unit_from_number(100, feature_class=source, name='') == expected
+# End test_linear_unit_from_number function
+
+
+@mark.parametrize('fc_name, expected', [
+    ('hydro_4617_a', SquareMetres(702181236073.0809)),
+    ('hydro_6654_a', SquareMetres(100)),
+    ('hydro_a', SquareMetres(702181153979.6403)),
+    ('hydro_lcc_a', SquareMetres(100)),
+    ('hydro_utm11_a', SquareMetres(100)),
+])
+def test_areal_unit_from_number(ntdb_zm_small, fc_name, expected):
+    """
+    Test areal unit from number
+    """
+    source = ntdb_zm_small[fc_name]
+    result = areal_unit_from_number(100, feature_class=source, name='')
+    assert isinstance(result, SquareMetres)
+    assert approx(result.value, abs=1) == expected.value
+# End test_areal_unit_from_number function
 
 
 if __name__ == '__main__':  # pragma: no cover

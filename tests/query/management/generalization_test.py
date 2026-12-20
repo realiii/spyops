@@ -5,10 +5,15 @@ Test for Generalization Query classes
 
 
 from fudgeo import FeatureClass, Field
-from fudgeo.enumeration import FieldType
-from pytest import mark
+from fudgeo.enumeration import FieldType, ShapeType
+from pyproj import CRS
+from pytest import approx, mark
 
-from spyops.query.management.generalization import QueryDissolve
+from spyops.crs.util import crs_from_srs
+from spyops.geometry.depart import GEOMETRY_DEPART
+from spyops.query.management.generalization import (
+    QueryDissolve, QueryEliminatePolygonPart)
+from spyops.shared.enumeration import EliminateConditionOption
 from spyops.shared.stats import Median
 
 
@@ -220,6 +225,130 @@ class TestQueryDissolve:
             assert len(geoms) == 2
     # End test_dissolved_geometries method
 # End TestQueryDissolve class
+
+
+class TestQueryEliminatePolygonPart:
+    """
+    Test QueryEliminatePolygonPart
+    """
+    @staticmethod
+    def _query(source, target, contained_only=False):
+        """
+        Create QueryEliminatePolygonPart
+        """
+        return QueryEliminatePolygonPart(
+            source, target, condition=EliminateConditionOption.AREA,
+            area=15., percentage=25., contained_only=contained_only,
+            where_clause='1 = 1')
+    # End _query method
+
+    @mark.parametrize('epsg, expected', [
+        (4326, 15.),
+        (3857, 15.),
+        (2263, 15. * (3937 / 1200) ** 2),
+    ])
+    def test_area(self, world_features, epsg, expected):
+        """
+        Test area in geographic, metre, and US survey foot output systems
+        """
+        source = world_features['admin_a']
+        query = self._query(source, None)
+        query._output_crs = CRS.from_epsg(epsg)
+        assert query.area == approx(expected)
+    # End test_area method
+
+    def test_output_crs(self, world_features):
+        """
+        Test output CRS from the source spatial reference system
+        """
+        source = world_features['admin_a']
+        query = self._query(source, None)
+        assert query._output_crs == crs_from_srs(source.spatial_reference_system)
+    # End test_output_crs method
+
+    @mark.parametrize('name, expected_fields', [
+        ('admin_a', [
+            'ORIG_FID', 'FEATURE_ID', 'PART_ID', 'NAME', 'COUNTRY',
+            'ISO_CODE', 'ISO_CC', 'ISO_SUB', 'ADMINTYPE', 'DISPUTED',
+            'NOTES', 'AUTONOMOUS', 'COUNTRYAFF', 'CONTINENT', 'LAND_TYPE',
+            'LAND_RANK',
+        ]),
+        ('admin_mp_a', [
+            'ORIG_FID', 'NAME', 'COUNTRY', 'ISO_CODE', 'ISO_CC', 'ISO_SUB',
+            'ADMINTYPE', 'DISPUTED', 'NOTES', 'AUTONOMOUS', 'COUNTRYAFF',
+            'CONTINENT', 'LAND_TYPE', 'LAND_RANK',
+        ]),
+    ])
+    def test_get_unique_fields(self, world_features, name, expected_fields):
+        """
+        Test unique fields include the original feature identifier
+        """
+        source = world_features[name]
+        query = self._query(source, None)
+        fields = query._get_unique_fields()
+        assert [field.name for field in fields] == expected_fields
+    # End test_get_unique_fields method
+
+    @mark.parametrize('name, shape_type', [
+        ('admin_a', ShapeType.polygon),
+        ('admin_mp_a', ShapeType.multi_polygon),
+    ])
+    def test_get_target_shape_type(self, world_features, name, shape_type):
+        """
+        Test target shape type matches the source
+        """
+        source = world_features[name]
+        query = self._query(source, None)
+        assert query._get_target_shape_type() == shape_type
+    # End test_get_target_shape_type method
+
+    @mark.parametrize('name, contained_only, expected', [
+        ('admin_a', False, True),
+        ('admin_mp_a', False, False),
+        ('admin_mp_a', True, True),
+    ])
+    def test_contained_only(self, world_features, name, contained_only, expected):
+        """
+        Test contained-only behavior for polygon and multipolygon sources
+        """
+        source = world_features[name]
+        query = self._query(source, None, contained_only=contained_only)
+        assert query.contained_only is expected
+    # End test_contained_only method
+
+    def test_select(self, world_features):
+        """
+        Test selection includes the source identifier and where clause
+        """
+        source = world_features['admin_a']
+        query = self._query(source, None)
+        assert query.select == query.select_with_fid
+        assert 'WHERE 1 = 1' in query.select
+    # End test_select method
+
+    @mark.parametrize('name, contained_only', [
+        ('admin_a', False),
+        ('admin_mp_a', False),
+        ('admin_mp_a', True),
+    ])
+    def test_eliminator(self, world_features, name, contained_only):
+        """
+        Test geometry eliminator function and configured arguments
+        """
+        source = world_features[name]
+        query = self._query(source, None, contained_only=contained_only)
+        query._output_crs = CRS.from_epsg(4326)
+        eliminator = query.eliminator
+        assert eliminator.func is GEOMETRY_DEPART[source.shape_type]
+        assert eliminator.keywords == {
+            'condition': EliminateConditionOption.AREA,
+            'crs': query._output_crs,
+            'area_threshold': 15.,
+            'percent_threshold': 25.,
+            'contained_only': query.contained_only,
+        }
+    # End test_eliminator method
+# End TestQueryEliminatePolygonPart class
 
 
 if __name__ == '__main__':  # pragma: no cover
