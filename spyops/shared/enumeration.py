@@ -118,8 +118,10 @@ class EliminateMergeOption(StrEnum):
     """
     Eliminate Merge Options
     """
-    AREA = auto()
-    LENGTH = auto()
+    AREA_SMALLEST = auto()
+    AREA_LARGEST = auto()
+    LENGTH_SHORTEST = auto()
+    LENGTH_LONGEST = auto()
 # End EliminateMergeOption class
 
 
