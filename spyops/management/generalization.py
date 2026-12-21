@@ -90,9 +90,9 @@ def eliminate(source: 'FeatureClass', target: 'FeatureClass', expression: str,
     Eliminate
 
     Removes selected polygons by merging them with adjacent polygons. Polygons
-    into which the selected polygons are merged is based on longest shared
-    boundary length or largest area.  Polygon selection is based on the
-    where clause provided by the expression argument
+    into which the selected polygons are merged is based on longest or shortest
+    shared boundary length or largest / smallest area.  Polygon selection is
+    based on the where clause provided by the expression argument
     (e.g. 'AREA < 20 AND FID IN (10, 11, 12, 13)')
     """
     records = []
