@@ -12,8 +12,9 @@ from pytest import approx, mark
 from spyops.crs.util import crs_from_srs
 from spyops.geometry.depart import GEOMETRY_DEPART
 from spyops.query.management.generalization import (
-    QueryDissolve, QueryEliminatePolygonPart)
-from spyops.shared.enumeration import EliminateConditionOption
+    QueryDissolve, QueryEliminate, QueryEliminatePolygonPart)
+from spyops.shared.enumeration import (
+    EliminateConditionOption, EliminateMergeOption)
 from spyops.shared.stats import Median
 
 
@@ -349,6 +350,86 @@ class TestQueryEliminatePolygonPart:
         }
     # End test_eliminator method
 # End TestQueryEliminatePolygonPart class
+
+
+class TestQueryEliminate:
+    """
+    Test QueryEliminate
+    """
+    @staticmethod
+    def _query(source, expression="ENTITY = 'Island'", where_clause='1 = 1'):
+        """
+        Create QueryEliminate
+        """
+        return QueryEliminate(
+            source, target=None, expression=expression,
+            merge_option=EliminateMergeOption.LENGTH_LONGEST,
+            where_clause=where_clause, xy_tolerance=None)
+    # End _query method
+
+    def test_get_unique_fields(self, ntdb_zm_small):
+        """
+        Test unique fields include the original feature identifier
+        """
+        source = ntdb_zm_small['hydro_a']
+        query = self._query(source)
+        fields = query._get_unique_fields()
+        assert fields[0].name == 'ORIG_FID'
+        excluded = {
+            source.primary_key_field.name.casefold(),
+            source.geometry_column_name.casefold(),
+        }
+        assert [field.name for field in fields[1:]] == [
+            field.name for field in source.fields
+            if field.name.casefold() not in excluded]
+    # End test_get_unique_fields method
+
+    def test_select(self, ntdb_zm_small):
+        """
+        Test selection excludes features selected for elimination
+        """
+        source = ntdb_zm_small['hydro_a']
+        query = self._query(source)
+        assert query.select == query.select_with_fid
+        assert "WHERE (1 = 1) AND NOT (ENTITY = 'Island')" in query.select
+    # End test_select method
+
+    def test_select_polygons(self, ntdb_zm_small):
+        """
+        Test selection of features to eliminate
+        """
+        source = ntdb_zm_small['hydro_a']
+        query = self._query(source)
+        assert f'WHERE {query._expression}' in query.select_polygons
+        assert source.primary_key_field.name in query.select_polygons
+    # End test_select_polygons method
+
+    def test_combine_features_no_selected_features(self, ntdb_zm_small):
+        """
+        Test combining features when no features match the expression
+        """
+        source = ntdb_zm_small['hydro_a']
+        query = self._query(source, expression="ENTITY = 'Not an entity'")
+        results = query.combine_features()
+        assert len(results) == len(source)
+        assert all(geometry.is_valid for geometry, _ in results)
+        assert all(len(attributes) == len(query._get_unique_fields())
+                   for _, attributes in results)
+    # End test_combine_features_no_selected_features method
+
+    def test_combine_features(self, ntdb_zm_small):
+        """
+        Test eliminating selected features and retaining their attributes
+        """
+        source = ntdb_zm_small['hydro_a']
+        query = self._query(source)
+        results = query.combine_features()
+        assert len(results) < len(source)
+        assert all(geometry.is_valid for geometry, _ in results)
+        assert all(len(attributes) == len(query._get_unique_fields())
+                   for _, attributes in results)
+    # End test_combine_features method
+# End TestQueryEliminate class
 
 
 if __name__ == '__main__':  # pragma: no cover

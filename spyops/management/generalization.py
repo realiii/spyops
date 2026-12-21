@@ -11,13 +11,13 @@ from fudgeo.context import ExecuteMany
 
 from spyops.geometry.format import to_shapely
 from spyops.query.management.generalization import (
-    QueryDissolve,
-    QueryEliminatePolygonPart)
-from spyops.shared.enumeration import EliminateConditionOption
+    QueryDissolve, QueryEliminate, QueryEliminatePolygonPart)
+from spyops.shared.enumeration import (
+    EliminateConditionOption, EliminateMergeOption)
 from spyops.shared.field import GEOM_TYPE_POLYGONS
 from spyops.shared.hint import FIELDS, FIELD_NAMES, STATS_FIELDS, XY_TOL
 from spyops.shared.keywords import (
-    AREA, CONDITION, GROUP_FIELDS, PERCENTAGE, SOURCE, STATISTICS)
+    AREA, CONDITION, GROUP_FIELDS, MERGE_OPTION, PERCENTAGE, SOURCE, STATISTICS)
 from spyops.shared.records import extend_records
 from spyops.unit.area import ArealUnit, SquareMetres
 from spyops.validation import (
@@ -31,7 +31,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass
 
 
-__all__ = ['dissolve', 'eliminate_polygon_part']
+__all__ = ['dissolve', 'eliminate', 'eliminate_polygon_part']
 
 
 @validate_result()
@@ -73,6 +73,44 @@ def dissolve(source: 'FeatureClass', target: 'FeatureClass',
                 records.clear()
     return query.target
 # End dissolve function
+
+
+@validate_result()
+@validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
+@validate_target_feature_class()
+@validate_str_enumeration(MERGE_OPTION, EliminateMergeOption)
+@validate_xy_tolerance()
+@validate_overwrite_source()
+def eliminate(source: 'FeatureClass', target: 'FeatureClass', expression: str,
+              merge_option: EliminateMergeOption = (
+                      EliminateMergeOption.LENGTH_LONGEST),
+              where_clause: str = '', xy_tolerance: XY_TOL = None) \
+        -> 'FeatureClass':
+    """
+    Eliminate
+
+    Removes selected polygons by merging them with adjacent polygons. Polygons
+    into which the selected polygons are merged is based on longest or shortest
+    shared boundary length or largest / smallest area.  Polygon selection is
+    based on the where clause provided by the expression argument
+    (e.g. 'AREA < 20 AND FID IN (10, 11, 12, 13)')
+    """
+    records = []
+    area: float
+    query = QueryEliminate(
+        source, target=target, expression=expression, merge_option=merge_option,
+        where_clause=where_clause, xy_tolerance=xy_tolerance)
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (query.target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=query.target) as executor):
+        results = query.combine_features()
+        extend_records(results, records=records, config=config)
+        executor(sql=insert_sql, data=records)
+        records.clear()
+    return query.target
+# End eliminate function
 
 
 @validate_result()
