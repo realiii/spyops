@@ -5,20 +5,22 @@ Tests for Generalization Data Management
 
 
 from fudgeo import FeatureClass
-from fudgeo.enumeration import ShapeType
+from fudgeo.enumeration import GeometryOption, ShapeType
 from pyproj import CRS
-from pytest import mark, param, approx
+from pytest import approx, mark, param
+from shapely import get_coordinates
 
 from spyops.crs.constant import EPSG, ESRI, WGS84
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import zm_config
-from spyops.management import dissolve, eliminate_polygon_part
-from spyops.shared.enumeration import EliminateConditionOption
+from spyops.geometry.format import to_shapely
+from spyops.management import dissolve, eliminate, eliminate_polygon_part
+from spyops.shared.enumeration import (
+    EliminateConditionOption, EliminateMergeOption)
 from spyops.shared.stats import Average, Concatenate, First, Last, Mode
 from spyops.unit.area import SquareMetres
 from tests.util import UseGrids, needs_tolerance_change
-
 
 pytestmark = [mark.management, mark.generalization]
 
@@ -282,7 +284,93 @@ class TestDissolve:
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
+
+    @mark.zm
+    def test_environment_settings(self, world_features, mem_gpkg):
+        """
+        Test dissolve using extent and analysis settings
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_settings_a')
+        crs = CRS.from_epsg(3857)
+        extent = Extent.from_bounds(-12.5, 7, 15, 27, crs=WGS84)
+        with (Swap(Setting.EXTENT, extent),
+              Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
+              Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
+              Swap(Setting.Z_VALUE, 123.456),
+              Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs)):
+            result = dissolve(
+                source, target=target,
+                group_fields=('CONTINENT', 'COUNTRY', 'DISPUTED'))
+        assert len(result) == 20
+        assert result.spatial_reference_system.srs_id == 3857
+        assert result.has_z
+        assert result.has_m
+    # End test_environment_settings method
 # End TestDissolve class
+
+
+class TestEliminate:
+    """
+    Test Eliminate
+    """
+    @mark.parametrize('name, is_gcs', [
+        ('hydro_a', True),
+        ('hydro_6654_zm_a', False)
+    ])
+    @mark.parametrize('merge_option', [
+        EliminateMergeOption.AREA_SMALLEST,
+        EliminateMergeOption.AREA_LARGEST,
+        EliminateMergeOption.LENGTH_SHORTEST,
+        EliminateMergeOption.LENGTH_LONGEST,
+    ])
+    @mark.parametrize('xy_tolerance', [
+        None,
+        0,
+        0.001,
+    ])
+    def test_feature_class(self, ntdb_zm_small, mem_gpkg, name, is_gcs, merge_option, xy_tolerance):
+        """
+        Test eliminating islands from a polygon feature class
+        """
+        if is_gcs and xy_tolerance:
+            xy_tolerance /= 1000
+        source = ntdb_zm_small[name]
+        target = FeatureClass(geopackage=mem_gpkg, name='hydro_elim_a')
+        fc = eliminate(
+            source, target=target, expression="ENTITY = 'Island'",
+            merge_option=merge_option, xy_tolerance=xy_tolerance)
+        assert fc.name == target.name
+        assert len(fc) < len(source)
+        island_count = fc.geopackage.connection.execute(
+            'SELECT COUNT(*) FROM hydro_elim_a WHERE ENTITY = ?',
+            ('Island',)).fetchone()[0]
+        assert island_count == 0
+    # End test_feature_class method
+
+    @mark.zm
+    def test_environment_settings(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test eliminate using extent and analysis settings
+        """
+        source = ntdb_zm_small['hydro_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='hydro_settings_a')
+        crs = CRS.from_epsg(3857)
+        extent = Extent.from_bounds(-114.4, 51.05, -114.2, 51.2, crs=WGS84)
+        with (Swap(Setting.EXTENT, extent),
+              Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
+              Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED),
+              Swap(Setting.Z_VALUE, 123.456),
+              Swap(Setting.OUTPUT_COORDINATE_SYSTEM, crs)):
+            result = eliminate(
+                source, target=target, expression="ENTITY = 'Island'",
+                merge_option=EliminateMergeOption.LENGTH_LONGEST)
+        assert len(result) == 121
+        assert result.spatial_reference_system.srs_id == 3857
+        assert result.has_z
+        assert result.has_m
+    # End test_environment_settings method
+# End TestEliminate class
 
 
 class TestEliminatePolygonPart:

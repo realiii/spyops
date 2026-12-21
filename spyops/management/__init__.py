@@ -21,7 +21,8 @@ from spyops.management.fields import (
     standardize_field, transform_field)
 from spyops.management.general import (
     append, copy, delete, delete_identical, find_identical, rename, sort)
-from spyops.management.generalization import dissolve, eliminate_polygon_part
+from spyops.management.generalization import (
+    dissolve, eliminate, eliminate_polygon_part)
 from spyops.management.indexes import (
     add_attribute_index, add_spatial_index, remove_attribute_index,
     remove_spatial_index)
@@ -35,10 +36,10 @@ from spyops.management.workspace import (
     create_folder, create_geopackage, create_sqlite_database)
 from spyops.shared.enumeration import (
     AttributeSource, BearingPathOption, BufferTypeOption, DistanceTypeOption,
-    EliminateConditionOption, EllipseGeometryType, FieldCompareOption,
-    FieldMatchOption, FieldProperty, GeodeticPathOption, GeometryAttribute,
-    GeometryCheck, GroupOption, LineTypeOption, MinimumGeometryOption,
-    PlacementOption, PointTypeOption, SpatialSortOption,
+    EliminateConditionOption, EliminateMergeOption, EllipseGeometryType,
+    FieldCompareOption, FieldMatchOption, FieldProperty, GeodeticPathOption,
+    GeometryAttribute, GeometryCheck, GroupOption, LineTypeOption,
+    MinimumGeometryOption, PlacementOption, PointTypeOption, SpatialSortOption,
     StandardDeviationOptions, StandardizationMethod, StatisticOutputOption,
     TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
@@ -121,6 +122,7 @@ __all__ = [
     'sort',
 
     'dissolve',
+    'eliminate',
     'eliminate_polygon_part',
 
     'add_attribute_index',
@@ -152,6 +154,7 @@ __all__ = [
     'BufferTypeOption',
     'DistanceTypeOption',
     'EliminateConditionOption',
+    'EliminateMergeOption',
     'EllipseGeometryType',
     'FieldCompareOption',
     'FieldMatchOption',
