@@ -150,11 +150,12 @@ class BaseQueryIdenticalTable(IdenticalMixin, AbstractElementGroupQuery):
     """
     Base Query Identical for Table
     """
-    def __init__(self, source: 'Table', fields: FIELDS, **kwargs) -> None:
+    def __init__(self, source: 'Table', fields: FIELDS,
+                 where_clause: str = EMPTY, **kwargs) -> None:
         """
         Initialize the BaseQueryIdenticalTable class
         """
-        super().__init__(source, fields=fields)
+        super().__init__(source, fields=fields, where_clause=where_clause)
     # End init built-in
 
     @property
@@ -205,11 +206,13 @@ class BaseQueryIdenticalFeatureClass(IdenticalMixin,
     """
     def __init__(self, source: 'FeatureClass', fields: FIELDS,
                  *, include_geometry: bool, xy_tolerance: XY_TOL,
-                 z_tolerance: Z_TOL, m_tolerance: M_TOL) -> None:
+                 z_tolerance: Z_TOL, m_tolerance: M_TOL,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the BaseQueryIdenticalFeatureClass class
         """
-        super().__init__(source, fields=fields, xy_tolerance=xy_tolerance)
+        super().__init__(source, fields=fields, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._include_geometry: bool = include_geometry
         self._z_tolerance: Z_TOL = z_tolerance
         self._m_tolerance: M_TOL = m_tolerance
@@ -263,14 +266,15 @@ class QueryFindIdenticalFeatureClass(BaseQueryIdenticalFeatureClass):
     """
     def __init__(self, source: 'FeatureClass', target: 'Table', fields: FIELDS,
                  *, include_geometry: bool, xy_tolerance: XY_TOL,
-                 z_tolerance: Z_TOL, m_tolerance: M_TOL) -> None:
+                 z_tolerance: Z_TOL, m_tolerance: M_TOL,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the QueryFindIdenticalFeatureClass class
         """
         super().__init__(
             source, fields=fields, include_geometry=include_geometry,
             xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-            m_tolerance=m_tolerance)
+            m_tolerance=m_tolerance, where_clause=where_clause)
         self._target: 'Table' = target
     # End init built-in
 # End QueryFindIdenticalFeatureClass class

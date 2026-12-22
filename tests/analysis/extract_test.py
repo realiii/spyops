@@ -322,6 +322,18 @@ class TestSplitByAttributes:
         assert sum([len(r) for r in results]) == total_count
     # End test_records method
 
+    def test_records_where_clause(self, world_tables, mem_gpkg):
+        """
+        Test split_by_attributes for tables with a where clause
+        """
+        source = world_tables['admin']
+        results = split_by_attributes(
+            source, group_fields='ISO_CC', geopackage=mem_gpkg,
+            where_clause="ISO_CC = 'AF'")
+        assert len(results) == 1
+        assert sum([len(r) for r in results]) == 34
+    # End test_records_where_clause method
+
     @mark.parametrize('fields, split_count, total_count', [
         (Field('ISO_CC', data_type='TEXT'), 7, 49),
         ((Field('ISO_CC', data_type='TEXT'), Field('LAND_TYPE', data_type='TEXT')), 7, 49),
@@ -338,6 +350,18 @@ class TestSplitByAttributes:
             assert len(results) == split_count
             assert sum([len(r) for r in results]) == total_count
     # End test_features method
+
+    def test_features_where_clause(self, world_features, mem_gpkg):
+        """
+        Test split_by_attributes for feature classes with a where clause
+        """
+        source = world_features['admin_a']
+        results = split_by_attributes(
+            source, group_fields='ISO_CC', geopackage=mem_gpkg,
+            where_clause="ISO_CC = 'AF'")
+        assert len(results) == 1
+        assert sum([len(r) for r in results]) == 34
+    # End test_features_where_clause method
 
     @mark.zm
     @mark.parametrize('fields, output_z_option, output_m_option, count', [
@@ -519,6 +543,19 @@ class TestClip:
         assert len(result) < len(source)
         assert len(result) == count
     # End test_clip method
+
+    def test_where_clause(self, inputs, world_features, mem_gpkg):
+        """
+        Test clip with a where clause
+        """
+        source = world_features['admin_a']
+        operator = inputs['clipper_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_italy')
+        result = clip(
+            source=source, operator=operator, target=target,
+            where_clause="ISO_CC = 'IT'")
+        assert len(result) == 7
+    # End test_where_clause method
 
     def test_sans_attributes(self, inputs, world_features, mem_gpkg):
         """
@@ -989,6 +1026,19 @@ class TestSplit:
         assert len(results) == element_count
         assert sum(len(r) for r in results) == record_count
     # End test_split method
+
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test split with a where clause
+        """
+        splitter = inputs['splitter_a']
+        field = Field('NAME', data_type=FieldType.text)
+        results = split(
+            source=splitter, operator=splitter, field=field,
+            geopackage=mem_gpkg, where_clause="NAME = 'good'")
+        assert len(results) == 1
+        assert sum(len(result) for result in results) == 2
+    # End test_where_clause method
 
     @mark.parametrize('fc_name, element_count, record_count', [
         ('admin_a', 4, 101),

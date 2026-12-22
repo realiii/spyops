@@ -304,11 +304,12 @@ class AbstractElementGroupQuery(GroupQueryMixin, AbstractElementQuery,
     """
     Abstract Group Query
     """
-    def __init__(self, element: ELEMENT, fields: FIELDS) -> None:
+    def __init__(self, element: ELEMENT, fields: FIELDS,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the AbstractElementGroupQuery class
         """
-        super().__init__(element)
+        super().__init__(element, where_clause=where_clause)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -321,11 +322,12 @@ class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery,
     Abstract Feature Class Group Query
     """
     def __init__(self, element: FeatureClass, fields: FIELDS, *,
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractFeatureClassGroupQuery class
         """
-        super().__init__(element, xy_tolerance=xy_tolerance)
+        super().__init__(
+            element, where_clause=where_clause, xy_tolerance=xy_tolerance)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -724,14 +726,14 @@ class AbstractSpatialQuery(OperatorMixin, AbstractSourceQuery,
     Abstract Spatial Query Support
     """
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
-                 operator: FeatureClass, *, xy_tolerance: XY_TOL,
-                 where_clause: str = EMPTY) -> None:
+                 operator: FeatureClass, *, where_clause: str = EMPTY,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractSpatialQuery class
         """
         # noinspection bad-argument-type
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance,
-                         where_clause=where_clause)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._operator: FeatureClass = operator
     # End init built-in
 # End AbstractSpatialQuery class

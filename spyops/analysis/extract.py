@@ -50,7 +50,7 @@ __all__ = [
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
 def clip(source: FeatureClass, operator: FeatureClass, target: FeatureClass, *,
-         xy_tolerance: XY_TOL = None) -> FeatureClass:
+         where_clause: str = '', xy_tolerance: XY_TOL = None) -> FeatureClass:
     """
     Clip
 
@@ -58,7 +58,7 @@ def clip(source: FeatureClass, operator: FeatureClass, target: FeatureClass, *,
     features are cut along the edges of the operator polygons.
     """
     return _clip(source=source, operator=operator, target=target,
-                 xy_tolerance=xy_tolerance)
+                 where_clause=where_clause, xy_tolerance=xy_tolerance)
 # End clip function
 
 
@@ -88,7 +88,7 @@ def select(source: FeatureClass, target: FeatureClass, *,
 @validate_supported_crs(SOURCE, OPERATOR)
 def split(source: FeatureClass, operator: FeatureClass,
           field: Union['Field', str], geopackage: GPKG, *,
-          xy_tolerance: XY_TOL = None) -> list[FeatureClass]:
+          where_clause: str = '', xy_tolerance: XY_TOL = None) -> list[FeatureClass]:
     """
     Split
 
@@ -97,14 +97,14 @@ def split(source: FeatureClass, operator: FeatureClass,
     """
     features = []
     query = QuerySplit(source, target=None, operator=operator,
-                       xy_tolerance=xy_tolerance)
+                       where_clause=where_clause, xy_tolerance=xy_tolerance)
     if not query.has_intersection:
         return features
     with MemoryGeoPackage.create() as scratch:
         # noinspection bad-argument-type
         splitters = _split_by_attributes(
             source=operator, group_fields=[field], geopackage=scratch,
-            ignore_zm_settings=True)
+            ignore_zm_settings=True, where_clause=where_clause)
         for (value,), s in splitters.items():
             name = make_valid_table_name(
                 f'{source.name}{UNDERSCORE}{value}', prefix='split')
@@ -112,7 +112,8 @@ def split(source: FeatureClass, operator: FeatureClass,
             # noinspection bad-argument-type
             target = _clip(
                 source=source, operator=s, xy_tolerance=xy_tolerance,
-                target=FeatureClass(geopackage=geopackage, name=name))
+                target=FeatureClass(geopackage=geopackage, name=name),
+                where_clause=where_clause)
             features.append(target)
     return features
 # End split function
@@ -124,7 +125,8 @@ def split(source: FeatureClass, operator: FeatureClass,
                 element_name=SOURCE, exclude_primary=False)
 @validate_geopackage()
 def split_by_attributes(source: ELEMENT, group_fields: FIELDS | FIELD_NAMES,
-                        geopackage: GPKG) -> list[ELEMENT]:
+                        geopackage: GPKG, *, where_clause: str = '') \
+        -> list[ELEMENT]:
     """
     Split by Attributes
 
@@ -133,7 +135,7 @@ def split_by_attributes(source: ELEMENT, group_fields: FIELDS | FIELD_NAMES,
     # noinspection bad-argument-type
     results = _split_by_attributes(
         source=source, group_fields=group_fields, geopackage=geopackage,
-        ignore_zm_settings=False)
+        ignore_zm_settings=False, where_clause=where_clause)
     return list(results.values())
 # End split_by_attributes function
 

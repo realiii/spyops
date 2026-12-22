@@ -59,12 +59,13 @@ type QUERY_SYM = Union[
 
 
 def _clip(*, source: FeatureClass, operator: FeatureClass,
-          target: FeatureClass, xy_tolerance: XY_TOL) -> FeatureClass:
+          target: FeatureClass, where_clause: str,
+          xy_tolerance: XY_TOL) -> FeatureClass:
     """
     Internal Clip
     """
     query = QueryClip(source=source, target=target, operator=operator,
-                      xy_tolerance=xy_tolerance)
+                      where_clause=where_clause, xy_tolerance=xy_tolerance)
     if not query.has_intersection:
         return query.target_empty
     records = []
@@ -101,7 +102,8 @@ def _clip(*, source: FeatureClass, operator: FeatureClass,
 
 
 def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
-                         geopackage: GPKG, ignore_zm_settings: bool) \
+                         geopackage: GPKG, ignore_zm_settings: bool,
+                         where_clause: str) \
         -> dict[tuple, ELEMENT]:
     """
     Internal Split by Attributes
@@ -113,7 +115,9 @@ def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
     else:
         cls = Table
         query_cls = QuerySplitByAttributesTable
-    query = query_cls(element=source, fields=group_fields)
+    # noinspection bad-argument-type
+    query = query_cls(element=source, fields=group_fields,
+                      where_clause=where_clause)
     target_names = element_names(geopackage)
     query_select = query.select
     query_insert = query.insert

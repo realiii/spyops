@@ -180,7 +180,7 @@ def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
 def find_identical(source: ELEMENT, target: Table,
                    fields: FIELDS | FIELD_NAMES, include_geometry: bool = False,
                    *, xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
-                   m_tolerance: M_TOL = None) -> Table:
+                   m_tolerance: M_TOL = None, where_clause: str = '') -> Table:
     """
     Find Identical
 
@@ -204,7 +204,7 @@ def find_identical(source: ELEMENT, target: Table,
     query = cls(source, target=target, fields=fields,
                 include_geometry=include_geometry,
                 xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-                m_tolerance=m_tolerance)
+                m_tolerance=m_tolerance, where_clause=where_clause)
     records = []
     insert = query.insert
     select = query.select

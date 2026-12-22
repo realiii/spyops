@@ -81,7 +81,8 @@ class AbstractElementGroupQuery(GroupQueryMixin, AbstractElementQuery, metaclass
     _fields: FIELDS
     _group_names: str
 
-    def __init__(self, element: ELEMENT, fields: FIELDS) -> None: ...
+    def __init__(self, element: ELEMENT, fields: FIELDS,
+                 where_clause: str) -> None: ...
 
 
 class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery, metaclass=ABCMeta):
@@ -90,7 +91,7 @@ class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery,
     _group_names: str
 
     def __init__(self, element: FeatureClass, fields: FIELDS, *,
-                 xy_tolerance: XY_TOL) -> None: ...
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
 
 
 class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
@@ -166,8 +167,8 @@ class AbstractSpatialQuery(OperatorMixin, AbstractSourceQuery, metaclass=ABCMeta
     _operator: FeatureClass
 
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
-                 operator: FeatureClass, *, xy_tolerance: XY_TOL,
-                 where_clause: str = EMPTY) -> None: ...
+                 operator: FeatureClass, *, where_clause: str = EMPTY,
+                 xy_tolerance: XY_TOL) -> None: ...
 
 
 class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
