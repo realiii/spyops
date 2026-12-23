@@ -826,12 +826,14 @@ class AbstractQueryMinimumBoundingGeometry(AbstractQueryGroup,
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  geometry_type: MinimumGeometryOption, *,
-                 add_geometric_attributes: bool, fields: FIELDS) -> None:
+                 add_geometric_attributes: bool, fields: FIELDS,
+                 where_clause: str) -> None:
         """
         Initialize the AbstractQueryMinimumBoundingGeometry class
         """
         super().__init__(
-            source, target=target, fields=fields or [], xy_tolerance=None)
+            source, target=target, fields=fields or [],
+            where_clause=where_clause, xy_tolerance=None)
         self._geometry_type: MinimumGeometryOption = geometry_type
         self._add_attrs: bool = add_geometric_attributes
     # End init built-in
@@ -966,12 +968,12 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         Selection Query
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {DRID}, {self._group_names}
             FROM (SELECT dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {self._group_names} 
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             GROUP BY {DRID} 
         """
     # End select property
@@ -983,12 +985,12 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT * 
             FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             WHERE {DRID} BETWEEN ? AND ?
         """
     # End select_geometry property
@@ -1080,10 +1082,10 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {geom_type} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select_geometry property
 
@@ -1092,7 +1094,15 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         """
         Group Count
         """
-        return len(self.source)
+        elm = self.source
+        where_clause = self._group_where_clause(elm)
+        with elm.geopackage.connection as cin:
+            cursor = cin.execute(f"""
+                SELECT COUNT(*) AS CNT
+                FROM {elm.escaped_name} {where_clause}
+            """)
+            count, = cursor.fetchone()
+        return count
     # End group_count property
 
     def grouped_geometries(self) -> Generator[dict[int, tuple], None, None]:
@@ -1175,10 +1185,10 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         #  the geometry dictionary, the second is used to store in ORIG_FID
         key_names = self._concatenate(name, name)
         field_names = self._concatenate(key_names, field_names)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {field_names} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select property
 
@@ -1189,13 +1199,13 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select_geometry property
 
@@ -1204,7 +1214,15 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         """
         Group Count
         """
-        return len(self.source)
+        elm = self.source
+        where_clause = self._group_where_clause(elm)
+        with elm.geopackage.connection as cin:
+            cursor = cin.execute(f"""
+                SELECT COUNT(*) AS CNT
+                FROM {elm.escaped_name} {where_clause}
+            """)
+            count, = cursor.fetchone()
+        return count
     # End group_count property
 
     def grouped_geometries(self) -> Generator[dict[int, tuple], None, None]:
@@ -1650,12 +1668,14 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  group_fields: FIELDS, sort_fields: SORT_FIELDS,
-                 close_line: bool, is_continuous: bool) -> None:
+                 close_line: bool, is_continuous: bool,
+                 where_clause: str) -> None:
         """
         Initialize the AbstractQueryPointsToLine class
         """
         super().__init__(
-            source, target=target, fields=group_fields or [], xy_tolerance=None)
+            source, target=target, fields=group_fields or [],
+            where_clause=where_clause, xy_tolerance=None)
         self._sort_fields: SORT_FIELDS = sort_fields or []
         self._close_line: bool = close_line
         self._is_continuous: bool = is_continuous
@@ -1805,13 +1825,13 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         *_, select_names = self._field_names_and_count(elm)
         sql = f"""
             SELECT *  
             FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {select_names}
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             WHERE {DRID} BETWEEN ? AND ?
         """
         if not self._sort_fields:

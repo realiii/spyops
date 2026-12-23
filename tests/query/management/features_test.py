@@ -685,7 +685,7 @@ class TestQueryMinimumBoundingGeometryList:
         """
         query = QueryMinimumBoundingGeometryList(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=())
+            add_geometric_attributes=True, fields=(), where_clause='')
         assert query._get_target_shape_type() == ShapeType.polygon
     # End test_get_target_shape_type method
 
@@ -700,7 +700,8 @@ class TestQueryMinimumBoundingGeometryList:
         fields = [Field('COUNTRY', data_type=FieldType.text)]
         query = QueryMinimumBoundingGeometryList(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=fields)
+            add_geometric_attributes=add_attributes, fields=fields,
+            where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -712,8 +713,7 @@ class TestQueryMinimumBoundingGeometryList:
         fields = [Field('COUNTRY', data_type=FieldType.text)]
         query = QueryMinimumBoundingGeometryList(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields
-        )
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select
         assert 'ORDER BY COUNTRY) AS __DRID__, COUNTRY' in sql
         assert 'MBG' not in sql
@@ -727,7 +727,7 @@ class TestQueryMinimumBoundingGeometryList:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryList(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields)
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select_geometry
         assert 'FROM (SELECT geom "[WKBPolygon]", dense_rank() OVER (' in sql
         assert 'MBG' not in sql
@@ -749,7 +749,7 @@ class TestQueryMinimumBoundingGeometryAll:
         """
         query = QueryMinimumBoundingGeometryAll(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=[])
+            add_geometric_attributes=add_attributes, fields=[], where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -759,7 +759,7 @@ class TestQueryMinimumBoundingGeometryAll:
         """
         query = QueryMinimumBoundingGeometryAll(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select
         assert not sql
         assert 'MBG' not in sql
@@ -772,7 +772,7 @@ class TestQueryMinimumBoundingGeometryAll:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryAll(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]"' in sql
         assert 'MBG' not in sql
@@ -800,7 +800,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=[])
+            add_geometric_attributes=add_attributes, fields=[], where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -811,7 +811,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select
         assert 'SELECT fid, fid, FEATURE_ID, PART_ID, COUNTRY, ISO_CODE, ' in sql
     # End test_select method
@@ -824,7 +824,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields)
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]", fid' in sql
     # End test_select_geometry method
@@ -1371,7 +1371,7 @@ class TestQueryPointsToLine:
         """
         Test get target shape type
         """
-        query = cls(None, None, None, None, False, False)
+        query = cls(None, None, None, None, False, False, where_clause='')
         assert query._get_target_shape_type() == ShapeType.linestring
     # End test_get_target_shape_type method
 
@@ -1399,7 +1399,7 @@ class TestQueryPointsToLine:
         sort_fields = [Ascending(Field('vertex_index', data_type=FieldType.integer))]
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=sort_fields, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         field_count, insert_names, select_names = query._field_names_and_count(source)
         assert field_count == count
         assert insert_names == in_names
@@ -1417,7 +1417,7 @@ class TestQueryPointsToLine:
         Test line class
         """
         source = inputs['river_p']
-        query = cls(source, None, None, None, False, False)
+        query = cls(source, None, None, None, False, False, where_clause='')
         assert query._line_class is LineString
     # End test_line_class method
 
@@ -1436,7 +1436,7 @@ class TestQueryPointsToLine:
                   Field('SYSTEM', data_type=FieldType.text))
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=None, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql
@@ -1459,7 +1459,7 @@ class TestQueryPointsToLine:
         sort_fields = [Ascending(Field('vertex_index', data_type=FieldType.integer))]
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=sort_fields, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql

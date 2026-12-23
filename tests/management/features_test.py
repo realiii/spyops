@@ -1787,6 +1787,17 @@ class TestMinimumBoundingGeometry:
                 geometry_type=geometry_type, group_option=GroupOption.NONE)
             assert len(result)
     # End test_none_line method
+
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_mbg_where')
+        result = minimum_bounding_geometry(
+            source, target=target, where_clause='FID <= 2')
+        assert len(result) == 2
+    # End test_where_clause method
 # End TestMinimumBoundingGeometry class
 
 
@@ -2385,6 +2396,18 @@ class TestPointsToLine:
         assert fc.spatial_reference_system.srs_id == code
         assert fc.shape_type == ShapeType.linestring
     # End test_start_end method
+
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = inputs['river_p']
+        target = FeatureClass(geopackage=mem_gpkg, name='river_l_where')
+        result = points_to_line(
+            source, target=target, group_fields=('NAME', 'SYSTEM'),
+            where_clause='FID <= 2')
+        assert len(result) == 1
+    # End test_where_clause method
 # End TestPointsToLine class
 
 
@@ -2543,6 +2566,18 @@ class TestUnsplitLine:
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
+
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['roads_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='roads_l_where')
+        result = unsplit_line(
+            source, target=target, group_fields=('ISO_CC',),
+            where_clause='FID = 1')
+        assert len(result) == 1
+    # End test_where_clause method
 # End TestUnsplitLine class
 
 

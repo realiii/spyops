@@ -205,9 +205,12 @@ class AbstractQueryMinimumBoundingGeometry(AbstractQueryGroup, metaclass=ABCMeta
     _geometry_type: MinimumGeometryOption
     _add_attrs: bool
 
+
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  geometry_type: MinimumGeometryOption, *,
-                 add_geometric_attributes: bool, fields: FIELDS) -> None: ...
+                 add_geometric_attributes: bool, fields: FIELDS,
+                 where_clause: str) -> None: ...
+
     @cached_property
     def zm_config(self) -> ZMConfig: ...
     @property
@@ -344,7 +347,10 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
     _close_line: bool
     _is_continuous: bool
 
-    def __init__(self, source: FeatureClass, target: FeatureClass, group_fields: FIELDS, sort_fields: SORT_FIELDS, close_line: bool, is_continuous: bool) -> None: ...
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 group_fields: FIELDS, sort_fields: SORT_FIELDS,
+                 close_line: bool, is_continuous: bool, where_clause: str) -> None: ...
+
     def _get_target_shape_type(self) -> ShapeType: ...
     @cache
     def _field_names_and_count(self, element: FeatureClass) -> tuple[int, str, str]: ...

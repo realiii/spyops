@@ -703,8 +703,8 @@ def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
                                       MinimumGeometryOption.RECTANGLE_BY_AREA),
                               *, add_geometric_attributes: bool = False,
                               group_option: GroupOption = GroupOption.NONE,
-                              group_fields: FIELDS | FIELD_NAMES = ()) \
-        -> 'FeatureClass':
+                              group_fields: FIELDS | FIELD_NAMES = (),
+                              where_clause: str = '') -> 'FeatureClass':
     """
     Minimum Bounding Geometry
 
@@ -715,7 +715,7 @@ def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
     """
     kwargs = dict(source=source, target=target, geometry_type=geometry_type,
                   add_geometric_attributes=add_geometric_attributes,
-                  fields=group_fields)
+                  fields=group_fields, where_clause=where_clause)
     if group_option == GroupOption.NONE:
         query = QueryMinimumBoundingGeometryNone(**kwargs)
     elif group_option == GroupOption.LIST:
@@ -803,8 +803,8 @@ def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
                    group_fields: FIELDS | FIELD_NAMES,
                    sort_fields: SORT_FIELDS = (),
                    close_line: bool = False, construct_continuous: bool = True,
-                   attribute_source: AttributeSource = AttributeSource.NONE) \
-        -> 'FeatureClass':
+                   attribute_source: AttributeSource = AttributeSource.NONE,
+                   where_clause: str = '') -> 'FeatureClass':
     """
     Points to Line
 
@@ -826,7 +826,7 @@ def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
         cls = QueryPointsToLineNone
     query = cls(source, target=target, group_fields=group_fields,
                 sort_fields=sort_fields, close_line=close_line,
-                is_continuous=construct_continuous)
+                is_continuous=construct_continuous, where_clause=where_clause)
     records = []
     insert_sql = query.insert
     config = query.geometry_config
@@ -1079,7 +1079,7 @@ def table_to_ellipse(source: ELEMENT, target: 'FeatureClass', *,
 def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
                  group_fields: FIELDS | FIELD_NAMES, *,
                  statistics: STATS_FIELDS | None = None,
-                 as_multi_part: bool = True,
+                 as_multi_part: bool = True, where_clause: str = '',
                  xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Unsplit Line
@@ -1094,6 +1094,7 @@ def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
     statistics: STATS_FIELDS
     with QueryUnsplitLine(source, target=target, fields=group_fields,
                           statistics=statistics, as_multi_part=as_multi_part,
+                          where_clause=where_clause,
                           xy_tolerance=xy_tolerance) as query:
         insert_sql = query.insert
         config = query.geometry_config
