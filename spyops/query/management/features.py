@@ -35,7 +35,6 @@ from spyops.environment import ANALYSIS_SETTINGS, Setting
 from spyops.environment.context import Swap
 from spyops.environment.core import HasZM, ZMConfig, zm_config
 from spyops.environment.util import get_grid_size
-from spyops.geometry.adjust import GEOMETRY_ADJUST_Z
 from spyops.geometry.attribute import (
     area_geodesic, area_planar, get_hole_count, get_inside_xy, length_geodesic,
     length_planar, line_azimuth, line_end, line_start)
@@ -56,6 +55,7 @@ from spyops.geometry.vertex import (
     GEOMETRY_VERTICES_ALL, GEOMETRY_VERTICES_BOTH_ENDS, GEOMETRY_VERTICES_END,
     GEOMETRY_VERTICES_MIDDLE, GEOMETRY_VERTICES_START)
 from spyops.geometry.wa.sp import set_precision
+from spyops.geometry.zadjust import GEOMETRY_ADJUST_Z
 from spyops.query.base import (
     AbstractQueryFeatureClassesPolygon, AbstractQueryGroup, AbstractSourceQuery,
     AbstractSourceUpdateQuery, AbstractQueryFeatureClasses,
