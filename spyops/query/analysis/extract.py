@@ -43,6 +43,7 @@ class SplitByAttributesMixin:
         return f'WHERE {where_clause}'
     # End _group_where_clause method
 
+    # noinspection unused-parameter
     def _build_spatial_rank(self, element: 'ELEMENT',
                             where_clause: str = EMPTY) -> str:
         """
