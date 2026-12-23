@@ -193,8 +193,8 @@ class QueryFindIdenticalTable(BaseQueryIdenticalTable):
     """
     Query Find Identical for Table
     """
-    def __init__(self, source: 'Table', target: 'Table', fields: FIELDS,
-                 *, where_clause: str = EMPTY, **kwargs) -> None:
+    def __init__(self, source: 'Table', target: 'Table', fields: FIELDS, *,
+                 where_clause: str = EMPTY, **kwargs) -> None:
         """
         Initialize the QueryFindIdenticalTable class
         """
