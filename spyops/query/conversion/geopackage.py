@@ -102,14 +102,14 @@ class QueryExportTable(BaseQuerySelectOrderBy):
     Query Export Table
     """
     def __init__(self, source: 'Table', target: 'Table',
-                 where_clause: str, sort_fields: SORT_FIELDS) -> None:
+                 sort_fields: SORT_FIELDS, where_clause: str) -> None:
         """
         Initialize the QueryExportTable class
         """
         # noinspection bad-argument-type
         super().__init__(
-            source=source, target=target, where_clause=where_clause,
-            sort_fields=sort_fields)
+            source=source, target=target, sort_fields=sort_fields,
+            where_clause=where_clause,)
     # End init built-in
 
     # noinspection method-overriding
@@ -139,13 +139,13 @@ class QueryExportFeatures(BaseQuerySelectOrderBy):
     Query Export Features
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
-                 where_clause: str, sort_fields: SORT_FIELDS) -> None:
+                 sort_fields: SORT_FIELDS, where_clause: str) -> None:
         """
         Initialize the QueryExportFeatures class
         """
         super().__init__(
-            source=source, target=target, where_clause=where_clause,
-            sort_fields=sort_fields)
+            source=source, target=target, sort_fields=sort_fields,
+            where_clause=where_clause)
     # End init built-in
 # End QueryExportFeatures class
 
