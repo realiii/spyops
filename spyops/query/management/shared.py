@@ -34,13 +34,13 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
                  fields: FIELDS, statistics: STATS_FIELDS, as_multi_part: bool,
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryDissolveStatistics class
         """
         super().__init__(
             source, target=target, fields=fields, as_multi_part=as_multi_part,
-            xy_tolerance=xy_tolerance)
+            where_clause=where_clause, xy_tolerance=xy_tolerance)
         self._statistics: STATS_FIELDS = statistics
     # End init built-in
 
@@ -104,12 +104,12 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         # noinspection bad-argument-type
         dr_select_stats = make_field_names([s.field for s in self.statistics])
         dr_select_names = self._concatenate(dr_select_names, dr_select_stats)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {select_field_names}
             FROM (SELECT dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {dr_select_names} 
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             GROUP BY {DRID} 
         """
     # End select property
@@ -121,12 +121,12 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT * 
             FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             WHERE {DRID} BETWEEN ? AND ?
         """
     # End select_geometry property
@@ -193,12 +193,13 @@ class AbstractQueryDissolveStatistics(StatisticsMixin, AbstractQueryDissolve):
         Group Count
         """
         elm = self.source
+        where_clause = self._group_where_clause(elm)
         # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(*) AS CNT 
                 FROM (SELECT DISTINCT {self._group_names} 
-                      FROM {elm.escaped_name})
+                      FROM {elm.escaped_name} {where_clause})
             """)
             count, = cursor.fetchone()
         return count

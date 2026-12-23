@@ -976,11 +976,13 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
     Abstract Query Group
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
-                 fields: FIELDS, xy_tolerance: XY_TOL) -> None:
+                 fields: FIELDS, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryGroup class
         """
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -1003,12 +1005,13 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
         Group Count
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(*) AS CNT 
                 FROM (SELECT DISTINCT {self._group_names} 
-                      FROM {elm.escaped_name} {index_where})
+                      FROM {elm.escaped_name} {where_clause})
             """)
             count, = cursor.fetchone()
         return count
@@ -1031,12 +1034,12 @@ class AbstractQueryDissolve(AbstractQueryGroup):
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
                  fields: FIELDS, as_multi_part: bool,
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryDissolve class
         """
         super().__init__(source, target=target, fields=fields,
-                         xy_tolerance=xy_tolerance)
+                         where_clause=where_clause, xy_tolerance=xy_tolerance)
         self._as_multi_part: bool = as_multi_part
     # End init built-in
 

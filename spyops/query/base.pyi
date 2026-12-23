@@ -231,8 +231,9 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
     _fields: FIELDS
     _group_names: str
 
-    def __init__(self, source: FeatureClass, target: FeatureClass, *,
-                 fields: FIELDS, xy_tolerance: XY_TOL) -> None: ...
+    def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
+                 fields: FIELDS, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None: ...
     @property
     def insert(self) -> str: ...
     @cached_property
@@ -245,9 +246,10 @@ class AbstractQueryDissolve(AbstractQueryGroup):
 
     _as_multi_part: bool
 
-    def __init__(self, source: FeatureClass, target: FeatureClass, *,
+    def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
                  fields: FIELDS, as_multi_part: bool,
-                 xy_tolerance: XY_TOL) -> None: ...
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
+
     def dissolved_geometries(self) -> Generator[dict[int, BaseMultipartGeometry], None, None]: ...
 
 
