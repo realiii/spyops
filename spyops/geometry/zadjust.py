@@ -29,8 +29,8 @@ def _to_gpkg(features: list[tuple]) -> list[tuple[int, bytes]]:
 # End _to_gpkg function
 
 
-def adjust_z_points(features: list[tuple[PointZ | PointZM, int]],
-                    adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_points(features: list[tuple[PointZ | PointZM, int]],
+                  adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z value on Points
     """
@@ -38,11 +38,11 @@ def adjust_z_points(features: list[tuple[PointZ | PointZM, int]],
         # noinspection bad-assignment,bad-argument-type
         point.z = adjuster(point.z)
     return _to_gpkg(features)
-# End adjust_z_points function
+# End adjust_points function
 
 
-def adjust_z_multi_points(features: list[tuple[MultiPointZ | MultiPointZM, int]],
-                          adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_multi_points(features: list[tuple[MultiPointZ | MultiPointZM, int]],
+                        adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z values on Multi Points
     """
@@ -50,11 +50,11 @@ def adjust_z_multi_points(features: list[tuple[MultiPointZ | MultiPointZM, int]]
         multi._coordinates = copy(multi.coordinates)
         multi.coordinates[:, 2] = adjuster(multi.coordinates[:, 2])
     return _to_gpkg(features)
-# End adjust_z_multi_points function
+# End adjust_multi_points function
 
 
-def adjust_z_linestrings(features: list[tuple[LineStringZ | LineStringZM, int]],
-                         adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_linestrings(features: list[tuple[LineStringZ | LineStringZM, int]],
+                       adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z values on LineStrings
     """
@@ -62,11 +62,11 @@ def adjust_z_linestrings(features: list[tuple[LineStringZ | LineStringZM, int]],
         line._coordinates = copy(line.coordinates)
         line.coordinates[:, 2] = adjuster(line.coordinates[:, 2])
     return _to_gpkg(features)
-# End adjust_z_linestrings function
+# End adjust_linestrings function
 
 
-def adjust_z_multi_linestrings(features: list[tuple[MultiLineStringZ | MultiLineStringZM, int]],
-                               adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_multi_linestrings(features: list[tuple[MultiLineStringZ | MultiLineStringZM, int]],
+                             adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z values on Multi LineStrings
     """
@@ -75,11 +75,11 @@ def adjust_z_multi_linestrings(features: list[tuple[MultiLineStringZ | MultiLine
             line._coordinates = copy(line.coordinates)
             line.coordinates[:, 2] = adjuster(line.coordinates[:, 2])
     return _to_gpkg(features)
-# End adjust_z_multi_linestrings function
+# End adjust_multi_linestrings function
 
 
-def adjust_z_polygons(features: list[tuple[PolygonZ | PolygonZM, int]],
-                      adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_polygons(features: list[tuple[PolygonZ | PolygonZM, int]],
+                    adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z values on Polygons
     """
@@ -88,11 +88,11 @@ def adjust_z_polygons(features: list[tuple[PolygonZ | PolygonZM, int]],
             ring.coordinates = copy(ring.coordinates)
             ring.coordinates[:, 2] = adjuster(ring.coordinates[:, 2])
     return _to_gpkg(features)
-# End adjust_z_polygons function
+# End adjust_polygons function
 
 
-def adjust_z_multi_polygons(features: list[tuple[MultiPolygonZ | MultiPolygonZM, int]],
-                            adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
+def adjust_multi_polygons(features: list[tuple[MultiPolygonZ | MultiPolygonZM, int]],
+                          adjuster: ADJUSTER) -> list[tuple[int, bytes]]:
     """
     Adjust Z values on Multi Polygons
     """
@@ -102,16 +102,16 @@ def adjust_z_multi_polygons(features: list[tuple[MultiPolygonZ | MultiPolygonZM,
                 ring.coordinates = copy(ring.coordinates)
                 ring.coordinates[:, 2] = adjuster(ring.coordinates[:, 2])
     return _to_gpkg(features)
-# End adjust_z_multi_polygons function
+# End adjust_multi_polygons function
 
 
 GEOMETRY_ADJUST_Z: dict[str, Callable] = {
-    ShapeType.point: adjust_z_points,
-    ShapeType.multi_point: adjust_z_multi_points,
-    ShapeType.linestring: adjust_z_linestrings,
-    ShapeType.multi_linestring: adjust_z_multi_linestrings,
-    ShapeType.polygon: adjust_z_polygons,
-    ShapeType.multi_polygon: adjust_z_multi_polygons,
+    ShapeType.point: adjust_points,
+    ShapeType.multi_point: adjust_multi_points,
+    ShapeType.linestring: adjust_linestrings,
+    ShapeType.multi_linestring: adjust_multi_linestrings,
+    ShapeType.polygon: adjust_polygons,
+    ShapeType.multi_polygon: adjust_multi_polygons,
 }
 
 
