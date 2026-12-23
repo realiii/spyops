@@ -61,11 +61,11 @@ def planarize_factory(source: 'FeatureClass', operator: 'FeatureClass',
     # noinspection calling-non-callable,argument-list
     source, source_fid = src_cls(
         source, operator=operator, use_full_extent=use_full_extent,
-        xy_tolerance=xy_tolerance)()
+        where_clause=EMPTY, xy_tolerance=xy_tolerance)()
     # noinspection calling-non-callable,argument-list
     operator, operator_fid = op_cls(
         source, operator=operator, use_full_extent=use_full_extent,
-        xy_tolerance=xy_tolerance)()
+        where_clause=EMPTY, xy_tolerance=xy_tolerance)()
     return source, source_fid, operator, operator_fid
 # End planarize_factory function
 
@@ -105,13 +105,15 @@ class AbstractPlanarize(AbstractSpatialAttribute, metaclass=ABCMeta):
     Abstract Base Class for Planarizing Feature Classes
     """
     def __init__(self, source: 'FeatureClass', operator: 'FeatureClass', *,
-                 use_full_extent: bool, xy_tolerance: XY_TOL) -> None:
+                 use_full_extent: bool, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractPlanarize class
         """
         super().__init__(
             source=source, operator=operator, target=None,
-            attribute_option=AttributeOption.ALL, xy_tolerance=xy_tolerance)
+            attribute_option=AttributeOption.ALL, where_clause=where_clause,
+            xy_tolerance=xy_tolerance)
         self._use_full_extent: bool = use_full_extent
         self._distance_element: Optional['FeatureClass'] = None
     # End init built-in

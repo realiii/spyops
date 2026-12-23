@@ -745,7 +745,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
     """
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
                  operator: FeatureClass, attribute_option: AttributeOption, *,
-                 xy_tolerance: XY_TOL, where_clause: str = EMPTY) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractSpatialAttribute class
         """
@@ -939,7 +939,7 @@ class BaseQuerySelectOrderBy(BaseQuerySelect):
     Base Query Select Order By
     """
     def __init__(self, source: FeatureClass, target: ELEMENT,
-                 where_clause: str = EMPTY, sort_fields: SORT_FIELDS = (),
+                 sort_fields: SORT_FIELDS = (), where_clause: str = EMPTY,
                  xy_tolerance: XY_TOL = None) -> None:
         """
         Initialize the BaseQuerySelectOrderBy class

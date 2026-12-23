@@ -22,6 +22,7 @@ from spyops.query.analysis.overlay import (
     QueryIntersectPairwise, QuerySymmetricalDifferenceClassic,
     QuerySymmetricalDifferencePairwise, QueryUnionClassic, QueryUnionPairwise,
     QueryUpdate)
+from spyops.shared.constant import EMPTY
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import AttributeOption, OutputTypeOption
 from spyops.shared.field import (
@@ -316,7 +317,7 @@ class TestQuerySymmetricalDifferencePairwise:
         operator = inputs['intersect_a']
         query = QuerySymmetricalDifferencePairwise(
             source, target=target, operator=operator,
-            attribute_option=option, xy_tolerance=None)
+            attribute_option=option, where_clause=EMPTY, xy_tolerance=None)
         disjoint = query._disjoint_source
         assert sql in disjoint
         assert source.name in disjoint
@@ -336,7 +337,7 @@ class TestQuerySymmetricalDifferencePairwise:
         operator = inputs['intersect_a']
         query = QuerySymmetricalDifferencePairwise(
             source, target=target, operator=operator,
-            attribute_option=option, xy_tolerance=None)
+            attribute_option=option, where_clause=EMPTY, xy_tolerance=None)
         disjoint = query._disjoint_operator
         assert sql in disjoint
         assert operator.name in disjoint
@@ -356,7 +357,7 @@ class TestQuerySymmetricalDifferencePairwise:
         operator = inputs['intersect_a']
         query = QuerySymmetricalDifferencePairwise(
             source, target=target, operator=operator,
-            attribute_option=option, xy_tolerance=None)
+            attribute_option=option, where_clause=EMPTY, xy_tolerance=None)
         insert = query._insert_source
         assert sql in insert
         assert target.name in insert
@@ -376,7 +377,7 @@ class TestQuerySymmetricalDifferencePairwise:
         operator = inputs['intersect_a']
         query = QuerySymmetricalDifferencePairwise(
             source, target=target, operator=operator,
-            attribute_option=option, xy_tolerance=None)
+            attribute_option=option, where_clause=EMPTY, xy_tolerance=None)
         insert = query._insert_operator
         assert sql in insert
         assert target.name in insert
@@ -391,7 +392,8 @@ class TestQuerySymmetricalDifferencePairwise:
         target = FeatureClass(geopackage=mem_gpkg, name='ttt')
         query = QuerySymmetricalDifferencePairwise(
             source=source, target=target, operator=operator,
-            attribute_option=AttributeOption.ALL, xy_tolerance=None)
+            attribute_option=AttributeOption.ALL, where_clause=EMPTY,
+            xy_tolerance=None)
         with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in query.select_source
             assert ' 52.0 ' in query.select_operator
@@ -449,7 +451,7 @@ class TestQuerySymmetricalDifferencePairwise:
             zm = zm_config(source, operator)
             query = QuerySymmetricalDifferencePairwise(
                 source, target=target, operator=operator,
-                attribute_option=option, xy_tolerance=None)
+                attribute_option=option, where_clause=EMPTY, xy_tolerance=None)
             full = query.target_full
         assert full.has_z == zm.z_enabled
         assert full.has_m == zm.m_enabled

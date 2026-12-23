@@ -15,7 +15,7 @@ from spyops.environment.enumeration import (
 from spyops.query.planar import (
     PlanarizeLineStringOperator, PlanarizeLineStringSource,
     PlanarizePointSource, PlanarizePolygonOperator, PlanarizePolygonSource)
-
+from spyops.shared.constant import EMPTY
 
 pytestmark = [mark.query, mark.planarization]
 
@@ -30,8 +30,9 @@ class TestPlanarizePolygon:
         """
         operator = inputs['intersect_a']
         source = inputs['int_flavor_a']
-        ps = PlanarizePolygonSource(source=source, operator=operator,
-                                    use_full_extent=False, xy_tolerance=None)
+        ps = PlanarizePolygonSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'fid_int_flavor_a'
         fc, fid_fld = ps()
         assert fid_fld.name == 'fid'
@@ -45,8 +46,9 @@ class TestPlanarizePolygon:
         """
         operator = grid_index['grid_a']
         source = ntdb_zm_meh['structures_zm_a']
-        ps = PlanarizePolygonSource(source=source, operator=operator,
-                                    use_full_extent=False, xy_tolerance=None)
+        ps = PlanarizePolygonSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'fid_structures_zm_a'
         fc, fid_fld = ps()
         assert fid_fld.name == 'fid'
@@ -63,8 +65,9 @@ class TestPlanarizePolygon:
         """
         operator = inputs['intersect_a']
         source = inputs['int_flavor_a']
-        po = PlanarizePolygonOperator(source=source, operator=operator,
-                                      use_full_extent=False, xy_tolerance=None)
+        po = PlanarizePolygonOperator(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert po.temporary_fid_field.name == 'fid_intersect_a'
         fc, fid_field = po()
         assert fid_field.name == 'fid'
@@ -80,8 +83,9 @@ class TestPlanarizePolygon:
         """
         operator = inputs['intersect_holes_a']
         source = inputs['int_flavor_a']
-        po = PlanarizePolygonOperator(source=source, operator=operator,
-                                      use_full_extent=False, xy_tolerance=None)
+        po = PlanarizePolygonOperator(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert po.temporary_fid_field.name == 'fid_intersect_holes_a'
         fc, fid_field = po()
         assert fid_field.name == 'fid'
@@ -97,8 +101,9 @@ class TestPlanarizePolygon:
         """
         operator = inputs['rivers_portion_l']
         source = world_features['admin_mp_a']
-        ps = PlanarizePolygonSource(source=source, operator=operator,
-                                    use_full_extent=False, xy_tolerance=None)
+        ps = PlanarizePolygonSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'OBJECTID_admin_mp_a'
     # End test_source_multi_part_non_fid method
 
@@ -109,8 +114,9 @@ class TestPlanarizePolygon:
         operator = inputs['int_flavor_a']
         source = planar['hydro_ma']
         assert len(source) == 6
-        ps = PlanarizePolygonSource(source=source, operator=operator,
-                                    use_full_extent=True, xy_tolerance=None)
+        ps = PlanarizePolygonSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=True, xy_tolerance=None)
         fc, fid_field = ps()
         assert len(fc) == 380
         assert fid_field.name == 'fid'
@@ -130,7 +136,7 @@ class TestPlanarizePolygon:
         operator = inputs['rivers_portion_l']
         source = world_features['admin_mp_a']
         ps = cls(
-            source=source, operator=operator,
+            source=source, operator=operator, where_clause=EMPTY,
             use_full_extent=use_full_extent, xy_tolerance=None)
         with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in ps.select
@@ -152,7 +158,7 @@ class TestPlanarizeLineString:
         crs = get_crs_from_source(source)
         with Swap(Setting.EXTENT, Extent.from_bounds(-114.28, 51.125, -114.21, 51.185, crs=crs)):
             ps = PlanarizeLineStringSource(
-                source=source, operator=operator,
+                source=source, operator=operator, where_clause=EMPTY,
                 use_full_extent=False, xy_tolerance=None)
             assert ps.temporary_fid_field.name == 'fid_road_seg_dis_l'
             fc, fid_fld = ps()
@@ -169,7 +175,7 @@ class TestPlanarizeLineString:
         source = planar['transmission_zm_l']
         assert len(source) == 66
         ps = PlanarizeLineStringSource(
-            source=source, operator=operator,
+            source=source, operator=operator, where_clause=EMPTY,
             use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'fid_transmission_zm_l'
         fc, fid_fld = ps()
@@ -188,7 +194,7 @@ class TestPlanarizeLineString:
         source = grid_index['grid_a']
         operator = planar['transmission_zm_l']
         po = PlanarizeLineStringOperator(
-            source=source, operator=operator,
+            source=source, operator=operator, where_clause=EMPTY,
             use_full_extent=False, xy_tolerance=None)
         assert po.temporary_fid_field.name == 'fid_transmission_zm_l'
         fc, fid_fld = po()
@@ -216,7 +222,7 @@ class TestPlanarizePoint:
         operator = inputs['rivers_portion_l']
         source = world_features['admin_mp_a']
         ps = PlanarizePointSource(
-            source=source, operator=operator,
+            source=source, operator=operator, where_clause=EMPTY,
             use_full_extent=use_full_extent, xy_tolerance=None)
         with Swap(Setting.EXTENT, Extent.from_bounds(7, 47, 16, 52, crs=WGS84)):
             assert ' 7.0 ' in ps.select
@@ -229,8 +235,9 @@ class TestPlanarizePoint:
         """
         operator = inputs['rivers_portion_l']
         source = inputs['river_p']
-        ps = PlanarizePointSource(source=source, operator=operator,
-                                  use_full_extent=False, xy_tolerance=None)
+        ps = PlanarizePointSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'fid_river_p'
         fc, fid_fld = ps()
         assert fid_fld.name == 'fid'
@@ -246,8 +253,9 @@ class TestPlanarizePoint:
         """
         operator = inputs['rivers_portion_l']
         source = world_features['admin_mp_a']
-        ps = PlanarizePointSource(source=source, operator=operator,
-                                  use_full_extent=False, xy_tolerance=None)
+        ps = PlanarizePointSource(
+            source=source, operator=operator, where_clause=EMPTY,
+            use_full_extent=False, xy_tolerance=None)
         assert ps.temporary_fid_field.name == 'OBJECTID_admin_mp_a'
     # End test_source_multi_part method
 # End TestPlanarizePoint class

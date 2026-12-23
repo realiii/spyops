@@ -32,7 +32,7 @@ from spyops.query.analysis.statistics import (
 from spyops.query.analysis.overlay import (
     QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise,
     QueryUnionClassic, QueryUnionPairwise)
-from spyops.shared.constant import UNDERSCORE
+from spyops.shared.constant import EMPTY, UNDERSCORE
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, GeometryAttribute, OutputTypeOption)
@@ -234,7 +234,8 @@ def _symmetrical_difference(*, source: FeatureClass, operator: FeatureClass,
     else:
         cls = QuerySymmetricalDifferencePairwise
     query = cls(source=source, target=target, operator=operator,
-                attribute_option=attribute_option, xy_tolerance=xy_tolerance)
+                attribute_option=attribute_option, where_clause=EMPTY,
+                xy_tolerance=xy_tolerance)
     geoms = get_validated_geometries(
         query.operator, select_sql=query.select_operator,
         transformer=query.operator_transformer)
