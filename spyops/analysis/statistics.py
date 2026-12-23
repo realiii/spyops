@@ -146,12 +146,14 @@ def summarize_within(source: FeatureClass, operator: FeatureClass,
     else:
         class_fields = []
         least_most = []
+    where_clause = ''
     with MemoryGeoPackage.create() as scratch:
-        intermediate, *geom_fields = _combine_inputs(
+        source, intermediate, *geom_fields = _combine_inputs(
             scratch=scratch, attribute_option=AttributeOption.ALL,
             source=source, operator=operator, target=target,
             algorithm_option=algorithm_option, length_unit=length_unit,
-            area_unit=area_unit, xy_tolerance=xy_tolerance)
+            area_unit=area_unit, where_clause=where_clause,
+            xy_tolerance=xy_tolerance)
         summary, group_field = _summarize_by_feature(
             scratch=scratch, source=source, operator=operator,
             intermediate=intermediate, geom_fields=geom_fields,
@@ -198,14 +200,14 @@ def summarize_within(source: FeatureClass, operator: FeatureClass,
 @validate_supported_crs(SOURCE, OPERATOR)
 @validate_overwrite_input(TARGET, SOURCE, OPERATOR)
 def tabulate_intersection(source: FeatureClass, operator: FeatureClass,
-                          target: Table, *,
-                          group_fields: FIELDS | FIELD_NAMES,
+                          target: Table, *, group_fields: FIELDS | FIELD_NAMES,
                           class_fields: FIELDS | FIELD_NAMES,
                           stats_fields: STATS_FIELDS | None = None,
                           length_unit: LengthUnit = LengthUnit.METERS,
                           area_unit: AreaUnit = AreaUnit.SQUARE_METERS,
                           algorithm_option: AlgorithmOption = (
                                   AlgorithmOption.PAIRWISE),
+                          where_clause: str = '',
                           xy_tolerance: XY_TOL = None) -> Table:
     """
     Tabulate Intersection
@@ -219,12 +221,13 @@ def tabulate_intersection(source: FeatureClass, operator: FeatureClass,
     class_fields: FIELDS
     stats_fields: STATS_FIELDS
     with MemoryGeoPackage.create() as scratch:
-        (intermediate, count_field, length_field,
+        (source, intermediate, count_field, length_field,
          area_field) = _combine_inputs(
             scratch=scratch, attribute_option=AttributeOption.SANS_FID,
             source=source, operator=operator, target=target,
             algorithm_option=algorithm_option, length_unit=length_unit,
-            area_unit=area_unit, xy_tolerance=xy_tolerance)
+            area_unit=area_unit, where_clause=where_clause,
+            xy_tolerance=xy_tolerance)
         with QueryTabulateIntersection(
                 source, operator=operator, intermediate=intermediate,
                 target=target, group_fields=group_fields,
