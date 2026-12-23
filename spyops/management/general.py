@@ -179,8 +179,9 @@ def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
 @validate_overwrite_source()
 def find_identical(source: ELEMENT, target: Table,
                    fields: FIELDS | FIELD_NAMES, include_geometry: bool = False,
-                   *, xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
-                   m_tolerance: M_TOL = None, where_clause: str = '') -> Table:
+                   *, where_clause: str = '', xy_tolerance: XY_TOL = None,
+                   z_tolerance: Z_TOL = None,
+                   m_tolerance: M_TOL = None) -> Table:
     """
     Find Identical
 
