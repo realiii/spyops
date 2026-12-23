@@ -41,8 +41,8 @@ def simplify_line(source: 'FeatureClass', target: 'FeatureClass',
                   preserve_topology: bool = True,
                   algorithm_option: SimplifyAlgorithmOption = (
                           SimplifyAlgorithmOption.POINT_REMOVE),
-                  xy_tolerance: XY_TOL = None,
-                  where_clause: str = '') -> 'FeatureClass':
+                  where_clause: str = '',
+                  xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Simplify Line
 
@@ -70,8 +70,8 @@ def simplify_polygon(source: 'FeatureClass', target: 'FeatureClass',
                      preserve_topology: bool = True,
                      algorithm_option: SimplifyAlgorithmOption = (
                              SimplifyAlgorithmOption.POINT_REMOVE),
-                     xy_tolerance: XY_TOL = None,
-                     where_clause: str = '') -> 'FeatureClass':
+                     where_clause: str = '',
+                     xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Simplify Polygon
 
@@ -98,8 +98,8 @@ def smooth_line(source: 'FeatureClass', target: 'FeatureClass',
                 tolerance: UNIT_TOLERANCE = 0, *,
                 algorithm_option: SmoothAlgorithmOption = (
                           SmoothAlgorithmOption.PAEK),
-                xy_tolerance: XY_TOL = None,
-                where_clause: str = '') -> 'FeatureClass':
+                where_clause: str = '',
+                xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Smooth Line
 
@@ -127,8 +127,8 @@ def smooth_polygon(source: 'FeatureClass', target: 'FeatureClass',
                    tolerance: UNIT_TOLERANCE = 0, *,
                    algorithm_option: SmoothAlgorithmOption = (
                            SmoothAlgorithmOption.PAEK),
-                   xy_tolerance: XY_TOL = None,
-                   where_clause: str = '') -> 'FeatureClass':
+                   where_clause: str = '',
+                   xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Smooth Polygon
 
