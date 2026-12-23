@@ -56,7 +56,7 @@ class TestQueryDissolve:
         stat = Median(sub_no)
         with QueryDissolve(source, target=target, fields=[name, continent],
                            statistics=[stat], as_multi_part=True,
-                           xy_tolerance=None) as query:
+                           xy_tolerance=None, where_clause='') as query:
             with query.source.geopackage.connection as cin:
                 assert query.group_count == 212
                 cursor = cin.execute(query.select)
@@ -64,7 +64,7 @@ class TestQueryDissolve:
                 assert len(records) == 212
         with QueryDissolve(source, target=target, fields=[continent],
                            statistics=[stat], as_multi_part=True,
-                           xy_tolerance=None) as query:
+                           xy_tolerance=None, where_clause='') as query:
             with query.source.geopackage.connection as cin:
                 assert query.group_count == 2
                 cursor = cin.execute(query.select)
@@ -87,7 +87,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         sql = query.select
         assert 'SELECT __DRID__, NAME, CONTINENT, spyops_median(ISO_SUB_NO)' in sql
         assert 'SELECT dense_rank() OVER (' in sql
@@ -106,7 +106,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         sql = query.select_geometry
         assert 'SELECT *' in sql
         assert 'SELECT geom "[WKBPolygon]", dense_rank() OVER (' in sql
@@ -126,7 +126,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         sql = query.insert
         assert 'INTO dis_a(SHAPE, NAME, CONTINENT, MEDIAN_ISO_SUB_NO)' in sql
         assert 'VALUES (?, ?, ?, ?)' in sql
@@ -143,7 +143,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         count, insert_names, select_names = query._field_names_and_count(source)
         assert count == 4
         assert insert_names == 'geom, NAME, CONTINENT, MEDIAN_ISO_SUB_NO'
@@ -161,7 +161,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         fields = query._get_unique_fields()
         assert len(fields) == 3
         assert [f.name for f in fields] == ['NAME', 'CONTINENT', 'MEDIAN_ISO_SUB_NO']
@@ -178,7 +178,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat, stat], as_multi_part=True,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         assert len(query._statistics) == 2
         assert len(query.statistics) == 1
     # End test_statistics method
@@ -200,7 +200,7 @@ class TestQueryDissolve:
         query = QueryDissolve(
             source, target=target, fields=[name, continent],
             statistics=[stat], as_multi_part=as_multi_part,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         assert query._get_target_shape_type() == expected
     # End test_get_target_shape_type method
 
@@ -214,13 +214,13 @@ class TestQueryDissolve:
         stat = Median(sub_no)
         with QueryDissolve(source, target=target, fields=[name, continent],
                            statistics=[stat], as_multi_part=True,
-                           xy_tolerance=None) as query:
+                           xy_tolerance=None, where_clause='') as query:
             gen = query.dissolved_geometries()
             geoms = next(gen)
             assert len(geoms) == 212
         with QueryDissolve(source, target=target, fields=[continent],
                            statistics=[stat], as_multi_part=True,
-                           xy_tolerance=None) as query:
+                           xy_tolerance=None, where_clause='') as query:
             gen = query.dissolved_geometries()
             geoms = next(gen)
             assert len(geoms) == 2

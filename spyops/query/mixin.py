@@ -153,6 +153,17 @@ class GroupQueryMixin:
         return index_where
     # End _spatial_index_where function
 
+    def _group_where_clause(self, element: ELEMENT) -> str:
+        """
+        Where Clause for Groups
+        """
+        index_where = self._spatial_index_where(element)
+        where_clause = self._get_where_clause()
+        if index_where:
+            return f'{index_where} AND ({where_clause})'
+        return f'WHERE {where_clause}'
+    # End _group_where_clause method
+
     def _build_spatial_rank(self, element: ELEMENT,
                             where_clause: str = EMPTY) -> str:
         """

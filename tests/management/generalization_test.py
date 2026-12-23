@@ -52,6 +52,21 @@ class TestDissolve:
         assert len(result) == count
     # End test_polygon method
 
+    def test_polygon_where_clause(self, world_features, mem_gpkg):
+        """
+        Test dissolve using a where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_a_dissolved')
+        fields = 'CONTINENT', 'COUNTRY', 'DISPUTED'
+        result = dissolve(
+            source, target=target, group_fields=fields,
+            where_clause="COUNTRY = 'Australia'")
+        assert len(result) == 1
+        _, country = result.select(['COUNTRY']).fetchall()[0]
+        assert country == 'Australia'
+    # End test_polygon_where_clause method
+
     @mark.parametrize('fc_name, as_multi_part, count', [
         ('admin_a', True, 20),
         ('admin_a', False, 51),
