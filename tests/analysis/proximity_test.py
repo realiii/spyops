@@ -22,9 +22,19 @@ from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.shared.enumeration import (
     BufferTypeOption, DissolveOption, SearchRadiusOption, SideOption)
-from spyops.shared.field import NEAR_DIST, NEAR_FC, NEAR_FID
+from spyops.shared.field import NEAR_DIST, NEAR_FC, NEAR_FID, ORIG_FID
 
 pytestmark = [mark.proximity, mark.analysis]
+
+
+def _single_feature_where_clause(source):
+    """
+    Where clause selecting the first source feature
+    """
+    source_fid, = source.select(
+        include_primary=True, include_geometry=False).fetchone()
+    field = source.primary_key_field.escaped_name
+    return source_fid, f'{field} = {source_fid}'
 
 
 class TestBuffer:
@@ -479,6 +489,20 @@ class TestBuffer:
                 dissolve_option=DissolveOption.NONE)
             assert len(result) == expected
     # End test_none_point method
+
+    def test_where_clause(self, mem_gpkg, buffering):
+        """
+        Test where clause
+        """
+        source = buffering['admin_a']
+        _, where_clause = _single_feature_where_clause(source)
+        target = FeatureClass(geopackage=mem_gpkg, name='buffer')
+        result = buffer(
+            source, target=target, distance=Kilometers(12.345),
+            buffer_type=BufferTypeOption.GEODESIC,
+            dissolve_option=DissolveOption.NONE, where_clause=where_clause)
+        assert len(result) == 1
+    # End test_where_clause method
 # End TestBuffer class
 
 
@@ -617,6 +641,22 @@ class TestMultipleBuffer:
             assert result.spatial_reference_system.srs_id == 102009
             assert approx(result.extent, abs=1) == extent
     # End test_output_settings method
+
+    def test_where_clause(self, mem_gpkg, buffering):
+        """
+        Test where clause
+        """
+        source = buffering['mb_points_p']
+        source_fid, where_clause = _single_feature_where_clause(source)
+        target = FeatureClass(geopackage=mem_gpkg, name='multiple_buffer')
+        result = multiple_buffer(
+            source, target=target, distance_unit=DistanceUnit.KILOMETERS,
+            distances=[10, 20], buffer_type=BufferTypeOption.GEODESIC,
+            overlapping=True, where_clause=where_clause)
+        assert len(result) == 2
+        orig_fids = result.select(ORIG_FID, include_geometry=False).fetchall()
+        assert {fid for fid, in orig_fids} == {source_fid}
+    # End test_where_clause method
 # End TestMultipleBuffer class
 
 
@@ -755,6 +795,26 @@ class TestCreateThiessenPolygons:
             assert result.has_m
             assert result.extent != source.extent
     # End test_settings method
+
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = ntdb_zm_small['structures_p']
+        source_fids = [
+            fid for fid, in source.select(
+                include_primary=True, include_geometry=False).fetchmany(10)]
+        field = source.primary_key_field.escaped_name
+        where_clause = f'{field} IN ({", ".join(map(str, source_fids))})'
+        target = FeatureClass(geopackage=mem_gpkg, name='thiessen')
+        result = create_thiessen_polygons(
+            source, target=target, include_attributes=True,
+            where_clause=where_clause)
+        orig_fids = result.select(ORIG_FID, include_geometry=False).fetchall()
+        assert orig_fids
+        assert {fid for fid, in orig_fids} <= set(source_fids)
+        assert len(result) < len(source)
+    # End test_where_clause method
 # End TestCreateThiessenPolygons class
 
 
@@ -878,6 +938,23 @@ class TestNear:
         distances = array([d for d, in cursor.fetchall()], dtype=float)
         assert approx(nanmean(distances), abs=1) == expected
     # End test_radius method
+
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        name = 'toponymy_p'
+        source = ntdb_zm_small[name].copy(name, geopackage=mem_gpkg)
+        source_fid, where_clause = _single_feature_where_clause(source)
+        fc = near(
+            source, operator=ntdb_zm_small[name], where_clause=where_clause)
+        cursor = fc.select(
+            NEAR_FID, include_geometry=False, include_primary=True)
+        results = [(fid, near_fid) for fid, near_fid in cursor.fetchall()
+                   if near_fid is not None]
+        assert len(results) == 1
+        assert results[0][0] == source_fid
+    # End test_where_clause method
 # End TestNear class
 
 
@@ -902,6 +979,22 @@ class TestGenerateNearTableFindNearest:
         assert None not in nid
         assert len({frozenset(pairs) for pairs in data}) == 96
     # End test_source_operator_same method
+
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        name = 'toponymy_p'
+        source = ntdb_zm_small[name].copy(name, geopackage=mem_gpkg)
+        source_fid, where_clause = _single_feature_where_clause(source)
+        target = Table(name='gnt', geopackage=mem_gpkg)
+        result = generate_near_table(
+            source, operator=ntdb_zm_small[name], target=target,
+            where_clause=where_clause)
+        data = result.select([ORIG_FID, NEAR_FID]).fetchall()
+        assert len(data) == 1
+        assert data[0][0] == source_fid
+    # End test_where_clause method
 
     def test_source_point_operator_line(self, ntdb_zm_small, mem_gpkg):
         """
@@ -1279,6 +1372,23 @@ class TestGenerateOriginDestinationLinksFindNearest:
         assert None not in nid
         assert len({frozenset(pairs) for pairs in data}) == 96
     # End test_source_operator_same method
+
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        name = 'toponymy_p'
+        source = ntdb_zm_small[name].copy(name, geopackage=mem_gpkg)
+        source_fid, where_clause = _single_feature_where_clause(source)
+        target = FeatureClass(name='gnt', geopackage=mem_gpkg)
+        result = generate_origin_destination_links(
+            source, operator=ntdb_zm_small['transmission_l'], target=target,
+            where_clause=where_clause)
+        data = result.select(
+            [ORIG_FID, NEAR_FID], include_geometry=False).fetchall()
+        assert len(data) == 1
+        assert data[0][0] == source_fid
+    # End test_where_clause method
 
     @mark.parametrize('field_name', [
         'ENTITY_NAME',

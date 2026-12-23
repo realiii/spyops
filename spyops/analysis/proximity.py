@@ -70,7 +70,8 @@ def buffer(source: 'FeatureClass', target: 'FeatureClass', distance: DISTANCE,
            dissolve_option: DissolveOption = DissolveOption.NONE,
            group_fields: FIELDS | FIELD_NAMES = (),
            side_option: SideOption = SideOption.FULL,
-           end_option: EndOption = EndOption.ROUND, resolution: int = 32,
+           end_option: EndOption = EndOption.ROUND,
+           resolution: int = 32, where_clause: str = '',
            xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Buffer
@@ -87,7 +88,8 @@ def buffer(source: 'FeatureClass', target: 'FeatureClass', distance: DISTANCE,
     kwargs = dict(source=source, target=target, distance=distance,
                   buffer_type=buffer_type, fields=group_fields,
                   side_option=side_option, end_option=end_option,
-                  resolution=resolution, xy_tolerance=xy_tolerance)
+                  resolution=resolution, where_clause=where_clause,
+                  xy_tolerance=xy_tolerance)
     if dissolve_option == DissolveOption.NONE:
         query = QueryBufferDissolveNone(**kwargs)
     elif dissolve_option == DissolveOption.LIST:
@@ -126,6 +128,7 @@ def buffer(source: 'FeatureClass', target: 'FeatureClass', distance: DISTANCE,
 @validate_overwrite_source()
 def create_thiessen_polygons(source: 'FeatureClass', target: 'FeatureClass',
                              include_attributes: bool = False, *,
+                             where_clause: str = '',
                              xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Create Thiessen Polygons
@@ -136,7 +139,7 @@ def create_thiessen_polygons(source: 'FeatureClass', target: 'FeatureClass',
     records = []
     query = QueryCreateThiessenPolygons(
         source=source, target=target, include_attributes=include_attributes,
-        xy_tolerance=xy_tolerance)
+        where_clause=where_clause, xy_tolerance=xy_tolerance)
     # noinspection bad-context-manager
     with (query.source.geopackage.connection as cin,
           query.target.geopackage.connection as cout,
@@ -184,7 +187,8 @@ def generate_near_table(source: 'FeatureClass', operator: FEATURE_CLASSES,
                         search_radius: RADIUS | None = None,
                         search_option: SearchRadiusOption = (
                                 SearchRadiusOption.PLANAR),
-                        length_unit: LengthUnit = LengthUnit.METERS) -> 'Table':
+                        length_unit: LengthUnit = LengthUnit.METERS,
+                        where_clause: str = '') -> 'Table':
     """
     Generate Near Table
 
@@ -204,7 +208,8 @@ def generate_near_table(source: 'FeatureClass', operator: FEATURE_CLASSES,
     query = QueryGenerateNearTable(
         source, operator=operator, target=target,
         closest_count=closest_count, search_radius=search_radius,
-        search_option=search_option, length_unit=length_unit)
+        search_option=search_option, length_unit=length_unit,
+        where_clause=where_clause)
     # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         for records in query.find_nearest():
@@ -235,7 +240,8 @@ def generate_origin_destination_links(
         operator_field: OPT_FIELD_STR = None, closest_count: int | None = 1,
         search_radius: RADIUS | None = None,
         search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
-        length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
+        length_unit: LengthUnit = LengthUnit.METERS,
+        where_clause: str = '') -> 'FeatureClass':
     """
     Generate Origin-Destination Links
 
@@ -259,7 +265,8 @@ def generate_origin_destination_links(
         source, operator=operator, target=target,
         source_field=source_field, operator_field=operator_field,
         closest_count=closest_count, search_radius=search_radius,
-        search_option=search_option, length_unit=length_unit)
+        search_option=search_option, length_unit=length_unit,
+        where_clause=where_clause)
     # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         for records in query.find_nearest():
@@ -281,7 +288,8 @@ def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
                     distance_unit: DistanceUnit, distances: list[float], *,
                     buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
                     overlapping: bool = False, only_outside: bool = False,
-                    field_name: str | None = DISTANCE_ARG, resolution: int = 32,
+                    field_name: str | None = DISTANCE_ARG,
+                    resolution: int = 32, where_clause: str = '',
                     xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Multiple Buffer
@@ -301,7 +309,7 @@ def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
         source=source, target=target, distance_unit=distance_unit,
         distances=distances, buffer_type=buffer_type, overlapping=overlapping,
         only_outside=only_outside, field_name=field_name, resolution=resolution,
-        xy_tolerance=xy_tolerance)
+        where_clause=where_clause, xy_tolerance=xy_tolerance)
     insert_sql = query.insert
     select_sql = query.select
     config = query.geometry_config
@@ -340,7 +348,8 @@ def multiple_buffer(source: 'FeatureClass', target: 'FeatureClass',
 def near(source: 'FeatureClass', operator: FEATURE_CLASSES, *,
          search_radius: RADIUS | None = None,
          search_option: SearchRadiusOption = SearchRadiusOption.PLANAR,
-         length_unit: LengthUnit = LengthUnit.METERS) -> 'FeatureClass':
+         length_unit: LengthUnit = LengthUnit.METERS,
+         where_clause: str = '') -> 'FeatureClass':
     """
     Near
 
@@ -351,8 +360,8 @@ def near(source: 'FeatureClass', operator: FEATURE_CLASSES, *,
     """
     search_radius: UNIT | None
     with QueryNear(source, operator=operator, search_radius=search_radius,
-                   search_option=search_option,
-                   length_unit=length_unit) as query:
+                   search_option=search_option, length_unit=length_unit,
+                   where_clause=where_clause) as query:
         query_insert = query.insert
         # noinspection bad-context-manager
         with query.source.geopackage.connection as cin:
