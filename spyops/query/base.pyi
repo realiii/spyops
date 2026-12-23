@@ -212,9 +212,7 @@ class BaseQuerySelect(AbstractSourceQuery):
 
 
 class BaseQuerySelectOrderBy(BaseQuerySelect):
-    """
-    Base Query Select Order By
-    """
+
     _sort_fields: SORT_FIELDS
 
     def __init__(self, source: FeatureClass, target: ELEMENT,
