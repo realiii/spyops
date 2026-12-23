@@ -77,13 +77,23 @@ def delete_rows(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
 
 @validate_result()
 @validate_source_element(has_content=False)
-def get_count(source: ELEMENT) -> int:
+def get_count(source: ELEMENT, *, where_clause: str = '') -> int:
     """
     Get Count
 
     Number of rows in a table or feature class
     """
-    return len(source)
+    if not where_clause:
+        return len(source)
+    # noinspection bad-context-manager
+    with source.geopackage.connection as cin:
+        cursor = cin.execute(f"""
+            SELECT COUNT(1) as CNT
+            FROM {source.escaped_name} 
+            WHERE {where_clause}
+        """)
+    count, = cursor.fetchone()
+    return count
 # End get_count function
 
 
