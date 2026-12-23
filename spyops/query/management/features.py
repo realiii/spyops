@@ -1098,7 +1098,7 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         where_clause = self._group_where_clause(elm)
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
-                SELECT COUNT(*) AS CNT
+                SELECT COUNT(1) AS CNT
                 FROM {elm.escaped_name} {where_clause}
             """)
             count, = cursor.fetchone()
@@ -1218,7 +1218,7 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         where_clause = self._group_where_clause(elm)
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
-                SELECT COUNT(*) AS CNT
+                SELECT COUNT(1) AS CNT
                 FROM {elm.escaped_name} {where_clause}
             """)
             count, = cursor.fetchone()

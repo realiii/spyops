@@ -1009,7 +1009,7 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
         # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
-                SELECT COUNT(*) AS CNT 
+                SELECT COUNT(1) AS CNT 
                 FROM (SELECT DISTINCT {self._group_names} 
                       FROM {elm.escaped_name} {where_clause})
             """)
