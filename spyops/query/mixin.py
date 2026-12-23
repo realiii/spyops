@@ -158,6 +158,7 @@ class GroupQueryMixin:
         Where Clause for Groups
         """
         index_where = self._spatial_index_where(element)
+        # noinspection unresolved-references
         where_clause = self._get_where_clause()
         if index_where:
             return f'{index_where} AND ({where_clause})'
