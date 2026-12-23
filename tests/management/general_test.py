@@ -157,6 +157,18 @@ class TestFindIdentical:
         assert cursor.fetchall() == expected
     # End test_2d method
 
+    def test_where_clause(self, identical, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = identical['point_p']
+        target = Table(mem_gpkg, name='repeats')
+        find_identical(source, target, fields=[REASON], include_geometry=True,
+                       where_clause='fid <= 5')
+        cursor = target.select([ORIG_FID, REPEAT_FID])
+        assert cursor.fetchall() == [(2, 3), (4, 5)]
+    # End test_where_clause method
+
     @mark.parametrize('include, expected', [
         (True, 0),
         (False, 373),

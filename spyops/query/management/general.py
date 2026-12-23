@@ -64,6 +64,11 @@ class IdenticalMixin:
         """
         elm = self.source
         index_where = self._spatial_index_where(elm)
+        where_clause = self._get_where_clause()
+        if index_where:
+            index_where = f'{index_where} AND ({where_clause})'
+        else:
+            index_where = f'WHERE {where_clause}'
         key = elm.primary_key_field.name
         return f"""
         SELECT {key}, {DRID}
@@ -189,11 +194,11 @@ class QueryFindIdenticalTable(BaseQueryIdenticalTable):
     Query Find Identical for Table
     """
     def __init__(self, source: 'Table', target: 'Table', fields: FIELDS,
-                 **kwargs) -> None:
+                 *, where_clause: str = EMPTY, **kwargs) -> None:
         """
         Initialize the QueryFindIdenticalTable class
         """
-        super().__init__(source, fields=fields)
+        super().__init__(source, fields=fields, where_clause=where_clause)
         self._target: 'Table' = target
     # End init built-in
 # End QueryFindIdenticalTable class
@@ -245,7 +250,8 @@ class BaseQueryIdenticalFeatureClass(IdenticalMixin,
         geom_type = self._get_geom_col_and_type(elm)
         # noinspection unresolved-references
         select_names = self._concatenate(geom_type, elm.primary_key_field.name)
-        where_clause = self._build_spatial_rank(elm)
+        where_clause = self._build_spatial_rank(
+            elm, where_clause=self._get_where_clause())
         return self._make_select(
             elm, field_names=select_names, where_clause=where_clause)
     # End select property

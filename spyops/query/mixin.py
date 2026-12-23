@@ -153,13 +153,19 @@ class GroupQueryMixin:
         return index_where
     # End _spatial_index_where function
 
-    def _build_spatial_rank(self, element: ELEMENT) -> str:
+    def _build_spatial_rank(self, element: ELEMENT,
+                            where_clause: str = EMPTY) -> str:
         """
         Build Spatial Rank
         """
         # noinspection unresolved-references
         primary = element.primary_key_field.escaped_name
         index_where = self._spatial_index_where(element)
+        if where_clause:
+            if index_where:
+                index_where = f'{index_where} AND ({where_clause})'
+            else:
+                index_where = f'WHERE {where_clause}'
         # noinspection unresolved-references
         return f"""
             {primary} IN (SELECT {primary}
