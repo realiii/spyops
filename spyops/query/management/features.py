@@ -94,11 +94,12 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
     """
     Queries for MultiPart to SinglePart
     """
-    def __init__(self, source: FeatureClass, target: FeatureClass) -> None:
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 where_clause: str) -> None:
         """
         Initialize the QueryMultiPartToSinglePart class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
     # End init built-in
 
     def _get_geom_col_and_type(self, element: ELEMENT) -> str:
@@ -176,11 +177,12 @@ class QueryCheckGeometry(BaseQuerySelect):
     Query for Check Geometry
     """
     def __init__(self, source: FeatureClass, target: 'Table',
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryCheckGeometry class
         """
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
     # End init built-in
 
     def _get_geom_col_and_type(self, element: ELEMENT) -> str:
@@ -273,12 +275,12 @@ class QueryAddXYCoordinates(AbstractSourceUpdateQuery):
     """
     Queries for Add XY Coordinates
     """
-    def __init__(self, source: FeatureClass,
-                 weight_option: WeightOption) -> None:
+    def __init__(self, source: FeatureClass, weight_option: WeightOption,
+                 where_clause: str = '') -> None:
         """
         Initialize the QueryAddXYCoordinates class
         """
-        super().__init__(source)
+        super().__init__(source, where_clause=where_clause)
         self._option: WeightOption = weight_option
     # End init built-in
 
@@ -555,12 +557,13 @@ class QueryXYTablePoint(AbstractSourceQuery):
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
                  fields: tuple[OPT_FIELD, ...],
-                 coordinate_system: CRS | SpatialReferenceSystem) -> None:
+                 coordinate_system: CRS | SpatialReferenceSystem,
+                 where_clause: str) -> None:
         """
         Initialize the QueryXYTablePoint class
         """
         # noinspection bad-argument-type
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._fields: tuple[OPT_FIELD, ...] = fields
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
@@ -603,7 +606,8 @@ class QueryXYTablePoint(AbstractSourceQuery):
         """
         select_names = make_field_names(self._get_unique_fields())
         return self._make_select(
-            self.source, field_names=select_names, where_clause=SQL_ALL_ID)
+            self.source, field_names=select_names,
+            where_clause=self._get_where_clause())
     # End select property
 
     @property
@@ -688,12 +692,14 @@ class QueryXYTableLine(QueryXYTablePoint):
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
                  fields: tuple[Field, Field, Field, Field],
-                 coordinate_system: CRS | SpatialReferenceSystem) -> None:
+                 coordinate_system: CRS | SpatialReferenceSystem,
+                 where_clause: str) -> None:
         """
         Initialize the QueryXYTableLine class
         """
         super().__init__(source, target=target, fields=fields,
-                         coordinate_system=coordinate_system)
+                         coordinate_system=coordinate_system,
+                         where_clause=where_clause)
     # End init built-in
 
     def _get_target_shape_type(self) -> ShapeType:
@@ -746,11 +752,11 @@ class QueryFeatureEnvelopeToPolygon(BaseQuerySelect):
     Query Feature Envelope to Polygon
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 as_multi_part: bool) -> None:
+                 as_multi_part: bool, where_clause: str) -> None:
         """
         Initialize the QueryFeatureEnvelopeToPolygon class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._as_multi_part: bool = as_multi_part
     # End init built-in
 
@@ -1265,11 +1271,12 @@ class QueryFeatureToPoint(BaseQuerySelect):
     Query Feature to Point
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 inside: bool, weight_option: WeightOption) -> None:
+                 inside: bool, weight_option: WeightOption,
+                 where_clause: str) -> None:
         """
         Initialize the QueryFeatureToPoint class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._inside: bool = inside
         self._option: WeightOption = weight_option
     # End init built-in
@@ -1342,11 +1349,11 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
     Query Feature Vertices to Points
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 point_type: PointTypeOption) -> None:
+                 point_type: PointTypeOption, where_clause: str) -> None:
         """
         Initialize the QueryFeatureVerticesToPoints class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._point_type: PointTypeOption = point_type
     # End init built-in
 

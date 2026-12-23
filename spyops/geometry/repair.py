@@ -35,7 +35,8 @@ type DELETES = list[int]
 type EMPTIES = list[int]
 
 
-def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
+def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool, *,
+                                  where_clause: str = '') \
         -> tuple[UPDATES_FUDGEO, IDENTIFIERS]:
     """
     Repair Feature Class Geometry, addresses geometry issues but not the
@@ -63,7 +64,8 @@ def repair_feature_class_geometry(source: 'FeatureClass', drop_empty: bool) \
     kwargs = dict(deletes=deletes, updates=updates, empties=empties,
                   has_m=has_m)
     cursor = source.select(
-        include_primary=True, geometry_option=GeometryOption.wkb)
+        include_primary=True, where_clause=where_clause,
+        geometry_option=GeometryOption.wkb)
     while features := cursor.fetchmany(FETCH_SIZE):
         features, geometries = to_shapely(
             features, transformer=None, on_invalid=OnInvalid.fix)
