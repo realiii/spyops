@@ -36,16 +36,30 @@ class QueryCalculateEndTime(AbstractSourceQuery):
     Query for Calculate End Time
     """
     def __init__(self, source: ELEMENT, start_field: Field, end_field: Field,
-                 sort_fields: FIELDS) -> None:
+                 sort_fields: FIELDS, where_clause: str = EMPTY) -> None:
         """
         Initialize the QueryCalculateEndTime class
         """
         # noinspection bad-argument-type
-        super().__init__(source, target=source)
+        super().__init__(source, target=source, where_clause=where_clause)
         self._start_field: Field = start_field
         self._end_field: Field = end_field
         self._sort_fields: FIELDS = sort_fields
     # End init built-in
+
+    def _get_update_where_clause(self, tbl: str, key_name: str) -> str:
+        """
+        Get Update Where Clause
+        """
+        if where_clause := (self._where_clause or EMPTY).strip():
+            return f"""
+                AND {tbl}.{key_name} IN (
+                    SELECT {key_name}
+                    FROM {tbl}
+                    WHERE {where_clause})
+            """
+        return where_clause
+    # End _get_update_where_clause method
 
     @property
     def update(self) -> str:
@@ -60,6 +74,7 @@ class QueryCalculateEndTime(AbstractSourceQuery):
             sort_names = make_field_names(self._sort_fields)
         else:
             sort_names = key_name
+        where_clause = self._get_update_where_clause(tbl=tbl, key_name=key_name)
         return f"""
             WITH {cte} AS (
                 SELECT {key_name}, LEAD({self._start_field.escaped_name}) OVER (
@@ -68,7 +83,8 @@ class QueryCalculateEndTime(AbstractSourceQuery):
             UPDATE {tbl}
             SET {self._end_field.escaped_name} = {cte}.{VALUE}
             FROM {cte}
-            WHERE {tbl}.{key_name} = {cte}.{key_name};
+            WHERE {tbl}.{key_name} = {cte}.{key_name}
+            {where_clause}
         """
     # End update property
 
