@@ -65,7 +65,7 @@ class TestQueryMultiPartToSinglePart:
         """
         source = inputs[source_name]
         target = FeatureClass(geopackage=mem_gpkg, name='asdf')
-        query = QueryMultiPartToSinglePart(source, target=target)
+        query = QueryMultiPartToSinglePart(source, target=target, where_clause='')
         field_names = tuple(f.name for f in query._get_unique_fields())
         assert field_names == names
     # End test_target_fields method
@@ -80,7 +80,7 @@ class TestQueryMultiPartToSinglePart:
         """
         source = inputs[source_name]
         target = FeatureClass(geopackage=mem_gpkg, name='asdf')
-        query = QueryMultiPartToSinglePart(source, target=target)
+        query = QueryMultiPartToSinglePart(source, target=target, where_clause='')
         assert sql in query.select
     # End test_select_source method
 
@@ -94,7 +94,7 @@ class TestQueryMultiPartToSinglePart:
         """
         source = inputs[source_name]
         target = FeatureClass(geopackage=mem_gpkg, name='asdf')
-        query = QueryMultiPartToSinglePart(source, target=target)
+        query = QueryMultiPartToSinglePart(source, target=target, where_clause='')
         assert sql in query.insert
     # End test_insert_target method
 
@@ -104,7 +104,7 @@ class TestQueryMultiPartToSinglePart:
         """
         source = world_features['admin_a']
         target = FeatureClass(geopackage=mem_gpkg, name='test_target')
-        query = QueryMultiPartToSinglePart(source=source, target=target)
+        query = QueryMultiPartToSinglePart(source=source, target=target, where_clause='')
         assert approx(query._shared_extent(query.source), abs=0.001) == (-180, -90, 180, 83.6654)
         with Swap(Setting.EXTENT, Extent.from_bounds(-100, -60, 100, 90, WGS84)):
             assert approx(query._shared_extent(query.source), abs=0.001) == (-100, -60, 100, 83.6654)
@@ -333,7 +333,7 @@ class TestQueryCheckGeometry:
         source = world_features['admin_a']
         name = 'geom_check'
         target = Table(geopackage=mem_gpkg, name=name)
-        query = QueryCheckGeometry(source, target, xy_tolerance=None)
+        query = QueryCheckGeometry(source, target, xy_tolerance=None, where_clause='')
         assert query.target.name == name
         assert len(query.target.fields) == 3
         assert query.target.field_names == ['fid', 'ORIG_FID', 'REASON']
@@ -350,7 +350,7 @@ class TestQueryCheckGeometry:
         source = world_features['admin_a']
         name = 'geom_check'
         target = Table(geopackage=mem_gpkg, name=name)
-        query = QueryCheckGeometry(source, target, xy_tolerance=xy_tolerance)
+        query = QueryCheckGeometry(source, target, xy_tolerance=xy_tolerance, where_clause='')
         assert query.grid_size == xy_tolerance
     # End test_grid_size method
 
@@ -361,7 +361,7 @@ class TestQueryCheckGeometry:
         source = world_features['admin_a']
         name = 'geom_check'
         target = Table(geopackage=mem_gpkg, name=name)
-        query = QueryCheckGeometry(source, target, xy_tolerance=None)
+        query = QueryCheckGeometry(source, target, xy_tolerance=None, where_clause='')
         sql = query.insert
         assert name in sql
         assert '(ORIG_FID, REASON)' in sql
@@ -436,7 +436,7 @@ class TestQueryXYTablePoint:
         """
         Test Get Target Shape Type
         """
-        query = QueryXYTablePoint(None, None, fields=(), coordinate_system=None)
+        query = QueryXYTablePoint(None, None, fields=(), coordinate_system=None, where_clause='')
         assert query._get_target_shape_type() == 'POINT'
     # End test_get_target_shape_type method
 
@@ -450,7 +450,7 @@ class TestQueryXYTablePoint:
         """
         Test point class
         """
-        query = QueryXYTablePoint(None, None, fields=fields, coordinate_system=None)
+        query = QueryXYTablePoint(None, None, fields=fields, coordinate_system=None, where_clause='')
         assert query.point_class is expected
     # End test_point_class method
 
@@ -466,7 +466,7 @@ class TestQueryXYTablePoint:
         """
         source = inputs['xyzm_table']
         query = QueryXYTablePoint(
-            source, None, fields=fields, coordinate_system=None)
+            source, None, fields=fields, coordinate_system=None, where_clause='')
         assert query.item_getter(range(len(source.fields))) == expected
     # End test_item_getter method
 
@@ -476,7 +476,7 @@ class TestQueryXYTablePoint:
         """
         source = inputs['xyzm_table']
         query = QueryXYTablePoint(
-            source, None, fields=(), coordinate_system=None)
+            source, None, fields=(), coordinate_system=None, where_clause='')
         sql = query.select
         select = """SELECT FEATURE_ID, PART_ID, ENTITY, ENTITY_NAME, """
         more = """VALDATE, PROVIDER, DATANAME, ACCURACY, FILE_NAME, """
@@ -497,7 +497,7 @@ class TestQueryXYTablePoint:
         fields = POINT_X, POINT_Y, POINT_Z, POINT_M
         crs = WGS84
         query = QueryXYTablePoint(
-            source, target=target, fields=fields, coordinate_system=crs)
+            source, target=target, fields=fields, coordinate_system=crs, where_clause='')
         sql = query.insert
         insert = """ INTO asdf(SHAPE, FEATURE_ID, PART_ID, ENTITY, ENTITY_NAME, """
         more = """VALDATE, PROVIDER, DATANAME, ACCURACY, FILE_NAME, """
@@ -516,12 +516,12 @@ class TestQueryXYTablePoint:
         fields = POINT_X, POINT_Y, POINT_Z, POINT_M
         crs = CRS(4617)
         query = QueryXYTablePoint(
-            source, target=target, fields=fields, coordinate_system=crs)
+            source, target=target, fields=fields, coordinate_system=crs, where_clause='')
         assert query.source_transformer is None
 
         with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
             query = QueryXYTablePoint(
-                source, target=target, fields=fields, coordinate_system=crs)
+                source, target=target, fields=fields, coordinate_system=crs, where_clause='')
             assert query.source_transformer is not None
     # End test_source_transformer method
 
@@ -531,7 +531,7 @@ class TestQueryXYTablePoint:
         """
         crs = CRS(4617)
         query = QueryXYTablePoint(
-            None, target=None, fields=(), coordinate_system=crs)
+            None, target=None, fields=(), coordinate_system=crs, where_clause='')
         assert query.filter_extent is None
         with Swap(Setting.EXTENT, Extent.from_bounds(-100, -60, 100, 90, WGS84)):
             assert approx(query.filter_extent.bounds, abs=1e-6) == (
@@ -548,7 +548,7 @@ class TestQueryXYTableLine:
         """
         Test Get Target Shape Type
         """
-        query = QueryXYTableLine(None, None, fields=(), coordinate_system=None)
+        query = QueryXYTableLine(None, None, fields=(), coordinate_system=None, where_clause='')
         assert query._get_target_shape_type() == 'LINESTRING'
     # End test_get_target_shape_type method
 
@@ -564,7 +564,7 @@ class TestQueryXYTableLine:
         )
         source = inputs['transmission_xy_4617']
         query = QueryXYTableLine(
-            source, None, fields=fields, coordinate_system=None)
+            source, None, fields=fields, coordinate_system=None, where_clause='')
         assert query.item_getter(range(len(source.fields))) == (10, 11, 12, 13)
     # End test_item_getter method
 
@@ -574,7 +574,7 @@ class TestQueryXYTableLine:
         """
         source = inputs['transmission_xy_4617']
         query = QueryXYTableLine(
-            source, None, fields=(), coordinate_system=None)
+            source, None, fields=(), coordinate_system=None, where_clause='')
         sql = query.select
         select = """SELECT FEATURE_ID, PART_ID, ENTITY, ENTITY_NAME, """
         more = """VALDATE, PROVIDER, DATANAME, ACCURACY, FILE_NAME, """
@@ -600,7 +600,7 @@ class TestQueryXYTableLine:
         )
         crs = WGS84
         query = QueryXYTablePoint(
-            source, target=target, fields=fields, coordinate_system=crs)
+            source, target=target, fields=fields, coordinate_system=crs, where_clause='')
         sql = query.insert
         insert = """ INTO asdf(SHAPE, FEATURE_ID, PART_ID, ENTITY, ENTITY_NAME, """
         more = """VALDATE, PROVIDER, DATANAME, ACCURACY, FILE_NAME, """
@@ -619,7 +619,7 @@ class TestQueryXYTableLine:
         fields = POINT_X, POINT_Y, POINT_Z, POINT_M
         crs = CRS(4617)
         query = QueryXYTablePoint(
-            source, target=target, fields=fields, coordinate_system=crs)
+            source, target=target, fields=fields, coordinate_system=crs, where_clause='')
         assert query.source_transformer is None
     # End test_source_transformer method
 
@@ -629,7 +629,7 @@ class TestQueryXYTableLine:
         """
         crs = CRS(4617)
         query = QueryXYTablePoint(
-            None, target=None, fields=(), coordinate_system=crs)
+            None, target=None, fields=(), coordinate_system=crs, where_clause='')
         assert query.filter_extent is None
     # End test_filter_extent method
 # End TestQueryXYTableLine class
@@ -653,7 +653,7 @@ class TestQueryFeatureEnvelopeToPolygon:
         """
         source = ntdb_zm_small[fc_name]
         query = QueryFeatureEnvelopeToPolygon(
-            source, None, as_multi_part=as_multi_part)
+            source, None, as_multi_part=as_multi_part, where_clause='')
         assert query._get_target_shape_type() == shape_type
     # End test_get_target_shape_type method
 
@@ -669,7 +669,7 @@ class TestQueryFeatureEnvelopeToPolygon:
         """
         source = ntdb_zm_small[fc_name]
         query = QueryFeatureEnvelopeToPolygon(
-            source, None, as_multi_part=True)
+            source, None, as_multi_part=True, where_clause='')
         assert query.zm_config == expected
     # End test_zm_config method
 # End TestQueryFeatureEnvelopeToPolygon class
@@ -685,7 +685,7 @@ class TestQueryMinimumBoundingGeometryList:
         """
         query = QueryMinimumBoundingGeometryList(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=())
+            add_geometric_attributes=True, fields=(), where_clause='')
         assert query._get_target_shape_type() == ShapeType.polygon
     # End test_get_target_shape_type method
 
@@ -700,7 +700,8 @@ class TestQueryMinimumBoundingGeometryList:
         fields = [Field('COUNTRY', data_type=FieldType.text)]
         query = QueryMinimumBoundingGeometryList(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=fields)
+            add_geometric_attributes=add_attributes, fields=fields,
+            where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -712,8 +713,7 @@ class TestQueryMinimumBoundingGeometryList:
         fields = [Field('COUNTRY', data_type=FieldType.text)]
         query = QueryMinimumBoundingGeometryList(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields
-        )
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select
         assert 'ORDER BY COUNTRY) AS __DRID__, COUNTRY' in sql
         assert 'MBG' not in sql
@@ -727,7 +727,7 @@ class TestQueryMinimumBoundingGeometryList:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryList(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields)
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select_geometry
         assert 'FROM (SELECT geom "[WKBPolygon]", dense_rank() OVER (' in sql
         assert 'MBG' not in sql
@@ -749,7 +749,7 @@ class TestQueryMinimumBoundingGeometryAll:
         """
         query = QueryMinimumBoundingGeometryAll(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=[])
+            add_geometric_attributes=add_attributes, fields=[], where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -759,7 +759,7 @@ class TestQueryMinimumBoundingGeometryAll:
         """
         query = QueryMinimumBoundingGeometryAll(
             None, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select
         assert not sql
         assert 'MBG' not in sql
@@ -772,7 +772,7 @@ class TestQueryMinimumBoundingGeometryAll:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryAll(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]"' in sql
         assert 'MBG' not in sql
@@ -800,7 +800,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=add_attributes, fields=[])
+            add_geometric_attributes=add_attributes, fields=[], where_clause='')
         assert [f.name for f in query._get_unique_fields()] == expected
     # End test_get_unique_fields method
 
@@ -811,7 +811,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=[])
+            add_geometric_attributes=True, fields=[], where_clause='')
         sql = query.select
         assert 'SELECT fid, fid, FEATURE_ID, PART_ID, COUNTRY, ISO_CODE, ' in sql
     # End test_select method
@@ -824,7 +824,7 @@ class TestQueryMinimumBoundingGeometryNone:
         source = buffering['admin_a']
         query = QueryMinimumBoundingGeometryNone(
             source, None, geometry_type=MinimumGeometryOption.CONVEX_HULL,
-            add_geometric_attributes=True, fields=fields)
+            add_geometric_attributes=True, fields=fields, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]", fid' in sql
     # End test_select_geometry method
@@ -841,7 +841,7 @@ class TestQueryFeatureToPoint:
         """
         source = world_features['admin_sans_attr_a']
         query = QueryFeatureToPoint(
-            source, None, inside=False, weight_option=WeightOption.TWO_D)
+            source, None, inside=False, weight_option=WeightOption.TWO_D, where_clause='')
         assert [f.name for f in query._get_unique_fields()] == [ORIG_FID.name]
     # End test_get_unique_fields method
 
@@ -851,7 +851,7 @@ class TestQueryFeatureToPoint:
         """
         source = world_features['admin_a']
         query = QueryFeatureToPoint(
-            source, None, inside=False, weight_option=WeightOption.TWO_D)
+            source, None, inside=False, weight_option=WeightOption.TWO_D, where_clause='')
         assert query._get_target_shape_type() == ShapeType.point
     # End test_get_target_shape_type method
 
@@ -865,7 +865,7 @@ class TestQueryFeatureToPoint:
         """
         source = world_features['admin_a']
         query = QueryFeatureToPoint(
-            source, None, inside=inside, weight_option=WeightOption.TWO_D)
+            source, None, inside=inside, weight_option=WeightOption.TWO_D, where_clause='')
         assert isinstance(query.coordinate_getter, Callable)
     # End test_coordinate_getter method
 
@@ -879,7 +879,7 @@ class TestQueryFeatureToPoint:
         """
         source = world_features['admin_a']
         query = QueryFeatureToPoint(
-            source, None, inside=inside, weight_option=WeightOption.TWO_D)
+            source, None, inside=inside, weight_option=WeightOption.TWO_D, where_clause='')
         assert not query.zm_config.is_different
     # End test_zm_config method
 # End TestQueryFeatureToPoint class
@@ -895,7 +895,7 @@ class TestQueryFeatureVerticesToPoints:
         """
         source = world_features['admin_sans_attr_a']
         query = QueryFeatureVerticesToPoints(
-            source, None, point_type=PointTypeOption.MID)
+            source, None, point_type=PointTypeOption.MID, where_clause='')
         assert [f.name for f in query._get_unique_fields()] == [ORIG_FID.name]
     # End test_get_unique_fields method
 
@@ -905,7 +905,7 @@ class TestQueryFeatureVerticesToPoints:
         """
         source = world_features['admin_a']
         query = QueryFeatureVerticesToPoints(
-            source, None, point_type=PointTypeOption.MID)
+            source, None, point_type=PointTypeOption.MID, where_clause='')
         assert query._get_target_shape_type() == ShapeType.point
     # End test_get_target_shape_type method
 
@@ -922,7 +922,7 @@ class TestQueryFeatureVerticesToPoints:
         """
         source = world_features['admin_a']
         query = QueryFeatureVerticesToPoints(
-            source, None, point_type=point_type)
+            source, None, point_type=point_type, where_clause='')
         assert isinstance(query.vertex_getter, Callable)
     # End test_vertex_getter method
 # End TestQueryFeatureVerticesToPoints class
@@ -1371,7 +1371,7 @@ class TestQueryPointsToLine:
         """
         Test get target shape type
         """
-        query = cls(None, None, None, None, False, False)
+        query = cls(None, None, None, None, False, False, where_clause='')
         assert query._get_target_shape_type() == ShapeType.linestring
     # End test_get_target_shape_type method
 
@@ -1399,7 +1399,7 @@ class TestQueryPointsToLine:
         sort_fields = [Ascending(Field('vertex_index', data_type=FieldType.integer))]
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=sort_fields, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         field_count, insert_names, select_names = query._field_names_and_count(source)
         assert field_count == count
         assert insert_names == in_names
@@ -1417,7 +1417,7 @@ class TestQueryPointsToLine:
         Test line class
         """
         source = inputs['river_p']
-        query = cls(source, None, None, None, False, False)
+        query = cls(source, None, None, None, False, False, where_clause='')
         assert query._line_class is LineString
     # End test_line_class method
 
@@ -1436,7 +1436,7 @@ class TestQueryPointsToLine:
                   Field('SYSTEM', data_type=FieldType.text))
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=None, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql
@@ -1459,7 +1459,7 @@ class TestQueryPointsToLine:
         sort_fields = [Ascending(Field('vertex_index', data_type=FieldType.integer))]
         query = cls(source, target=None, group_fields=fields,
                     sort_fields=sort_fields, close_line=False,
-                    is_continuous=False)
+                    is_continuous=False, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPoint]", dense_rank()' in sql
         assert sel_names in sql

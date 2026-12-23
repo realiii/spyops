@@ -32,7 +32,7 @@ from spyops.query.analysis.statistics import (
 from spyops.query.analysis.overlay import (
     QuerySymmetricalDifferenceClassic, QuerySymmetricalDifferencePairwise,
     QueryUnionClassic, QueryUnionPairwise)
-from spyops.shared.constant import UNDERSCORE
+from spyops.shared.constant import EMPTY, UNDERSCORE
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
     AlgorithmOption, AttributeOption, GeometryAttribute, OutputTypeOption)
@@ -59,12 +59,13 @@ type QUERY_SYM = Union[
 
 
 def _clip(*, source: FeatureClass, operator: FeatureClass,
-          target: FeatureClass, xy_tolerance: XY_TOL) -> FeatureClass:
+          target: FeatureClass, where_clause: str,
+          xy_tolerance: XY_TOL) -> FeatureClass:
     """
     Internal Clip
     """
     query = QueryClip(source=source, target=target, operator=operator,
-                      xy_tolerance=xy_tolerance)
+                      where_clause=where_clause, xy_tolerance=xy_tolerance)
     if not query.has_intersection:
         return query.target_empty
     records = []
@@ -101,7 +102,8 @@ def _clip(*, source: FeatureClass, operator: FeatureClass,
 
 
 def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
-                         geopackage: GPKG, ignore_zm_settings: bool) \
+                         geopackage: GPKG, ignore_zm_settings: bool,
+                         where_clause: str) \
         -> dict[tuple, ELEMENT]:
     """
     Internal Split by Attributes
@@ -113,7 +115,9 @@ def _split_by_attributes(*, source: ELEMENT, group_fields: FIELDS,
     else:
         cls = Table
         query_cls = QuerySplitByAttributesTable
-    query = query_cls(element=source, fields=group_fields)
+    # noinspection bad-argument-type
+    query = query_cls(element=source, fields=group_fields,
+                      where_clause=where_clause)
     target_names = element_names(geopackage)
     query_select = query.select
     query_insert = query.insert
@@ -230,7 +234,8 @@ def _symmetrical_difference(*, source: FeatureClass, operator: FeatureClass,
     else:
         cls = QuerySymmetricalDifferencePairwise
     query = cls(source=source, target=target, operator=operator,
-                attribute_option=attribute_option, xy_tolerance=xy_tolerance)
+                attribute_option=attribute_option, where_clause=EMPTY,
+                xy_tolerance=xy_tolerance)
     geoms = get_validated_geometries(
         query.operator, select_sql=query.select_operator,
         transformer=query.operator_transformer)
@@ -420,13 +425,17 @@ def _combine_inputs(*, scratch: MemoryGeoPackage,
                     source: FeatureClass, operator: FeatureClass,
                     target: ELEMENT, algorithm_option: AlgorithmOption,
                     length_unit: LengthUnit, area_unit: AreaUnit,
-                    xy_tolerance: XY_TOL) \
-        -> tuple[FeatureClass, OPT_FIELD, OPT_FIELD, OPT_FIELD]:
+                    where_clause: str, xy_tolerance: XY_TOL) \
+        -> tuple[FeatureClass, FeatureClass, OPT_FIELD, OPT_FIELD, OPT_FIELD]:
     """
     Combine inputs for summary
     """
     from spyops.analysis import intersect
 
+    if where_clause and attribute_option == AttributeOption.SANS_FID:
+        source = source.copy(
+            geopackage=scratch, name=f'{source.name}_subset',
+            where_clause=where_clause)
     intermediate = FeatureClass(scratch, name=target.name)
     with (Swap(Setting.OUTPUT_M_OPTION, OutputMOption.DISABLED),
           Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.DISABLED),
@@ -439,7 +448,7 @@ def _combine_inputs(*, scratch: MemoryGeoPackage,
                   xy_tolerance=xy_tolerance)
     count_field, length_field, area_field = _add_geometry_attribute_fields(
         intermediate, length_unit=length_unit, area_unit=area_unit)
-    return intermediate, count_field, length_field, area_field
+    return source, intermediate, count_field, length_field, area_field
 # End _combine_inputs function
 
 

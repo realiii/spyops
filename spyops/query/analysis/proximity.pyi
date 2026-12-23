@@ -38,14 +38,14 @@ class BufferConfig(NamedTuple):
 
 class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
                                   metaclass=ABCMeta):
+    _counter: int
+    _config: BufferConfig
+
     def __init__(self, source: FeatureClass, target: FeatureClass, *,
                  distance: Field | UNIT, buffer_type: BufferTypeOption,
                  fields: FIELDS | None, side_option: SideOption,
-                 end_option: EndOption, resolution: int,
+                 end_option: EndOption, resolution: int, where_clause: str,
                  xy_tolerance: XY_TOL) -> None: ...
-
-    _counter: int
-    _config: BufferConfig
 
     @cached_property
     def buffer_type(self) -> BufferTypeOption: ...
@@ -107,18 +107,18 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
 
 
 class QueryMultipleBuffer(AbstractQueryBufferDissolve):
-    def __init__(self, source: FeatureClass, target: FeatureClass,
-                 distance_unit: DistanceUnit, distances: list[float], *,
-                 buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
-                 overlapping: bool = False, only_outside: bool = False,
-                 field_name: str | None = None, resolution: int = 32,
-                 xy_tolerance: XY_TOL = None) -> None: ...
 
     _distance_unit: DistanceUnit
     _distances: list[float]
     _overlapping: bool
     _only_outside: bool
     _field_name: str | None
+
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 distance_unit: DistanceUnit, distances: list[float], *,
+                 buffer_type: BufferTypeOption, overlapping: bool,
+                 only_outside: bool, field_name: str | None, resolution: int,
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
 
     def __iter__(self) -> Iterator[tuple[QueryBufferDissolveNone, str]]: ...
     def _make_update_sql(self, distance: UNIT) -> str: ...
@@ -150,10 +150,11 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
 
 class QueryCreateThiessenPolygons(BaseQuerySelect):
 
-    def __init__(self, source: FeatureClass, target: FeatureClass,
-                 include_attributes: bool, xy_tolerance: XY_TOL) -> None: ...
-
     _include_attributes: bool
+
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 include_attributes: bool, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None: ...
 
     def _get_target_shape_type(self) -> ShapeType: ...
     def _get_unique_fields(self) -> FIELDS: ...
@@ -167,14 +168,14 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
 
 class QueryNear(NearMixin, AbstractSourceUpdateQuery):
 
-    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
-                 search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None: ...
-
     _operator: FEATURE_CLASSES
     _radius: UNIT | None
     _option: SearchRadiusOption
     _unit: LengthUnit
+
+    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
+                 search_radius: UNIT | None, search_option: SearchRadiusOption,
+                 length_unit: LengthUnit, where_clause: str) -> None: ...
 
     def _get_field_names(self) -> NAMES: ...
     @property
@@ -187,16 +188,16 @@ class QueryNear(NearMixin, AbstractSourceUpdateQuery):
 
 class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
 
-    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
-                 target: ELEMENT, closest_count: int | None,
-                 search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None: ...
-
     _operator: FEATURE_CLASSES
     _count: int | None
     _radius: UNIT | None
     _option: SearchRadiusOption
     _unit: LengthUnit
+
+    def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
+                 target: 'Table', closest_count: int | None,
+                 search_radius: UNIT | None, search_option: SearchRadiusOption,
+                 length_unit: LengthUnit, where_clause: str) -> None: ...
 
     def _get_finder(self) -> Callable: ...
     def _find_n_nearest(self, name: str, src_geoms: ndarray, src_fids: ndarray, op_geoms: ndarray, op_fids: ndarray, **kwargs) -> list[tuple]: ...
@@ -239,14 +240,14 @@ class QueryGenerateNearTable(AbstractQueryGenerate):
 
 class QueryGenerateOriginDestinationLinks(AbstractQueryGenerate):
 
+    _source_field: OPT_FIELD
+    _operator_field: OPT_FIELD
+
     def __init__(self, source: FeatureClass, operator: FeatureClass,
                  target: FeatureClass, source_field: OPT_FIELD,
                  operator_field: OPT_FIELD, closest_count: int | None,
                  search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None: ...
-
-    _source_field: OPT_FIELD
-    _operator_field: OPT_FIELD
+                 length_unit: LengthUnit, where_clause: str) -> None: ...
 
     def _make_keepers_mask(self, distances: ndarray) -> ndarray: ...
     def _get_record_kwargs(self) -> dict: ...

@@ -19,14 +19,28 @@ from spyops.shared.exception import OperationsError
 pytestmark = [mark.management, mark.table]
 
 
-def test_get_count(ntdb_zm):
+class TestGetCount:
     """
-    Test get count
+    Test Get Count
     """
-    source = ntdb_zm['hydro_a']
-    result = get_count(source)
-    assert result == 12_950
-# End test_get_count function
+    def test_get_count(self, ntdb_zm):
+        """
+        Test get count
+        """
+        source = ntdb_zm['hydro_a']
+        result = get_count(source)
+        assert result == 12_950
+    # End test_get_count method
+
+    def test_where_clause(self, grid_index):
+        """
+        Test get count with a where clause
+        """
+        source = grid_index['grid_a']
+        result = get_count(source, where_clause='FID >= 5')
+        assert result == 4
+    # End test_where_clause method
+# End TestGetCount class
 
 
 def test_create_table(mem_gpkg):

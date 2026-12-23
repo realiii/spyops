@@ -46,7 +46,8 @@ def _is_empty(geom: Any) -> bool:
 
 
 def check_feature_class_geometry(source: 'FeatureClass', options: GeometryCheck,
-                                 *, grid_size: GRID_SIZE = None) -> RECORDS:
+                                 *, grid_size: GRID_SIZE = None,
+                                 where_clause: str = '') -> RECORDS:
     """
     Check Feature Class Geometry
     """
@@ -54,7 +55,7 @@ def check_feature_class_geometry(source: 'FeatureClass', options: GeometryCheck,
     has_z = source.has_z
     has_m = source.has_m
     shape_type = source.shape_type
-    cursor = source.select(include_primary=True)
+    cursor = source.select(include_primary=True, where_clause=where_clause)
     kwargs = dict(options=options, shape_type=shape_type, records=records,
                   has_z=has_z, has_m=has_m, grid_size=grid_size)
     _check_extent(source, **kwargs)

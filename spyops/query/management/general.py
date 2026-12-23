@@ -64,6 +64,11 @@ class IdenticalMixin:
         """
         elm = self.source
         index_where = self._spatial_index_where(elm)
+        where_clause = self._get_where_clause()
+        if index_where:
+            index_where = f'{index_where} AND ({where_clause})'
+        else:
+            index_where = f'WHERE {where_clause}'
         key = elm.primary_key_field.name
         return f"""
         SELECT {key}, {DRID}
@@ -150,11 +155,12 @@ class BaseQueryIdenticalTable(IdenticalMixin, AbstractElementGroupQuery):
     """
     Base Query Identical for Table
     """
-    def __init__(self, source: 'Table', fields: FIELDS, **kwargs) -> None:
+    def __init__(self, source: 'Table', fields: FIELDS,
+                 where_clause: str, **kwargs) -> None:
         """
         Initialize the BaseQueryIdenticalTable class
         """
-        super().__init__(source, fields=fields)
+        super().__init__(source, fields=fields, where_clause=where_clause)
     # End init built-in
 
     @property
@@ -187,12 +193,12 @@ class QueryFindIdenticalTable(BaseQueryIdenticalTable):
     """
     Query Find Identical for Table
     """
-    def __init__(self, source: 'Table', target: 'Table', fields: FIELDS,
-                 **kwargs) -> None:
+    def __init__(self, source: 'Table', target: 'Table', fields: FIELDS, *,
+                 where_clause: str = EMPTY, **kwargs) -> None:
         """
         Initialize the QueryFindIdenticalTable class
         """
-        super().__init__(source, fields=fields)
+        super().__init__(source, fields=fields, where_clause=where_clause)
         self._target: 'Table' = target
     # End init built-in
 # End QueryFindIdenticalTable class
@@ -205,11 +211,13 @@ class BaseQueryIdenticalFeatureClass(IdenticalMixin,
     """
     def __init__(self, source: 'FeatureClass', fields: FIELDS,
                  *, include_geometry: bool, xy_tolerance: XY_TOL,
-                 z_tolerance: Z_TOL, m_tolerance: M_TOL) -> None:
+                 z_tolerance: Z_TOL, m_tolerance: M_TOL,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the BaseQueryIdenticalFeatureClass class
         """
-        super().__init__(source, fields=fields, xy_tolerance=xy_tolerance)
+        super().__init__(source, fields=fields, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._include_geometry: bool = include_geometry
         self._z_tolerance: Z_TOL = z_tolerance
         self._m_tolerance: M_TOL = m_tolerance
@@ -242,7 +250,8 @@ class BaseQueryIdenticalFeatureClass(IdenticalMixin,
         geom_type = self._get_geom_col_and_type(elm)
         # noinspection unresolved-references
         select_names = self._concatenate(geom_type, elm.primary_key_field.name)
-        where_clause = self._build_spatial_rank(elm)
+        where_clause = self._build_spatial_rank(
+            elm, where_clause=self._get_where_clause())
         return self._make_select(
             elm, field_names=select_names, where_clause=where_clause)
     # End select property
@@ -263,14 +272,15 @@ class QueryFindIdenticalFeatureClass(BaseQueryIdenticalFeatureClass):
     """
     def __init__(self, source: 'FeatureClass', target: 'Table', fields: FIELDS,
                  *, include_geometry: bool, xy_tolerance: XY_TOL,
-                 z_tolerance: Z_TOL, m_tolerance: M_TOL) -> None:
+                 z_tolerance: Z_TOL, m_tolerance: M_TOL,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the QueryFindIdenticalFeatureClass class
         """
         super().__init__(
             source, fields=fields, include_geometry=include_geometry,
             xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-            m_tolerance=m_tolerance)
+            m_tolerance=m_tolerance, where_clause=where_clause)
         self._target: 'Table' = target
     # End init built-in
 # End QueryFindIdenticalFeatureClass class
@@ -281,12 +291,14 @@ class QuerySortTable(BaseQuerySelectOrderBy):
     Query Sort Table
     """
     def __init__(self, source: 'Table', target: 'Table',
-                 sort_fields: SORT_FIELDS, **kwargs) -> None:
+                 sort_fields: SORT_FIELDS, where_clause: str,
+                 **kwargs) -> None:
         """
         Initialize the QuerySortTable class
         """
         # noinspection bad-argument-type
-        super().__init__(source=source, target=target, sort_fields=sort_fields)
+        super().__init__(source=source, target=target, sort_fields=sort_fields,
+                         where_clause=where_clause)
     # End init built-in
 
     def _get_unique_fields(self) -> FIELDS:
@@ -333,12 +345,14 @@ class QuerySortFeatureClass(QuerySortTable):
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
                  sort_fields: SORT_FIELDS,
-                 spatial_sort_option: SpatialSortOption) -> None:
+                 spatial_sort_option: SpatialSortOption,
+                 where_clause: str) -> None:
         """
         Initialize the QuerySortFeatureClass class
         """
         # noinspection bad-argument-type
-        super().__init__(source=source, target=target, sort_fields=sort_fields)
+        super().__init__(source=source, target=target, sort_fields=sort_fields,
+                         where_clause=where_clause)
         self._spatial_sort_option: SpatialSortOption = spatial_sort_option
     # End init built-in
 

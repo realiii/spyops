@@ -304,11 +304,12 @@ class AbstractElementGroupQuery(GroupQueryMixin, AbstractElementQuery,
     """
     Abstract Group Query
     """
-    def __init__(self, element: ELEMENT, fields: FIELDS) -> None:
+    def __init__(self, element: ELEMENT, fields: FIELDS,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the AbstractElementGroupQuery class
         """
-        super().__init__(element)
+        super().__init__(element, where_clause=where_clause)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -321,11 +322,12 @@ class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery,
     Abstract Feature Class Group Query
     """
     def __init__(self, element: FeatureClass, fields: FIELDS, *,
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractFeatureClassGroupQuery class
         """
-        super().__init__(element, xy_tolerance=xy_tolerance)
+        super().__init__(
+            element, where_clause=where_clause, xy_tolerance=xy_tolerance)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -724,14 +726,14 @@ class AbstractSpatialQuery(OperatorMixin, AbstractSourceQuery,
     Abstract Spatial Query Support
     """
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
-                 operator: FeatureClass, *, xy_tolerance: XY_TOL,
-                 where_clause: str = EMPTY) -> None:
+                 operator: FeatureClass, *, where_clause: str = EMPTY,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractSpatialQuery class
         """
         # noinspection bad-argument-type
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance,
-                         where_clause=where_clause)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._operator: FeatureClass = operator
     # End init built-in
 # End AbstractSpatialQuery class
@@ -743,7 +745,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
     """
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
                  operator: FeatureClass, attribute_option: AttributeOption, *,
-                 xy_tolerance: XY_TOL, where_clause: str = EMPTY) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractSpatialAttribute class
         """
@@ -937,7 +939,7 @@ class BaseQuerySelectOrderBy(BaseQuerySelect):
     Base Query Select Order By
     """
     def __init__(self, source: FeatureClass, target: ELEMENT,
-                 where_clause: str = EMPTY, sort_fields: SORT_FIELDS = (),
+                 sort_fields: SORT_FIELDS = (), where_clause: str = EMPTY,
                  xy_tolerance: XY_TOL = None) -> None:
         """
         Initialize the BaseQuerySelectOrderBy class
@@ -974,11 +976,13 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
     Abstract Query Group
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
-                 fields: FIELDS, xy_tolerance: XY_TOL) -> None:
+                 fields: FIELDS, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryGroup class
         """
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._fields: FIELDS = fields
         self._group_names: str = make_field_names(fields)
     # End init built-in
@@ -1001,12 +1005,13 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
         Group Count
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
-                SELECT COUNT(*) AS CNT 
+                SELECT COUNT(1) AS CNT 
                 FROM (SELECT DISTINCT {self._group_names} 
-                      FROM {elm.escaped_name} {index_where})
+                      FROM {elm.escaped_name} {where_clause})
             """)
             count, = cursor.fetchone()
         return count
@@ -1029,12 +1034,12 @@ class AbstractQueryDissolve(AbstractQueryGroup):
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
                  fields: FIELDS, as_multi_part: bool,
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryDissolve class
         """
         super().__init__(source, target=target, fields=fields,
-                         xy_tolerance=xy_tolerance)
+                         where_clause=where_clause, xy_tolerance=xy_tolerance)
         self._as_multi_part: bool = as_multi_part
     # End init built-in
 

@@ -41,14 +41,15 @@ def simplify_line(source: 'FeatureClass', target: 'FeatureClass',
                   preserve_topology: bool = True,
                   algorithm_option: SimplifyAlgorithmOption = (
                           SimplifyAlgorithmOption.POINT_REMOVE),
-                  xy_tolerance: XY_TOL = None,
-                  where_clause: str = '') -> 'FeatureClass':
+                  where_clause: str = '',
+                  xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Simplify Line
 
     Removes vertices from line features while retaining overall line shape
     based on the specified tolerance.
     """
+    tolerance: float
     query = QuerySimplifyLine(
         source, target=target, where_clause=where_clause,
         xy_tolerance=xy_tolerance, algorithm_option=algorithm_option)
@@ -70,14 +71,15 @@ def simplify_polygon(source: 'FeatureClass', target: 'FeatureClass',
                      preserve_topology: bool = True,
                      algorithm_option: SimplifyAlgorithmOption = (
                              SimplifyAlgorithmOption.POINT_REMOVE),
-                     xy_tolerance: XY_TOL = None,
-                     where_clause: str = '') -> 'FeatureClass':
+                     where_clause: str = '',
+                     xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Simplify Polygon
 
     Removes vertices from polygon features while retaining overall polygon
     shape based on the specified tolerance.
     """
+    tolerance: float
     query = QuerySimplifyPolygon(
         source, target=target, where_clause=where_clause,
         xy_tolerance=xy_tolerance, algorithm_option=algorithm_option)
@@ -98,8 +100,8 @@ def smooth_line(source: 'FeatureClass', target: 'FeatureClass',
                 tolerance: UNIT_TOLERANCE = 0, *,
                 algorithm_option: SmoothAlgorithmOption = (
                           SmoothAlgorithmOption.PAEK),
-                xy_tolerance: XY_TOL = None,
-                where_clause: str = '') -> 'FeatureClass':
+                where_clause: str = '',
+                xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Smooth Line
 
@@ -108,6 +110,7 @@ def smooth_line(source: 'FeatureClass', target: 'FeatureClass',
     Approximation with Exponential Kernel (PAEK) and Cubic Bezier
     Curves (BEZIER).  The tolerance specified applies to PAEK only.
     """
+    tolerance: float
     query = QuerySmoothLine(
         source, target=target, where_clause=where_clause,
         xy_tolerance=xy_tolerance, algorithm_option=algorithm_option)
@@ -127,8 +130,8 @@ def smooth_polygon(source: 'FeatureClass', target: 'FeatureClass',
                    tolerance: UNIT_TOLERANCE = 0, *,
                    algorithm_option: SmoothAlgorithmOption = (
                            SmoothAlgorithmOption.PAEK),
-                   xy_tolerance: XY_TOL = None,
-                   where_clause: str = '') -> 'FeatureClass':
+                   where_clause: str = '',
+                   xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Smooth Polygon
 
@@ -137,6 +140,7 @@ def smooth_polygon(source: 'FeatureClass', target: 'FeatureClass',
     Approximation with Exponential Kernel (PAEK) and Cubic Bezier
     Curves (BEZIER).  The tolerance specified applies to PAEK only.
     """
+    tolerance: float
     query = QuerySmoothPolygon(
         source, target=target, where_clause=where_clause,
         xy_tolerance=xy_tolerance, algorithm_option=algorithm_option)

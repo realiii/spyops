@@ -180,6 +180,24 @@ class TestTabulateIntersection:
         assert len(tbl) == expected_count
         assert tbl.field_names == expected_field_names
     # End test_tabulate_intersection method
+
+    def test_where_clause(self, grid_index, ntdb_zm_small, mem_gpkg):
+        """
+        Test tabulate intersection with a where clause
+        """
+        source = grid_index['grid_lcc_a']
+        operator = ntdb_zm_small['hydro_6654_a']
+        target = Table(mem_gpkg, name='ti_results')
+        tbl = tabulate_intersection(
+            source, operator=operator, target=target,
+            group_fields=['row_index', 'col_index'], class_fields=['CODE'],
+            stats_fields=[Min('ACCURACY'), Max('ACCURACY')],
+            where_clause='row_index = 0')
+        assert len(tbl) == 13
+        assert tbl.field_names == [
+            'fid', 'row_index', 'col_index', 'CODE', 'MIN_ACCURACY',
+            'MAX_ACCURACY', 'LENGTH', 'AREA']
+    # End test_where_clause method
 # End TestTabulateIntersection class
 
 

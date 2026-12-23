@@ -12,7 +12,7 @@ from spyops.query.base import (
     AbstractElementGroupQuery, AbstractFeatureClassGroupQuery,
     AbstractSpatialQuery, BaseQuerySelect)
 from spyops.shared.constant import DRID, EMPTY
-from spyops.shared.hint import FIELDS
+from spyops.shared.hint import ELEMENT, FIELDS
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -32,6 +32,34 @@ class SplitByAttributesMixin:
     """
     Split By Attributes Mixin
     """
+    def _group_where_clause(self, element: ELEMENT) -> str:
+        """
+        Where Clause for Groups
+        """
+        index_where = self._spatial_index_where(element)
+        where_clause = self._get_where_clause()
+        if index_where:
+            return f'{index_where} AND ({where_clause})'
+        return f'WHERE {where_clause}'
+    # End _group_where_clause method
+
+    # noinspection unused-parameter
+    def _build_spatial_rank(self, element: 'ELEMENT',
+                            where_clause: str = EMPTY) -> str:
+        """
+        Build Spatial Rank
+        """
+        primary = element.primary_key_field.escaped_name
+        index_where = self._group_where_clause(element)
+        return f"""
+            {primary} IN (SELECT {primary}
+            FROM (SELECT {primary},
+                         dense_rank() OVER (ORDER BY {self._group_names}) AS {DRID}
+                  FROM {element.escaped_name} {index_where})
+            WHERE {DRID} = ?)
+        """
+    # End _build_spatial_rank method
+
     @property
     def insert(self) -> str:
         """
@@ -60,7 +88,7 @@ class SplitByAttributesMixin:
         Groups
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        index_where = self._group_where_clause(elm)
         return f"""
             SELECT DISTINCT * 
             FROM (SELECT dense_rank() OVER (
@@ -84,11 +112,14 @@ class QuerySplitByAttributesFeatureClass(SplitByAttributesMixin,
     """
     Queries for Split by Attributes for FeatureClasses
     """
-    def __init__(self, element: 'FeatureClass', fields: FIELDS) -> None:
+    def __init__(self, element: 'FeatureClass', fields: FIELDS,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the QuerySplitByAttributesFeatureClass class
         """
-        super().__init__(element, fields=fields, xy_tolerance=None)
+        super().__init__(
+            element, fields=fields, where_clause=where_clause,
+            xy_tolerance=None)
     # End init built-in
 # End QuerySplitByAttributesFeatureClass class
 

@@ -121,8 +121,9 @@ def delete(source: ELEMENT | ELEMENTS) -> bool:
 @validate_tolerance(M_TOLERANCE)
 def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
                      include_geometry: bool = False, *,
-                     xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
-                     m_tolerance: M_TOL = None) -> ELEMENT:
+                     where_clause: str = '', xy_tolerance: XY_TOL = None,
+                     z_tolerance: Z_TOL = None, m_tolerance: M_TOL = None) \
+        -> ELEMENT:
     """
     Delete Identical
 
@@ -138,8 +139,8 @@ def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
         cls = QueryDeleteIdenticalFeatureClass
     kwargs = dict(
         source=source, fields=fields, include_geometry=include_geometry,
-        xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-        m_tolerance=m_tolerance)
+        where_clause=where_clause, xy_tolerance=xy_tolerance,
+        z_tolerance=z_tolerance, m_tolerance=m_tolerance)
     with cls(**kwargs) as query:
         select = query.select
         has_z, has_m = query.has_zm
@@ -179,7 +180,8 @@ def delete_identical(source: ELEMENT, fields: FIELDS | FIELD_NAMES,
 @validate_overwrite_source()
 def find_identical(source: ELEMENT, target: Table,
                    fields: FIELDS | FIELD_NAMES, include_geometry: bool = False,
-                   *, xy_tolerance: XY_TOL = None, z_tolerance: Z_TOL = None,
+                   *, where_clause: str = '', xy_tolerance: XY_TOL = None,
+                   z_tolerance: Z_TOL = None,
                    m_tolerance: M_TOL = None) -> Table:
     """
     Find Identical
@@ -204,7 +206,7 @@ def find_identical(source: ELEMENT, target: Table,
     query = cls(source, target=target, fields=fields,
                 include_geometry=include_geometry,
                 xy_tolerance=xy_tolerance, z_tolerance=z_tolerance,
-                m_tolerance=m_tolerance)
+                m_tolerance=m_tolerance, where_clause=where_clause)
     records = []
     insert = query.insert
     select = query.select
@@ -258,8 +260,8 @@ def rename(source: ELEMENT, name: str) -> ELEMENT:
 @validate_str_enumeration(SPATIAL_SORT_OPTION, SpatialSortOption)
 @validate_overwrite_source()
 def sort(source: ELEMENT, target: ELEMENT, *, sort_fields: SORT_FIELDS,
-         spatial_sort_option: SpatialSortOption = SpatialSortOption.NONE) \
-        -> ELEMENT:
+         spatial_sort_option: SpatialSortOption = SpatialSortOption.NONE,
+         where_clause: str = '') -> ELEMENT:
     """
     Sort
 
@@ -267,7 +269,8 @@ def sort(source: ELEMENT, target: ELEMENT, *, sort_fields: SORT_FIELDS,
     more fields. Optionally sort feature classes by geometry.
     """
     kwargs = dict(source=source, target=target, sort_fields=sort_fields,
-                  spatial_sort_option=spatial_sort_option)
+                  spatial_sort_option=spatial_sort_option,
+                  where_clause=where_clause)
     if isinstance(source, Table):
         query = QuerySortTable(**kwargs)
         return bulk_records(query)

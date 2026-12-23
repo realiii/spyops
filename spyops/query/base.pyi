@@ -81,7 +81,8 @@ class AbstractElementGroupQuery(GroupQueryMixin, AbstractElementQuery, metaclass
     _fields: FIELDS
     _group_names: str
 
-    def __init__(self, element: ELEMENT, fields: FIELDS) -> None: ...
+    def __init__(self, element: ELEMENT, fields: FIELDS,
+                 where_clause: str) -> None: ...
 
 
 class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery, metaclass=ABCMeta):
@@ -90,7 +91,7 @@ class AbstractFeatureClassGroupQuery(GroupQueryMixin, AbstractFeatureClassQuery,
     _group_names: str
 
     def __init__(self, element: FeatureClass, fields: FIELDS, *,
-                 xy_tolerance: XY_TOL) -> None: ...
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
 
 
 class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
@@ -108,7 +109,7 @@ class AbstractSourceQuery(AbstractFeatureClassQuery, metaclass=ABCMeta):
     def _make_disjoint_select(self, element: FeatureClass) -> str: ...
     def _get_extent_where(self, element: FeatureClass) -> str: ...
     def _make_intersection_query(self, element: FeatureClass, field_names: str,
-                                 where_clause: str = ...) -> str: ...
+                                 where_clause: str = EMPTY) -> str: ...
     def _build_select(self, fields: FIELDS) -> str: ...
     def _get_select_names(self, fields: FIELDS) -> str: ...
     @cached_property
@@ -166,8 +167,8 @@ class AbstractSpatialQuery(OperatorMixin, AbstractSourceQuery, metaclass=ABCMeta
     _operator: FeatureClass
 
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
-                 operator: FeatureClass, *, xy_tolerance: XY_TOL,
-                 where_clause: str = EMPTY) -> None: ...
+                 operator: FeatureClass, *, where_clause: str = EMPTY,
+                 xy_tolerance: XY_TOL) -> None: ...
 
 
 class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
@@ -176,7 +177,7 @@ class AbstractSpatialAttribute(AbstractSpatialQuery, metaclass=ABCMeta):
 
     def __init__(self, source: FeatureClass, target: FeatureClass | None,
                  operator: FeatureClass, attribute_option: AttributeOption, *,
-                 xy_tolerance: XY_TOL, where_clause: str = EMPTY) -> None: ...
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
     @cache
     def _field_names_and_count(self, element: FeatureClass) -> tuple[int, str, str]: ...
     def _get_fields(self, element: ELEMENT) -> FIELDS: ...
@@ -211,15 +212,13 @@ class BaseQuerySelect(AbstractSourceQuery):
 
 
 class BaseQuerySelectOrderBy(BaseQuerySelect):
-    """
-    Base Query Select Order By
-    """
+
     _sort_fields: SORT_FIELDS
 
     def __init__(self, source: FeatureClass, target: ELEMENT,
-                 where_clause: str = EMPTY,
-                 sort_fields: SORT_FIELDS = (),
+                 sort_fields: SORT_FIELDS = (), where_clause: str = EMPTY,
                  xy_tolerance: XY_TOL = None) -> None: ...
+
     def _add_order_by(self, sql: str) -> str: ...
     @property
     def select(self) -> str: ...
@@ -230,8 +229,9 @@ class AbstractQueryGroup(GroupQueryMixin, AbstractSourceQuery,
     _fields: FIELDS
     _group_names: str
 
-    def __init__(self, source: FeatureClass, target: FeatureClass, *,
-                 fields: FIELDS, xy_tolerance: XY_TOL) -> None: ...
+    def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
+                 fields: FIELDS, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None: ...
     @property
     def insert(self) -> str: ...
     @cached_property
@@ -244,9 +244,10 @@ class AbstractQueryDissolve(AbstractQueryGroup):
 
     _as_multi_part: bool
 
-    def __init__(self, source: FeatureClass, target: FeatureClass, *,
+    def __init__(self, source: 'FeatureClass', target: 'FeatureClass', *,
                  fields: FIELDS, as_multi_part: bool,
-                 xy_tolerance: XY_TOL) -> None: ...
+                 where_clause: str, xy_tolerance: XY_TOL) -> None: ...
+
     def dissolved_geometries(self) -> Generator[dict[int, BaseMultipartGeometry], None, None]: ...
 
 

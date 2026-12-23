@@ -43,7 +43,8 @@ __all__ = ['dissolve', 'eliminate', 'eliminate_polygon_part']
 @validate_overwrite_source()
 def dissolve(source: 'FeatureClass', target: 'FeatureClass',
              group_fields: FIELDS | FIELD_NAMES, *,
-             statistics: STATS_FIELDS | None = None, as_multi_part: bool = True,
+             statistics: STATS_FIELDS | None = None,
+             as_multi_part: bool = True, where_clause: str = '',
              xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Dissolve
@@ -57,6 +58,7 @@ def dissolve(source: 'FeatureClass', target: 'FeatureClass',
     statistics: STATS_FIELDS
     with QueryDissolve(source, target=target, fields=group_fields,
                        statistics=statistics, as_multi_part=as_multi_part,
+                       where_clause=where_clause,
                        xy_tolerance=xy_tolerance) as query:
         insert_sql = query.insert
         config = query.geometry_config

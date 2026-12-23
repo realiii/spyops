@@ -148,7 +148,8 @@ class QueryIntersectPairwise(AbstractSpatialAttribute):
         """
         super().__init__(
             source=source, target=target, operator=operator,
-            attribute_option=attribute_option, xy_tolerance=xy_tolerance)
+            attribute_option=attribute_option, where_clause=EMPTY,
+            xy_tolerance=xy_tolerance)
         self._output_type_option: OutputTypeOption = output_type_option
     # End init built-in
 
@@ -404,9 +405,8 @@ class QuerySymmetricalDifferenceClassic(
     Query Symmetrical Difference Classic
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
-                 operator: 'FeatureClass', *,
-                 attribute_option: AttributeOption,
-                 xy_tolerance: XY_TOL) -> None:
+                 operator: 'FeatureClass', *, attribute_option: AttributeOption,
+                 xy_tolerance: XY_TOL, **kwargs) -> None:
         """
         Initialize the QuerySymmetricalDifferenceClassic class
         """
@@ -415,7 +415,8 @@ class QuerySymmetricalDifferenceClassic(
             xy_tolerance=xy_tolerance)
         super().__init__(
             source=source, target=target, operator=operator,
-            attribute_option=attribute_option, xy_tolerance=xy_tolerance)
+            attribute_option=attribute_option, where_clause=EMPTY,
+            xy_tolerance=xy_tolerance)
         self._input_fid_source: 'Field' = source_fid
         self._input_fid_operator: 'Field' = operator_fid
     # End init built-in

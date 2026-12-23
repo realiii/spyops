@@ -94,11 +94,12 @@ class QueryMultiPartToSinglePart(AbstractSourceQuery):
     """
     Queries for MultiPart to SinglePart
     """
-    def __init__(self, source: FeatureClass, target: FeatureClass) -> None:
+    def __init__(self, source: FeatureClass, target: FeatureClass,
+                 where_clause: str) -> None:
         """
         Initialize the QueryMultiPartToSinglePart class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
     # End init built-in
 
     def _get_geom_col_and_type(self, element: ELEMENT) -> str:
@@ -176,11 +177,12 @@ class QueryCheckGeometry(BaseQuerySelect):
     Query for Check Geometry
     """
     def __init__(self, source: FeatureClass, target: 'Table',
-                 xy_tolerance: XY_TOL) -> None:
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryCheckGeometry class
         """
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
     # End init built-in
 
     def _get_geom_col_and_type(self, element: ELEMENT) -> str:
@@ -273,12 +275,12 @@ class QueryAddXYCoordinates(AbstractSourceUpdateQuery):
     """
     Queries for Add XY Coordinates
     """
-    def __init__(self, source: FeatureClass,
-                 weight_option: WeightOption) -> None:
+    def __init__(self, source: FeatureClass, weight_option: WeightOption,
+                 where_clause: str = '') -> None:
         """
         Initialize the QueryAddXYCoordinates class
         """
-        super().__init__(source)
+        super().__init__(source, where_clause=where_clause)
         self._option: WeightOption = weight_option
     # End init built-in
 
@@ -555,12 +557,13 @@ class QueryXYTablePoint(AbstractSourceQuery):
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
                  fields: tuple[OPT_FIELD, ...],
-                 coordinate_system: CRS | SpatialReferenceSystem) -> None:
+                 coordinate_system: CRS | SpatialReferenceSystem,
+                 where_clause: str) -> None:
         """
         Initialize the QueryXYTablePoint class
         """
         # noinspection bad-argument-type
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._fields: tuple[OPT_FIELD, ...] = fields
         self._coord_sys: CRS | SpatialReferenceSystem = coordinate_system
     # End init built-in
@@ -603,7 +606,8 @@ class QueryXYTablePoint(AbstractSourceQuery):
         """
         select_names = make_field_names(self._get_unique_fields())
         return self._make_select(
-            self.source, field_names=select_names, where_clause=SQL_ALL_ID)
+            self.source, field_names=select_names,
+            where_clause=self._get_where_clause())
     # End select property
 
     @property
@@ -688,12 +692,14 @@ class QueryXYTableLine(QueryXYTablePoint):
     """
     def __init__(self, source: ELEMENT, target: FeatureClass,
                  fields: tuple[Field, Field, Field, Field],
-                 coordinate_system: CRS | SpatialReferenceSystem) -> None:
+                 coordinate_system: CRS | SpatialReferenceSystem,
+                 where_clause: str) -> None:
         """
         Initialize the QueryXYTableLine class
         """
         super().__init__(source, target=target, fields=fields,
-                         coordinate_system=coordinate_system)
+                         coordinate_system=coordinate_system,
+                         where_clause=where_clause)
     # End init built-in
 
     def _get_target_shape_type(self) -> ShapeType:
@@ -746,11 +752,11 @@ class QueryFeatureEnvelopeToPolygon(BaseQuerySelect):
     Query Feature Envelope to Polygon
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 as_multi_part: bool) -> None:
+                 as_multi_part: bool, where_clause: str) -> None:
         """
         Initialize the QueryFeatureEnvelopeToPolygon class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._as_multi_part: bool = as_multi_part
     # End init built-in
 
@@ -826,12 +832,14 @@ class AbstractQueryMinimumBoundingGeometry(AbstractQueryGroup,
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  geometry_type: MinimumGeometryOption, *,
-                 add_geometric_attributes: bool, fields: FIELDS) -> None:
+                 add_geometric_attributes: bool, fields: FIELDS,
+                 where_clause: str) -> None:
         """
         Initialize the AbstractQueryMinimumBoundingGeometry class
         """
         super().__init__(
-            source, target=target, fields=fields or [], xy_tolerance=None)
+            source, target=target, fields=fields or [],
+            where_clause=where_clause, xy_tolerance=None)
         self._geometry_type: MinimumGeometryOption = geometry_type
         self._add_attrs: bool = add_geometric_attributes
     # End init built-in
@@ -966,12 +974,12 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         Selection Query
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {DRID}, {self._group_names}
             FROM (SELECT dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {self._group_names} 
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             GROUP BY {DRID} 
         """
     # End select property
@@ -983,12 +991,12 @@ class QueryMinimumBoundingGeometryList(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT * 
             FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             WHERE {DRID} BETWEEN ? AND ?
         """
     # End select_geometry property
@@ -1080,10 +1088,10 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {geom_type} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select_geometry property
 
@@ -1092,7 +1100,16 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         """
         Group Count
         """
-        return len(self.source)
+        elm = self.source
+        where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
+        with elm.geopackage.connection as cin:
+            cursor = cin.execute(f"""
+                SELECT COUNT(1) AS CNT
+                FROM {elm.escaped_name} {where_clause}
+            """)
+            count, = cursor.fetchone()
+        return count
     # End group_count property
 
     def grouped_geometries(self) -> Generator[dict[int, tuple], None, None]:
@@ -1175,10 +1192,10 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         #  the geometry dictionary, the second is used to store in ORIG_FID
         key_names = self._concatenate(name, name)
         field_names = self._concatenate(key_names, field_names)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         return f"""
             SELECT {field_names} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select property
 
@@ -1189,13 +1206,13 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
         geom_and_fid = self._concatenate(geom_type, name)
         return f"""
             SELECT {geom_and_fid} 
-            FROM {elm.escaped_name} {index_where}
+            FROM {elm.escaped_name} {where_clause}
         """
     # End select_geometry property
 
@@ -1204,7 +1221,16 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         """
         Group Count
         """
-        return len(self.source)
+        elm = self.source
+        where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
+        with elm.geopackage.connection as cin:
+            cursor = cin.execute(f"""
+                SELECT COUNT(1) AS CNT
+                FROM {elm.escaped_name} {where_clause}
+            """)
+            count, = cursor.fetchone()
+        return count
     # End group_count property
 
     def grouped_geometries(self) -> Generator[dict[int, tuple], None, None]:
@@ -1245,11 +1271,12 @@ class QueryFeatureToPoint(BaseQuerySelect):
     Query Feature to Point
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 inside: bool, weight_option: WeightOption) -> None:
+                 inside: bool, weight_option: WeightOption,
+                 where_clause: str) -> None:
         """
         Initialize the QueryFeatureToPoint class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._inside: bool = inside
         self._option: WeightOption = weight_option
     # End init built-in
@@ -1322,11 +1349,11 @@ class QueryFeatureVerticesToPoints(BaseQuerySelect):
     Query Feature Vertices to Points
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 point_type: PointTypeOption) -> None:
+                 point_type: PointTypeOption, where_clause: str) -> None:
         """
         Initialize the QueryFeatureVerticesToPoints class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._point_type: PointTypeOption = point_type
     # End init built-in
 
@@ -1650,12 +1677,14 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  group_fields: FIELDS, sort_fields: SORT_FIELDS,
-                 close_line: bool, is_continuous: bool) -> None:
+                 close_line: bool, is_continuous: bool,
+                 where_clause: str) -> None:
         """
         Initialize the AbstractQueryPointsToLine class
         """
         super().__init__(
-            source, target=target, fields=group_fields or [], xy_tolerance=None)
+            source, target=target, fields=group_fields or [],
+            where_clause=where_clause, xy_tolerance=None)
         self._sort_fields: SORT_FIELDS = sort_fields or []
         self._close_line: bool = close_line
         self._is_continuous: bool = is_continuous
@@ -1805,13 +1834,13 @@ class AbstractQueryPointsToLine(AbstractQueryGroup):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        where_clause = self._group_where_clause(elm)
         *_, select_names = self._field_names_and_count(elm)
         sql = f"""
             SELECT *  
             FROM (SELECT {geom_type}, dense_rank() OVER (
                     ORDER BY {self._group_names}) AS {DRID}, {select_names}
-                  FROM {elm.escaped_name} {index_where})
+                  FROM {elm.escaped_name} {where_clause})
             WHERE {DRID} BETWEEN ? AND ?
         """
         if not self._sort_fields:

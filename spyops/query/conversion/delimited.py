@@ -32,8 +32,8 @@ class QueryTableToDelimitedFile(BaseQuerySelectOrderBy):
     Query Table to Delimited File
     """
     def __init__(self, source: ELEMENT, delimiter: str = COMMA,
-                 where_clause: str = EMPTY, sort_fields: SORT_FIELDS = (),
-                 use_aliases: bool = False) -> None:
+                 sort_fields: SORT_FIELDS = (), use_aliases: bool = False,
+                 where_clause: str = EMPTY) -> None:
         """
         Initialize the QueryTableToDelimitedFile class
         """

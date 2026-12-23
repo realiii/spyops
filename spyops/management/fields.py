@@ -180,7 +180,8 @@ def alter_field(source: ELEMENT, field: Field | str, *,
 @validate_field(SORT_FIELDS_ARG, element_name=SOURCE, is_optional=True)
 def calculate_end_time(source: ELEMENT, *,
                        start_field: Field | str, end_field: Field | str,
-                       sort_fields: FIELDS | FIELD_NAMES = ()) -> ELEMENT:
+                       sort_fields: FIELDS | FIELD_NAMES = (),
+                       where_clause: str = '') -> ELEMENT:
     """
     Calculate End Time
 
@@ -191,7 +192,7 @@ def calculate_end_time(source: ELEMENT, *,
     # noinspection bad-argument-type
     query = QueryCalculateEndTime(
         source, start_field=start_field, end_field=end_field,
-        sort_fields=sort_fields)
+        sort_fields=sort_fields, where_clause=where_clause)
     # noinspection bad-context-manager
     with query.source.geopackage.connection as cin:
         cin.execute(query.update)

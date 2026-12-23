@@ -79,8 +79,9 @@ def feature_class_to_geopackage(source: FEATURE_CLASSES,
 @validate_target_table()
 @validate_sort_field(SORT_FIELDS_ARG, element_name=SOURCE)
 @validate_overwrite_source()
-def export_table(source: 'Table', target: 'Table', *, where_clause: str = '',
-                 sort_fields: SORT_FIELDS = ()) -> 'Table':
+def export_table(source: 'Table', target: 'Table', *,
+                 sort_fields: SORT_FIELDS = (),
+                 where_clause: str = '') -> 'Table':
     """
     Export Table
 
@@ -88,10 +89,11 @@ def export_table(source: 'Table', target: 'Table', *, where_clause: str = '',
     and sorting the rows.
     """
     query = QueryExportTable(
-        source, target=target, where_clause=where_clause,
-        sort_fields=sort_fields)
+        source, target=target, sort_fields=sort_fields,
+        where_clause=where_clause)
     query_select = query.select
     query_insert = query.insert
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           query.source.geopackage.connection as cin,
           ExecuteMany(connection=cout, table=query.target) as executor):
@@ -108,8 +110,8 @@ def export_table(source: 'Table', target: 'Table', *, where_clause: str = '',
 @validate_sort_field(SORT_FIELDS_ARG, element_name=SOURCE)
 @validate_overwrite_source()
 def export_features(source: 'FeatureClass', target: 'FeatureClass', *,
-                    where_clause: str = '',
-                    sort_fields: SORT_FIELDS = ()) -> 'FeatureClass':
+                    sort_fields: SORT_FIELDS = (),
+                    where_clause: str = '') -> 'FeatureClass':
     """
     Export Features
 

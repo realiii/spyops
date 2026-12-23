@@ -104,12 +104,13 @@ class TestSummarizeByFeature:
         stats_fields = [Sum(f) for f in validate_fields(operator, fields=stats_field_names)]
         least_most = Least(class_field), Most(class_field)
         target = FeatureClass(name='target', geopackage=mem_gpkg)
-        intermediate, *geom_fields = _combine_inputs(
+        source, intermediate, *geom_fields = _combine_inputs(
             scratch=mem_gpkg, attribute_option=AttributeOption.ALL,
             source=source, operator=operator, target=target,
             algorithm_option=AlgorithmOption.PAIRWISE,
             length_unit=LengthUnit.METERS,
-            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None)
+            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None,
+            where_clause='')
         summary, group_field = _summarize_by_feature(
             scratch=mem_gpkg, source=source, operator=operator,
             intermediate=intermediate, geom_fields=geom_fields,
@@ -128,12 +129,13 @@ class TestSummarizeByFeature:
         class_field, = validate_fields(operator, fields=['CODE'])
         stats_fields = least_most = Least(class_field), Most(class_field)
         target = FeatureClass(name='target', geopackage=mem_gpkg)
-        intermediate, *geom_fields = _combine_inputs(
+        source, intermediate, *geom_fields = _combine_inputs(
             scratch=mem_gpkg, attribute_option=AttributeOption.ALL,
             source=source, operator=operator, target=target,
             algorithm_option=AlgorithmOption.PAIRWISE,
             length_unit=LengthUnit.METERS,
-            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None)
+            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None,
+            where_clause='')
         summary, group_field = _summarize_by_feature(
             scratch=mem_gpkg, source=source, operator=operator,
             intermediate=intermediate, geom_fields=geom_fields,
@@ -176,12 +178,13 @@ class TestSummarizeByClass:
         stats_fields = [Sum(f) for f in validate_fields(operator, fields=stats_field_names)]
         least_most = Least(class_field), Most(class_field)
         target = FeatureClass(name='target', geopackage=mem_gpkg)
-        intermediate, *geom_fields = _combine_inputs(
+        source, intermediate, *geom_fields = _combine_inputs(
             scratch=mem_gpkg, attribute_option=AttributeOption.ALL,
             source=source, operator=operator, target=target,
             algorithm_option=AlgorithmOption.PAIRWISE,
             length_unit=LengthUnit.METERS,
-            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None)
+            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None,
+            where_clause='')
         _, group_field = _summarize_by_feature(
             scratch=mem_gpkg, source=source, operator=operator,
             intermediate=intermediate, geom_fields=geom_fields,
@@ -206,12 +209,13 @@ class TestSummarizeByClass:
         class_field, = validate_fields(operator, fields=['CODE'])
         stats_fields = least_most = Least(class_field), Most(class_field)
         target = FeatureClass(name='target', geopackage=mem_gpkg)
-        intermediate, *geom_fields = _combine_inputs(
+        source, intermediate, *geom_fields = _combine_inputs(
             scratch=mem_gpkg, attribute_option=AttributeOption.ALL,
             source=source, operator=operator, target=target,
             algorithm_option=AlgorithmOption.PAIRWISE,
             length_unit=LengthUnit.METERS,
-            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None)
+            area_unit=AreaUnit.SQUARE_METERS, xy_tolerance=None,
+            where_clause='')
         _, group_field = _summarize_by_feature(
             scratch=mem_gpkg, source=source, operator=operator,
             intermediate=intermediate, geom_fields=geom_fields,

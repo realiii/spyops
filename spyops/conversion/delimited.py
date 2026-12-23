@@ -29,9 +29,9 @@ __all__ = ['table_to_delimited_file', 'delimited_file_to_table']
 @validate_file(TARGET)
 @validate_sort_field(SORT_FIELDS_ARG, element_name=SOURCE)
 def table_to_delimited_file(source: ELEMENT, target: Path | str, *,
-                            delimiter: str = ',', where_clause: str = '',
-                            sort_fields: SORT_FIELDS = (),
-                            use_aliases: bool = False) -> Path:
+                            delimiter: str = ',', sort_fields: SORT_FIELDS = (),
+                            use_aliases: bool = False,
+                            where_clause: str = '') -> Path:
     """
     Table to Delimited File
 
@@ -41,8 +41,8 @@ def table_to_delimited_file(source: ELEMENT, target: Path | str, *,
     """
     target: Path
     query = QueryTableToDelimitedFile(
-        source, delimiter=delimiter, where_clause=where_clause,
-        sort_fields=sort_fields, use_aliases=use_aliases)
+        source, delimiter=delimiter, sort_fields=sort_fields,
+        use_aliases=use_aliases, where_clause=where_clause)
     return query.export(target)
 # End table_to_delimited_file function
 
@@ -63,6 +63,7 @@ def delimited_file_to_table(source: Path | str, target: 'Table', *,
     query = QueryDelimitedFileToTable(
         source, target=target, delimiter=delimiter)
     insert_sql = query.insert
+    # noinspection bad-context-manager
     with (query.target.geopackage.connection as cout,
           ExecuteMany(connection=cout, table=query.target) as executor):
         if not (rows := query.rows()):

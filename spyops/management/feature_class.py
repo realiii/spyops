@@ -20,22 +20,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass, SpatialReferenceSystem
 
 
-__all__ = ['recalculate_feature_class_extent', 'create_feature_class']
-
-
-@validate_source_feature_class()
-def recalculate_feature_class_extent(source: 'FeatureClass') -> 'FeatureClass':
-    """
-    Recalculate Extent of Feature Class
-
-    Recalculates the extent of a feature class and stores the results in the
-    GeoPackage internal tables.
-    """
-    extent = extent_from_index_or_geometry(source)
-    if isfinite(extent).all():
-        source.extent = extent
-    return source
-# End recalculate_feature_class_extent function
+__all__ = ['create_feature_class', 'recalculate_feature_class_extent']
 
 
 @validate_geopackage()
@@ -56,6 +41,21 @@ def create_feature_class(geopackage: GPKG, name: str,
         geopackage, name=name, srs=srs, fields=fields, description=description,
         shape_type=shape_type, z_enabled=z_enabled, m_enabled=m_enabled)
 # End create_feature_class function
+
+
+@validate_source_feature_class()
+def recalculate_feature_class_extent(source: 'FeatureClass') -> 'FeatureClass':
+    """
+    Recalculate Extent of Feature Class
+
+    Recalculates the extent of a feature class and stores the results in the
+    GeoPackage internal tables.
+    """
+    extent = extent_from_index_or_geometry(source)
+    if isfinite(extent).all():
+        source.extent = extent
+    return source
+# End recalculate_feature_class_extent function
 
 
 if __name__ == '__main__':  # pragma: no cover

@@ -249,6 +249,29 @@ class TestCalculateEndTime:
             1480052, 1480052, 1480052, 1480052, 1480052, 1480052, 1480052,
             1480052, 1480052, 1480052, 1480272, None, 1480052, 1480062, 1480192]
     # End test_with_sort method
+
+    def test_with_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test with where clause
+        """
+        source = ntdb_zm_small['hydro_a'].copy(
+            name='hydro_a', geopackage=mem_gpkg, where_clause='fid <= 50')
+        name = 'later'
+        source.add_fields([Field(name, data_type=FieldType.text)])
+        calculate_field(source, name, expression="'unchanged'")
+        next_value = source.select(
+            'valdate', where_clause='fid = 2', include_geometry=False)
+        expected = next_value.fetchone()[0]
+        calculate_end_time(
+            source, start_field='valdate', end_field=name,
+            where_clause='fid = 1')
+        cursor = source.select(
+            name, where_clause='fid = 1', include_geometry=False)
+        assert cursor.fetchone()[0] == expected
+        cursor = source.select(
+            name, where_clause='fid = 2', include_geometry=False)
+        assert cursor.fetchone()[0] == 'unchanged'
+    # End test_with_where_clause method
 # End TestCalculateEndTime class
 
 

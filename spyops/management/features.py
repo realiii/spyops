@@ -106,8 +106,8 @@ __all__ = [
 @validate_source_feature_class()
 @validate_str_enumeration(WEIGHT_OPTION, WeightOption)
 def add_xy_coordinates(source: 'FeatureClass', *,
-                       weight_option: WeightOption = WeightOption.TWO_D) \
-        -> 'FeatureClass':
+                       weight_option: WeightOption = WeightOption.TWO_D,
+                       where_clause: str = '') -> 'FeatureClass':
     """
     Add XY Coordinates
 
@@ -119,7 +119,8 @@ def add_xy_coordinates(source: 'FeatureClass', *,
     XY and Z values will be in the coordinate system of the feature class or
     the output coordinate system when set.
     """
-    with QueryAddXYCoordinates(source, weight_option) as query:
+    with QueryAddXYCoordinates(source, weight_option=weight_option,
+                               where_clause=where_clause) as query:
         query_insert = query.insert
         getter = query.centroid_getter
         transformer = query.source_transformer
@@ -356,7 +357,8 @@ def calculate_geometry_attributes(source: 'FeatureClass', field: Field | str,
 @validate_overwrite_source()
 def check_geometry(source: 'FeatureClass', target: 'Table',
                    check_options: GeometryCheck = DEFAULT_GEOM_CHECKS, *,
-                   xy_tolerance: XY_TOL = None) -> 'Table':
+                   where_clause: str = '', xy_tolerance: XY_TOL = None) \
+        -> 'Table':
     """
     Check Geometry
 
@@ -405,9 +407,11 @@ def check_geometry(source: 'FeatureClass', target: 'Table',
     The default checks are: EXTENT, EMPTY, EMPTY_PART, EMPTY_RING, EMPTY_POINT,
     NAN_Z, NAN_M, REPEATED_XY, REPEATED_M, MISMATCH_Z, and MISMATCH_M.
     """
-    query = QueryCheckGeometry(source, target=target, xy_tolerance=xy_tolerance)
+    query = QueryCheckGeometry(source, target=target, where_clause=where_clause,
+                               xy_tolerance=xy_tolerance)
     records = check_feature_class_geometry(
-        query.source, options=check_options, grid_size=query.grid_size)
+        query.source, options=check_options, grid_size=query.grid_size,
+        where_clause=where_clause)
     # noinspection bad-context-manager
     with query.target.geopackage.connection as cout:
         cout.executemany(query.insert, records)
@@ -451,7 +455,8 @@ def delete_features(source: ELEMENT, *, where_clause: str = '') -> ELEMENT:
 @validate_target_feature_class()
 @validate_overwrite_source()
 def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
-                                as_multi_part: bool = False) -> 'FeatureClass':
+                                as_multi_part: bool = False, *,
+                                where_clause: str = '') -> 'FeatureClass':
     """
     Feature Envelope to Polygon
 
@@ -464,7 +469,8 @@ def feature_envelope_to_polygon(source: 'FeatureClass', target: 'FeatureClass',
     """
     records = []
     query = QueryFeatureEnvelopeToPolygon(
-        source, target=target, as_multi_part=as_multi_part)
+        source, target=target, as_multi_part=as_multi_part,
+        where_clause=where_clause)
     insert_sql = query.insert
     config = query.geometry_config
     extent_getter = query.extent_getter
@@ -523,8 +529,8 @@ def feature_to_line(source: FEATURE_CLASSES, target: 'FeatureClass', *,
 @validate_overwrite_source()
 def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
                      inside: bool = False, *,
-                     weight_option: WeightOption = WeightOption.TWO_D) \
-        -> 'FeatureClass':
+                     weight_option: WeightOption = WeightOption.TWO_D,
+                     where_clause: str = '') -> 'FeatureClass':
     """
     Feature to Point
 
@@ -533,7 +539,8 @@ def feature_to_point(source: 'FeatureClass', target: 'FeatureClass',
     """
     records = []
     query = QueryFeatureToPoint(
-        source, target=target, inside=inside, weight_option=weight_option)
+        source, target=target, inside=inside, weight_option=weight_option,
+        where_clause=where_clause)
     cls = query.point_class
     insert_sql = query.insert
     config = query.geometry_config
@@ -600,8 +607,9 @@ def feature_to_polygon(source: FEATURE_CLASSES, target: 'FeatureClass', *,
 @validate_str_enumeration(POINT_TYPE, PointTypeOption)
 @validate_overwrite_source()
 def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
-                               point_type: PointTypeOption = PointTypeOption.ALL) \
-        -> 'FeatureClass':
+                               point_type: PointTypeOption = (
+                                       PointTypeOption.ALL),
+                               where_clause: str = '') -> 'FeatureClass':
     """
     Feature Vertices to Points
 
@@ -611,7 +619,7 @@ def feature_vertices_to_points(source: 'FeatureClass', target: 'FeatureClass',
     parts = []
     records = []
     query = QueryFeatureVerticesToPoints(
-        source, target=target, point_type=point_type)
+        source, target=target, point_type=point_type, where_clause=where_clause)
     insert_sql = query.insert
     getter = query.vertex_getter
     config = query.geometry_config
@@ -703,8 +711,8 @@ def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
                                       MinimumGeometryOption.RECTANGLE_BY_AREA),
                               *, add_geometric_attributes: bool = False,
                               group_option: GroupOption = GroupOption.NONE,
-                              group_fields: FIELDS | FIELD_NAMES = ()) \
-        -> 'FeatureClass':
+                              group_fields: FIELDS | FIELD_NAMES = (),
+                              where_clause: str = '') -> 'FeatureClass':
     """
     Minimum Bounding Geometry
 
@@ -715,7 +723,7 @@ def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
     """
     kwargs = dict(source=source, target=target, geometry_type=geometry_type,
                   add_geometric_attributes=add_geometric_attributes,
-                  fields=group_fields)
+                  fields=group_fields, where_clause=where_clause)
     if group_option == GroupOption.NONE:
         query = QueryMinimumBoundingGeometryNone(**kwargs)
     elif group_option == GroupOption.LIST:
@@ -760,8 +768,8 @@ def minimum_bounding_geometry(source: 'FeatureClass', target: 'FeatureClass',
 @validate_source_feature_class(geometry_types=GEOM_TYPE_MULTI)
 @validate_target_feature_class()
 @validate_overwrite_source()
-def multipart_to_singlepart(source: 'FeatureClass',
-                            target: 'FeatureClass') -> 'FeatureClass':
+def multipart_to_singlepart(source: 'FeatureClass', target: 'FeatureClass', *,
+                            where_clause: str = '') -> 'FeatureClass':
     """
     MultiPart to Single Part
 
@@ -771,7 +779,8 @@ def multipart_to_singlepart(source: 'FeatureClass',
     """
     parts = []
     records = []
-    query = QueryMultiPartToSinglePart(source, target=target)
+    query = QueryMultiPartToSinglePart(
+        source, target=target, where_clause=where_clause)
     insert_sql = query.insert
     config = query.geometry_config
     transformer = query.source_transformer
@@ -803,8 +812,8 @@ def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
                    group_fields: FIELDS | FIELD_NAMES,
                    sort_fields: SORT_FIELDS = (),
                    close_line: bool = False, construct_continuous: bool = True,
-                   attribute_source: AttributeSource = AttributeSource.NONE) \
-        -> 'FeatureClass':
+                   attribute_source: AttributeSource = AttributeSource.NONE,
+                   where_clause: str = '') -> 'FeatureClass':
     """
     Points to Line
 
@@ -826,7 +835,7 @@ def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
         cls = QueryPointsToLineNone
     query = cls(source, target=target, group_fields=group_fields,
                 sort_fields=sort_fields, close_line=close_line,
-                is_continuous=construct_continuous)
+                is_continuous=construct_continuous, where_clause=where_clause)
     records = []
     insert_sql = query.insert
     config = query.geometry_config
@@ -845,8 +854,8 @@ def points_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
 @validate_source_feature_class(geometry_types=GEOM_TYPE_POLYGONS)
 @validate_target_feature_class()
 @validate_overwrite_source()
-def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
-        -> 'FeatureClass':
+def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass', *,
+                    where_clause: str = '') -> 'FeatureClass':
     """
     Polygon to Line
 
@@ -854,7 +863,7 @@ def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
     """
     lines = []
     records = []
-    query = QueryPolygonToLine(source, target=target)
+    query = QueryPolygonToLine(source, target=target, where_clause=where_clause)
     cls = query.line_class
     insert_sql = query.insert
     getter = query.polygon_getter
@@ -884,8 +893,8 @@ def polygon_to_line(source: 'FeatureClass', target: 'FeatureClass') \
 
 @validate_result()
 @validate_source_feature_class()
-def repair_geometry(source: 'FeatureClass', drop_empty: bool = False) \
-        -> 'FeatureClass':
+def repair_geometry(source: 'FeatureClass', drop_empty: bool = False,
+                    where_clause: str = '') -> 'FeatureClass':
     """
     Repair Geometry
 
@@ -910,12 +919,13 @@ def repair_geometry(source: 'FeatureClass', drop_empty: bool = False) \
       as a manual edit
     * EXTENT: updates the feature class extent to match the geometry extent
     """
-    with QueryRepairGeometry(source) as query:
+    with QueryRepairGeometry(source, where_clause=where_clause) as query:
         # noinspection bad-context-manager
         with (query.source.geopackage.connection as cin,
               ExecuteMany(connection=cin, table=query.target) as executor):
             updates, identifiers = repair_feature_class_geometry(
-                query.source, drop_empty=drop_empty)
+                query.source, drop_empty=drop_empty,
+                where_clause=where_clause)
             if drop_empty:
                 cin.executemany(query.insert_identifiers, identifiers)
                 cin.execute(query.drop_empty)
@@ -976,8 +986,8 @@ def split_line_at_point(source: 'FeatureClass', operator: 'FeatureClass',
         *GEOM_TYPE_LINES, *GEOM_TYPE_POLYGONS))
 @validate_target_feature_class()
 @validate_overwrite_source()
-def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
-        -> 'FeatureClass':
+def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass', *,
+                           where_clause: str = '') -> 'FeatureClass':
     """
     Split Line at Vertices
 
@@ -985,7 +995,8 @@ def split_line_at_vertices(source: 'FeatureClass', target: 'FeatureClass') \
     segments at each vertice.
     """
     records = []
-    query = QuerySplitLineAtVertices(source, target=target)
+    query = QuerySplitLineAtVertices(
+        source, target=target, where_clause=where_clause)
     insert_sql = query.insert
     getter = query.segment_getter
     config = query.geometry_config
@@ -1079,7 +1090,7 @@ def table_to_ellipse(source: ELEMENT, target: 'FeatureClass', *,
 def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
                  group_fields: FIELDS | FIELD_NAMES, *,
                  statistics: STATS_FIELDS | None = None,
-                 as_multi_part: bool = True,
+                 as_multi_part: bool = True, where_clause: str = '',
                  xy_tolerance: XY_TOL = None) -> 'FeatureClass':
     """
     Unsplit Line
@@ -1094,6 +1105,7 @@ def unsplit_line(source: 'FeatureClass', target: 'FeatureClass',
     statistics: STATS_FIELDS
     with QueryUnsplitLine(source, target=target, fields=group_fields,
                           statistics=statistics, as_multi_part=as_multi_part,
+                          where_clause=where_clause,
                           xy_tolerance=xy_tolerance) as query:
         insert_sql = query.insert
         config = query.geometry_config
@@ -1125,7 +1137,8 @@ def xy_table_to_point(source: ELEMENT, target: 'FeatureClass',
                       coordinate_system: CRS | SpatialReferenceSystem, *,
                       x_field: Field | str, y_field: Field | str,
                       z_field: OPT_FIELD_STR = None,
-                      m_field: OPT_FIELD_STR = None) -> 'FeatureClass':
+                      m_field: OPT_FIELD_STR = None,
+                      where_clause: str = '') -> 'FeatureClass':
     """
     XY Table to Point
 
@@ -1141,8 +1154,9 @@ def xy_table_to_point(source: ELEMENT, target: 'FeatureClass',
     records = []
     fields = x_field, y_field, z_field, m_field
     # noinspection bad-argument-type
-    query = QueryXYTablePoint(source, target=target, fields=fields,
-                              coordinate_system=coordinate_system)
+    query = QueryXYTablePoint(
+        source, target=target, fields=fields,
+        coordinate_system=coordinate_system, where_clause=where_clause)
     cls = query.point_class
     insert_sql = query.insert
     getter = query.item_getter
@@ -1182,7 +1196,7 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
                start_x_field: Field | str, start_y_field: Field | str,
                end_x_field: Field | str, end_y_field: Field | str,
                line_type: LineTypeOption = LineTypeOption.GEODESIC,
-               point_count: int = 9) -> 'FeatureClass':
+               point_count: int = 9, where_clause: str = '') -> 'FeatureClass':
     """
     XY to Line
 
@@ -1199,8 +1213,9 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
     fields: tuple[Field, Field, Field, Field]
     # noinspection bad-assignment
     fields = start_x_field, start_y_field, end_x_field, end_y_field
-    query = QueryXYTableLine(source, target=target, fields=fields,
-                             coordinate_system=coordinate_system)
+    query = QueryXYTableLine(
+        source, target=target, fields=fields,
+        coordinate_system=coordinate_system, where_clause=where_clause)
     insert_sql = query.insert
     getter = query.item_getter
     config = query.geometry_config
@@ -1223,10 +1238,10 @@ def xy_to_line(source: ELEMENT, target: 'FeatureClass',
 # End xy_to_line function
 
 
-explode: Callable[['FeatureClass', 'FeatureClass'], 'FeatureClass'] = multipart_to_singlepart
+explode: Callable[['FeatureClass', 'FeatureClass', str], 'FeatureClass'] = multipart_to_singlepart
 xy_table_to_line: Callable[[ELEMENT, 'FeatureClass', CRS | SpatialReferenceSystem,
                             Field | str, Field | str, Field | str, Field | str,
-                            LineTypeOption, int], 'FeatureClass'] = xy_to_line
+                            LineTypeOption, int, str], 'FeatureClass'] = xy_to_line
 
 
 if __name__ == '__main__':  # pragma: no cover

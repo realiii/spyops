@@ -84,20 +84,31 @@ class AbstractQueryBufferDissolve(AbstractQueryDissolve, UnitTypeMixin,
     def __init__(self, source: FeatureClass, target: FeatureClass, *,
                  distance: Field | UNIT, buffer_type: BufferTypeOption,
                  fields: FIELDS | None, side_option: SideOption,
-                 end_option: EndOption, resolution: int,
+                 end_option: EndOption, resolution: int, where_clause: str,
                  xy_tolerance: XY_TOL) -> None:
         """
         Initialize the AbstractQueryBufferDissolve class
         """
         super().__init__(
             source, target=target, fields=fields or [], as_multi_part=True,
-            xy_tolerance=xy_tolerance)
+            where_clause=where_clause, xy_tolerance=xy_tolerance)
         # noinspection argument-list
         self._config: BufferConfig = BufferConfig(
             distance=distance, buffer_type=buffer_type, side_option=side_option,
             end_option=end_option, resolution=resolution)
         self._counter: int = 0
     # End init built-in
+
+    def _get_where_filter(self, element: FeatureClass) -> str:
+        """
+        Get Where Filter combining spatial index and attribute clauses
+        """
+        index_where = self._spatial_index_where(element)
+        where_clause = self._get_where_clause()
+        if index_where:
+            return f'{index_where} AND ({where_clause})'
+        return f'WHERE {where_clause}'
+    # End _get_where_filter method
 
     @cached_property
     def buffer_type(self) -> BufferTypeOption:
@@ -334,7 +345,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         Selection Query
         """
         elm = self.source
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         return f"""
             SELECT {DRID}, {self._group_names}
             FROM (SELECT dense_rank() OVER (
@@ -351,7 +362,7 @@ class QueryBufferDissolveList(AbstractQueryBufferDissolve):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         distance = self._build_distance_field()
         return f"""
             SELECT * 
@@ -450,7 +461,7 @@ class QueryBufferDissolveAll(AbstractQueryBufferDissolve):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         distance = self._build_distance_field()
         return f"""
             SELECT {geom_type}{distance} 
@@ -580,7 +591,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         #  the geometry dictionary, the second is used to store in ORIG_FID
         key_names = self._concatenate(name, name)
         field_names = self._concatenate(key_names, field_names)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         return f"""
             SELECT {field_names} 
             FROM {elm.escaped_name} {index_where}
@@ -594,7 +605,7 @@ class QueryBufferDissolveNone(AbstractQueryBufferDissolve):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         distance = self._build_distance_field()
         # noinspection unresolved-references
         name = self.source.primary_key_field.escaped_name
@@ -694,10 +705,9 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
                  distance_unit: DistanceUnit, distances: list[float], *,
-                 buffer_type: BufferTypeOption = BufferTypeOption.PLANAR,
-                 overlapping: bool = False, only_outside: bool = False,
-                 field_name: str | None = None, resolution: int = 32,
-                 xy_tolerance: XY_TOL = None) -> None:
+                 buffer_type: BufferTypeOption, overlapping: bool,
+                 only_outside: bool, field_name: str | None, resolution: int,
+                 where_clause: str, xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryMultipleBuffer class
         """
@@ -705,7 +715,8 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         super().__init__(source=source, target=target, distance=Metres(0),
                          buffer_type=buffer_type, fields=None,
                          side_option=side_option, end_option=EndOption.ROUND,
-                         resolution=resolution, xy_tolerance=xy_tolerance)
+                         resolution=resolution, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._distance_unit: DistanceUnit = distance_unit
         self._distances: list[float] = sorted(set(distances))
         self._overlapping: bool = overlapping
@@ -725,6 +736,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
                 source=self.source, target=None, buffer_type=self.buffer_type,
                 fields=None, distance=unit, side_option=config.side_option,
                 end_option=config.end_option, resolution=config.resolution,
+                where_clause=self._where_clause,
                 xy_tolerance=self._xy_tolerance)
             update_sql = self._make_update_sql(label)
             yield query, update_sql
@@ -840,6 +852,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
                     source=source, target=None, buffer_type=self.buffer_type,
                     fields=None, distance=unit, side_option=config.side_option,
                     end_option=config.end_option, resolution=config.resolution,
+                    where_clause=self._where_clause,
                     xy_tolerance=self._xy_tolerance)
                 if not (geoms := next(query.dissolved_geometries(), {})):
                     continue
@@ -971,7 +984,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         #  the geometry dictionary, the second is used to store in ORIG_FID
         key_names = self._concatenate(name, name)
         field_names = self._concatenate(key_names, field_names)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         return f"""
             SELECT {field_names} 
             FROM {elm.escaped_name} {index_where}
@@ -985,7 +998,7 @@ class QueryMultipleBuffer(AbstractQueryBufferDissolve):
         """
         elm = self.source
         geom_type = self._get_geom_col_and_type(elm)
-        index_where = self._spatial_index_where(elm)
+        index_where = self._get_where_filter(elm)
         distance = self._build_distance_field()
         return f"""
             SELECT {geom_type}{distance} 
@@ -1064,11 +1077,13 @@ class QueryCreateThiessenPolygons(BaseQuerySelect):
     Query Create Thiessen Polygons
     """
     def __init__(self, source: FeatureClass, target: FeatureClass,
-                 include_attributes: bool, xy_tolerance: XY_TOL) -> None:
+                 include_attributes: bool, where_clause: str,
+                 xy_tolerance: XY_TOL) -> None:
         """
         Initialize the QueryCreateThiessenPolygons class
         """
-        super().__init__(source, target=target, xy_tolerance=xy_tolerance)
+        super().__init__(source, target=target, where_clause=where_clause,
+                         xy_tolerance=xy_tolerance)
         self._include_attributes: bool = include_attributes
     # End init built-in
 
@@ -1143,11 +1158,11 @@ class QueryNear(NearMixin, AbstractSourceUpdateQuery):
     """
     def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
                  search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None:
+                 length_unit: LengthUnit, where_clause: str) -> None:
         """
         Initialize the QueryNear class
         """
-        super().__init__(source)
+        super().__init__(source, where_clause=where_clause)
         self._operator: FEATURE_CLASSES = operator
         self._radius: UNIT | None = search_radius
         self._option: SearchRadiusOption = search_option
@@ -1247,11 +1262,11 @@ class AbstractQueryGenerate(NearMixin, BaseQuerySelect):
     def __init__(self, source: FeatureClass, operator: FEATURE_CLASSES,
                  target: 'Table', closest_count: int | None,
                  search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None:
+                 length_unit: LengthUnit, where_clause: str) -> None:
         """
         Initialize the AbstractQueryGenerate class
         """
-        super().__init__(source, target=target)
+        super().__init__(source, target=target, where_clause=where_clause)
         self._operator: FEATURE_CLASSES = operator
         self._count: int | None = closest_count
         self._radius: UNIT | None = search_radius
@@ -1581,14 +1596,15 @@ class QueryGenerateOriginDestinationLinks(AbstractQueryGenerate):
                  target: FeatureClass, source_field: OPT_FIELD,
                  operator_field: OPT_FIELD, closest_count: int | None,
                  search_radius: UNIT | None, search_option: SearchRadiusOption,
-                 length_unit: LengthUnit) -> None:
+                 length_unit: LengthUnit, where_clause: str) -> None:
         """
         Initialize the QueryGenerateOriginDestinationLinks class
         """
         super().__init__(
             source, operator=[operator], target=target,
             closest_count=closest_count, search_radius=search_radius,
-            search_option=search_option, length_unit=length_unit)
+            search_option=search_option, length_unit=length_unit,
+            where_clause=where_clause)
         self._source_field: OPT_FIELD = source_field
         self._operator_field: OPT_FIELD = operator_field
     # End init built-in

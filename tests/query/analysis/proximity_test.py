@@ -47,7 +47,7 @@ class TestQueryBufferDissolveList:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_distance_from_field is expected
     # End test_is_distance_from_field method
 
@@ -65,7 +65,7 @@ class TestQueryBufferDissolveList:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_numeric_field is expected
     # End test_is_numeric_field method
 
@@ -87,7 +87,7 @@ class TestQueryBufferDissolveList:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._unit_types == expected
     # End test_unit_types method
 
@@ -109,7 +109,7 @@ class TestQueryBufferDissolveList:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query.buffer_type == expected
     # End test_buffer_type method
 
@@ -131,7 +131,7 @@ class TestQueryBufferDissolveList:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._build_distance_field() == expected
     # End test_build_distance_field method
 
@@ -143,7 +143,7 @@ class TestQueryBufferDissolveList:
             None, None, distance=None,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._get_target_shape_type() == ShapeType.multi_polygon
     # End test_get_target_shape_type method
 
@@ -156,7 +156,7 @@ class TestQueryBufferDissolveList:
             None, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._get_unique_fields() == fields
     # End test_get_unique_fields method
 
@@ -170,7 +170,7 @@ class TestQueryBufferDissolveList:
             source, None, distance=Meters(5000),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         sql = query.select
         assert 'ORDER BY COUNTRY) AS __DRID__, COUNTRY' in sql
     # End test_select method
@@ -185,7 +185,7 @@ class TestQueryBufferDissolveList:
             source, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         sql = query.select_geometry
         assert "ORDER BY COUNTRY) AS __DRID__, NUM_DIST || ' degree' AS NUM_DIST" in sql
     # End test_select_geometry method
@@ -209,7 +209,7 @@ class TestQueryBufferDissolveAll:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_distance_from_field is expected
     # End test_is_distance_from_field method
 
@@ -227,7 +227,7 @@ class TestQueryBufferDissolveAll:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_numeric_field is expected
     # End test_is_numeric_field method
 
@@ -249,7 +249,7 @@ class TestQueryBufferDissolveAll:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._unit_types == expected
     # End test_unit_types method
 
@@ -271,7 +271,7 @@ class TestQueryBufferDissolveAll:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query.buffer_type == expected
     # End test_buffer_type method
 
@@ -293,7 +293,7 @@ class TestQueryBufferDissolveAll:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._build_distance_field() == expected
     # End test_build_distance_field method
 
@@ -305,7 +305,7 @@ class TestQueryBufferDissolveAll:
             None, None, distance=None,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._get_target_shape_type() == ShapeType.multi_polygon
     # End test_get_target_shape_type method
 
@@ -318,7 +318,7 @@ class TestQueryBufferDissolveAll:
             None, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._get_unique_fields() == []
     # End test_get_unique_fields method
 
@@ -330,7 +330,7 @@ class TestQueryBufferDissolveAll:
             None, None, distance=Meters(5000),
             buffer_type=BufferTypeOption.PLANAR, fields=[],
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert not query.select
     # End test_select method
 
@@ -343,7 +343,7 @@ class TestQueryBufferDissolveAll:
             source, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=[],
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]", ' in sql
         assert "NUM_DIST || ' degree' AS NUM_DIST" in sql
@@ -368,7 +368,7 @@ class TestQueryBufferDissolveNone:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_distance_from_field is expected
     # End test_is_distance_from_field method
 
@@ -386,7 +386,7 @@ class TestQueryBufferDissolveNone:
             None, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._is_numeric_field is expected
     # End test_is_numeric_field method
 
@@ -408,7 +408,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.GEODESIC, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._unit_types == expected
     # End test_unit_types method
 
@@ -430,7 +430,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query.buffer_type == expected
     # End test_buffer_type method
 
@@ -452,7 +452,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=distance,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._build_distance_field() == expected
     # End test_build_distance_field method
 
@@ -464,7 +464,7 @@ class TestQueryBufferDissolveNone:
             None, None, distance=None,
             buffer_type=BufferTypeOption.PLANAR, fields=(),
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert query._get_target_shape_type() == ShapeType.multi_polygon
     # End test_get_target_shape_type method
 
@@ -478,7 +478,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         assert [f.name for f in query._get_unique_fields()] == [
             'ORIG_FID', 'FEATURE_ID', 'PART_ID', 'COUNTRY', 'ISO_CODE',
             'ISO_CC', 'ISO_SUB', 'ADMINTYPE', 'CONTINENT', 'LAND_TYPE',
@@ -495,7 +495,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=Meters(5000),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         sql = query.select
         assert 'SELECT fid, fid, FEATURE_ID, PART_ID, COUNTRY, ISO_CODE, ' in sql
     # End test_select method
@@ -510,7 +510,7 @@ class TestQueryBufferDissolveNone:
             source, None, distance=Field('NUM_DIST', data_type=FieldType.real),
             buffer_type=BufferTypeOption.PLANAR, fields=fields,
             side_option=SideOption.FULL, end_option=EndOption.SQUARE,
-            resolution=1, xy_tolerance=None)
+            resolution=1, xy_tolerance=None, where_clause='')
         sql = query.select_geometry
         assert 'SELECT geom "[WKBPolygon]", fid, NUM_DIST || ' in sql
     # End test_select_geometry method
@@ -527,11 +527,13 @@ class TestQueryMultipleBuffer:
         """
         source = buffering['mb_boxes_a']
         target = FeatureClass(mem_gpkg, 'mb_boxes_buffer_a')
+        kwargs = dict(overlapping=False, only_outside=False,
+                      resolution=32, xy_tolerance=None)
         query = QueryMultipleBuffer(
             source=source, target=target, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-            field_name='distance'
-        )
+            field_name='distance', where_clause='', **kwargs)
+
         queries, updates = zip(*query)
         assert len(queries) == 3
         assert len(updates) == 3
@@ -545,17 +547,21 @@ class TestQueryMultipleBuffer:
         """
         source = buffering['mb_boxes_a']
         target = FeatureClass(mem_gpkg, 'mb_boxes_buffer_a')
+        kwargs = dict(overlapping=False, only_outside=False,
+                      resolution=32, xy_tolerance=None, where_clause='')
         query = QueryMultipleBuffer(
             source=source, target=target, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-            field_name='distance'
-        )
+            field_name='distance', **kwargs)
         assert query._make_update_sql(Meters(10))
 
+        kwargs = dict(overlapping=False, only_outside=False,
+                      resolution=32, xy_tolerance=None, field_name=None,
+                      where_clause='')
         query = QueryMultipleBuffer(
             source=source, target=target, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-        )
+            **kwargs)
         assert not query._make_update_sql(Meters(10))
     # End test_make_update_sql method
 
@@ -581,11 +587,11 @@ class TestQueryMultipleBuffer:
         """
         source = buffering[fc_name]
         target = FeatureClass(mem_gpkg, 'buffer_a')
+        kwargs = dict(resolution=32, xy_tolerance=None, field_name=None)
         query = QueryMultipleBuffer(
             source=source, target=target, distance_unit=DistanceUnit.METERS,
             distances=distances, buffer_type=BufferTypeOption.GEODESIC,
-            overlapping=overlap, only_outside=only,
-        )
+            overlapping=overlap, only_outside=only, where_clause='', **kwargs)
         _, labels = query._distances_and_labels()
         assert labels == expected
     # End test_distances_and_labels method
@@ -599,11 +605,12 @@ class TestQueryMultipleBuffer:
         """
         source = buffering['mb_boxes_a']
         target = FeatureClass(mem_gpkg, 'mb_boxes_buffer_a')
+        kwargs = dict(overlapping=False, only_outside=False,
+                      resolution=32, xy_tolerance=None, field_name=None)
         query = QueryMultipleBuffer(
             source=source, target=target, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-            overlapping=overlap,
-        )
+            where_clause='', **kwargs)
         assert source.name in query.select
         assert 'geom "[WKBPolygon]"' in query.select_geometry
         assert target.name in query.insert
@@ -622,11 +629,12 @@ class TestQueryMultipleBuffer:
         Test get side option
         """
         source = buffering[fc_name]
+        kwargs = dict(overlapping=False, resolution=32,
+                      xy_tolerance=None, field_name=None)
         query = QueryMultipleBuffer(
             source=source, target=None, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-            only_outside=only,
-        )
+            only_outside=only, where_clause='', **kwargs)
         assert query._get_side_option(source, only) == option
     # End test_get_side_option method
 
@@ -641,11 +649,11 @@ class TestQueryMultipleBuffer:
         Test get unique fields
         """
         source = buffering['mb_boxes_a']
+        kwargs = dict(only_outside=False, resolution=32, xy_tolerance=None)
         query = QueryMultipleBuffer(
             source=source, target=None, distance_unit=DistanceUnit.METERS,
             distances=[10, 20, 30], buffer_type=BufferTypeOption.GEODESIC,
-            overlapping=overlap, field_name=field_name,
-        )
+            overlapping=overlap, field_name=field_name, where_clause='', **kwargs)
         fields = query._get_unique_fields()
         assert [f.name for f in fields] == expected
     # End test_get_unique_fields method
@@ -661,7 +669,8 @@ class TestQueryCreateThiessenPolygons:
         Test get target shape type
         """
         query = QueryCreateThiessenPolygons(
-            None, target=None, include_attributes=True, xy_tolerance=None)
+            None, target=None, include_attributes=True,
+            xy_tolerance=None, where_clause='')
         assert query._get_target_shape_type() == ShapeType.polygon
     # End test_get_target_shape_type method
 
@@ -678,7 +687,8 @@ class TestQueryCreateThiessenPolygons:
         """
         source = world_features['admin_a']
         query = QueryCreateThiessenPolygons(
-            source, target=None, include_attributes=include, xy_tolerance=None)
+            source, target=None, include_attributes=include,
+            xy_tolerance=None, where_clause='')
         fields = query._get_unique_fields()
         assert [f.name for f in fields] == names
     # End test_unique_fields method
@@ -692,7 +702,7 @@ class TestQueryCreateThiessenPolygons:
         with Swap(Setting.EXTENT, extent):
             query = QueryCreateThiessenPolygons(
                 source, target=None, include_attributes=False,
-                xy_tolerance=None)
+                xy_tolerance=None, where_clause='')
             assert query.extent.bounds == (-115.0, 50.0, -110.0, 55.0)
     # End test_extent_analysis method
 
@@ -703,7 +713,7 @@ class TestQueryCreateThiessenPolygons:
         source = world_features['admin_a']
         query = QueryCreateThiessenPolygons(
             source, target=None, include_attributes=False,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         assert approx(query.extent.bounds, abs=0.001) == (
             -197.9999, -98.6832, 197.9999, 92.3487)
     # End test_extent_source method
@@ -718,7 +728,8 @@ class TestQueryCreateThiessenPolygons:
         """
         source = world_features['admin_a']
         query = QueryCreateThiessenPolygons(
-            source, target=None, include_attributes=include, xy_tolerance=None)
+            source, target=None, include_attributes=include,
+            xy_tolerance=None, where_clause='')
         assert content in query.select
     # End test_select method
 
@@ -729,7 +740,7 @@ class TestQueryCreateThiessenPolygons:
         source = world_features['admin_a']
         query = QueryCreateThiessenPolygons(
             source, target=None, include_attributes=False,
-            xy_tolerance=None)
+            xy_tolerance=None, where_clause='')
         assert query.zm_config == (False, False, False)
     # End test_zm_config method
 # End TestQueryCreateThiessenPolygons class
@@ -745,7 +756,7 @@ class TestQueryNear:
         """
         query = QueryNear(None, operator=[], search_radius=None,
                           search_option=SearchRadiusOption.PLANAR,
-                          length_unit=LengthUnit.METERS)
+                          length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_field_names() == [
             'NEAR_FID', 'NEAR_DIST', 'NEAR_FC', 'NEAR_RANK',
             'FROM_X', 'FROM_Y', 'NEAR_X', 'NEAR_Y', 'NEAR_ANGLE']
@@ -757,7 +768,7 @@ class TestQueryNear:
         """
         query = QueryNear(None, operator=[], search_radius=None,
                           search_option=SearchRadiusOption.PLANAR,
-                          length_unit=LengthUnit.METERS)
+                          length_unit=LengthUnit.METERS, where_clause='')
         assert query._short_name == 'near'
     # End test_short_name method
 
@@ -770,7 +781,7 @@ class TestQueryNear:
         assert len(source.fields) == 10
         query = QueryNear(source, operator=[], search_radius=None,
                           search_option=SearchRadiusOption.PLANAR,
-                          length_unit=LengthUnit.METERS)
+                          length_unit=LengthUnit.METERS, where_clause='')
         query._prepare_source()
         assert len(source.fields) == 19
         query._prepare_source()
@@ -788,7 +799,8 @@ class TestQueryNear:
         Test is geodesic
         """
         query = QueryNear(ntdb_zm_small[name], operator=[], search_radius=None,
-                          search_option=option, length_unit=LengthUnit.METERS)
+                          search_option=option, length_unit=LengthUnit.METERS,
+                          where_clause='')
         assert query._is_geodesic is expected
     # End test_is_geodesic method
 
@@ -805,7 +817,8 @@ class TestQueryNear:
         source = ntdb_zm_small[name]
         crs = get_crs_from_source(source)
         query = QueryNear(source, operator=[], search_radius=None,
-                          search_option=option, length_unit=LengthUnit.METERS)
+                          search_option=option, length_unit=LengthUnit.METERS,
+                          where_clause='')
         assert (query._distance_crs == crs) is expected
     # End test_get_distance_crs method
     
@@ -818,7 +831,7 @@ class TestQueryNear:
         operator = [ntdb_zm_small[n] for n in names]
         query = QueryNear(source, operator=operator, search_radius=None,
                           search_option=SearchRadiusOption.PLANAR,
-                          length_unit=LengthUnit.METERS)
+                          length_unit=LengthUnit.METERS, where_clause='')
         assert query._overall_extent.crs == get_crs_from_source(source)
         assert approx(query._overall_extent.bounds, abs=1) == (
             -1277695.2, 1413780.2, -1236362.5, 1450714.0)
@@ -835,7 +848,7 @@ class TestQueryNear:
         source = ntdb_zm_small['transmission_lcc_l']
         query = QueryNear(source, operator=[], search_radius=None,
                           search_option=option,
-                          length_unit=LengthUnit.METERS)
+                          length_unit=LengthUnit.METERS, where_clause='')
         transformer = query._get_distance_transformer(source)
         assert (transformer is None) is sans_transformer
         geoms, fids, grps = query._get_source_data()
@@ -864,7 +877,8 @@ class TestQueryNear:
         """
         source = ntdb_zm_small[name]
         query = QueryNear(source, operator=[], search_radius=radius,
-                          search_option=option, length_unit=LengthUnit.METERS)
+                          search_option=option, length_unit=LengthUnit.METERS,
+                          where_clause='')
         assert approx(query._distance_radius, abs=0.1) == expected
     # End test_get_radius method
 
@@ -878,7 +892,7 @@ class TestQueryNear:
         query = QueryNear(
             source, operator=operator, search_radius=Kilometers(5),
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         distances = array([500, 1000, 1500, 2000], dtype=float)
         coords = array([[0, 0.1], [10, 11], [1, 1.2], [11, 12],
                         [2, 2.3], [20, 23], [3, 3.4], [30, 34]])
@@ -911,7 +925,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=closest_count, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_finder() == getattr(query, expected)
     # End test_get_finder method
 
@@ -928,7 +942,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         if not src_geoms or not op_geoms:
             with raises(TypeError):
                 query._get_query_indexes(src_geoms, op_geoms)
@@ -944,7 +958,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         names = [f.name for f in query._intermediate_fields]
         assert names == [
             'ORIG_FID', 'NEAR_FID', 'NEAR_DIST', 'NEAR_FC', 'NEAR_RANK',
@@ -958,7 +972,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         tbl, sql = query._configure_intermediate(mem_gpkg)
         assert tbl.name.startswith('tmp_gen_near_tab')
         assert '(ORIG_FID, NEAR_FID, NEAR_DIST, NEAR_FC, NEAR_RANK, ' in sql
@@ -971,7 +985,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_operator_fields() == [ORIG_FID]
     # End test_get_operator_fields method
 
@@ -982,7 +996,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_record_kwargs() == {}
     # End test_get_record_kwargs method
 
@@ -993,7 +1007,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._short_name == 'gen_near_tab'
     # End test_short_name method
 
@@ -1004,7 +1018,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._group_field is None
     # End test_group_field method
 
@@ -1015,7 +1029,7 @@ class TestQueryGenerateNearTable:
         query = QueryGenerateNearTable(
             None, None, None, closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         names = [f.name for f in query._get_unique_fields()]
         assert names == ['ORIG_FID', 'NEAR_FID', 'NEAR_DIST', 'NEAR_FC',
                          'NEAR_RANK', 'FROM_X', 'FROM_Y', 'NEAR_X', 'NEAR_Y',
@@ -1042,7 +1056,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=None, operator_field=None,
             closest_count=closest_count, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_finder() == getattr(query, expected)
     # End test_get_finder method
 
@@ -1061,7 +1075,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=None, operator_field=None,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         if not src_geoms or not op_geoms:
             with raises(TypeError):
                 query._get_query_indexes(src_geoms, op_geoms)
@@ -1079,7 +1093,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=None, operator_field=None,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         names = [f.name for f in query._intermediate_fields]
         assert names == [
             'ORIG_FID', 'NEAR_FID', 'NEAR_DIST', 'NEAR_FC', 'NEAR_RANK',
@@ -1099,7 +1113,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=field, operator_field=field,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         tbl, sql = query._configure_intermediate(mem_gpkg)
         assert tbl.name.startswith('tmp_gen_ori_dest_link')
         assert expected in sql
@@ -1118,7 +1132,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=field, operator_field=field,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_operator_fields() == expected
     # End test_get_operator_fields method
 
@@ -1131,7 +1145,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=None, operator_field=None,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._get_record_kwargs() == {INCLUDE_LINE: True}
     # End test_get_record_kwargs method
 
@@ -1144,7 +1158,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=None, operator_field=None,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert query._short_name == 'gen_ori_dest_link'
     # End test_short_name method
 
@@ -1161,7 +1175,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=field, operator_field=field,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         assert (query._group_field is None) is expected
     # End test_group_field method
 
@@ -1178,7 +1192,7 @@ class TestQueryGenerateOriginDestinationLinks:
             source_field=field, operator_field=field,
             closest_count=None, search_radius=None,
             search_option=SearchRadiusOption.PLANAR,
-            length_unit=LengthUnit.METERS)
+            length_unit=LengthUnit.METERS, where_clause='')
         names = [f.name for f in query._get_unique_fields()]
         assert names == expected
     # End test_get_unique_fields method

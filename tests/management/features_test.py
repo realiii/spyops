@@ -47,6 +47,19 @@ class TestMultiPartToSinglePart:
     """
     Test multipart to single-part
     """
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = ntdb_zm_small['transmission_10tm_ml']
+        target = FeatureClass(geopackage=mem_gpkg, name='transmission_ml_where')
+        result = multipart_to_singlepart(
+            source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids
+        assert set(ids) == {1}
+    # End test_where_clause method
+
     @mark.zm
     @mark.parametrize('fc_name, count', [
         ('structures_ma', 1452),
@@ -403,6 +416,20 @@ class TestAddXYCoordinates:
     """
     Test Add XY Coordinates
     """
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = ntdb_zm_small['transmission_p'].copy(
+            name='transmission_p_where', geopackage=mem_gpkg)
+        add_xy_coordinates(source, where_clause='OBJECTID = 1')
+        sql = f'SELECT OBJECTID, POINT_X FROM {source.escaped_name}'
+        with source.geopackage.connection as cin:
+            coordinates = cin.execute(sql).fetchall()
+        assert sum(x is not None for _, x in coordinates) == 1
+        assert next(x for fid, x in coordinates if fid == 1) is not None
+    # End test_where_clause method
+
     @mark.parametrize('fc_name, count', [
         ('hydro_a', 349),
         ('transmission_p', 11),
@@ -949,6 +976,19 @@ class TestCheckGeometry:
     """
     Test Check Geometry
     """
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = inputs['repeat_xy_a']
+        target = Table(mem_gpkg, name='repeat_xy_where')
+        result = check_geometry(
+            source, target, check_options=GeometryCheck.REPEATED_XY,
+            where_clause='FID = 6')
+        assert result.select(('ORIG_FID', 'REASON')).fetchall() == [
+            (6, 'REPEATED_XY')]
+    # End test_where_clause method
+
     def test_polygon_repeat_xy(self, inputs, mem_gpkg):
         """
         Test Polygon geometry, avoid reporting repeated start end
@@ -1151,6 +1191,18 @@ class TestRepairGeometry:
     """
     Test Repair Geometry
     """
+    def test_where_clause(self, check_repair, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = check_repair['point_p'].copy(
+            name='point_repair_where', geopackage=mem_gpkg)
+        repair_geometry(source, drop_empty=True, where_clause='FID = 2')
+        geometries = [geom for geom, in source.select().fetchall()]
+        assert len(source) == 13
+        assert sum(geom.is_empty for geom in geometries) == 3
+    # End test_where_clause method
+
     @mark.parametrize('fc_name, pre_count, post_count, expected_reasons', [
         ('point_p', 4, 4, ['Empty Point'] * 4),
         ('linestring_l', 1, 5, [
@@ -1225,6 +1277,18 @@ class TestXYTableToPoint:
     """
     Test XY Table to Point
     """
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = inputs['xyzm_table']
+        target = FeatureClass(geopackage=mem_gpkg, name='xy_points_where')
+        result = xy_table_to_point(
+            source, target=target, coordinate_system=CRS(4617),
+            x_field=POINT_X, y_field=POINT_Y, where_clause='FID <= 2')
+        assert len(result) == 2
+    # End test_where_clause method
+
     @mark.parametrize('fields', [
         (POINT_X, POINT_Y, None, None),
         (POINT_X, POINT_Y, POINT_Z, None),
@@ -1287,6 +1351,25 @@ class TestXYTableToLine:
     """
     Test XY Table to Line
     """
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = inputs['transmission_xy_4617']
+        target = FeatureClass(geopackage=mem_gpkg, name='xy_lines_where')
+        fields = (
+            Field('START_X', data_type=FieldType.real),
+            Field('START_Y', data_type=FieldType.real),
+            Field('END_X', data_type=FieldType.real),
+            Field('END_Y', data_type=FieldType.real))
+        result = xy_to_line(
+            source, target=target, coordinate_system=CRS(4617),
+            start_x_field=fields[0], start_y_field=fields[1],
+            end_x_field=fields[2], end_y_field=fields[3],
+            line_type=LineTypeOption.PLANAR, where_clause='FID <= 2')
+        assert len(result) == 2
+    # End test_where_clause method
+
     @mark.parametrize('name, point_count, crs, count', [
         ('transmission_xy_4617', 0, CRS(4617), 66),
         ('transmission_xy_102179', 0, CRS('ESRI:102179'), 66),
@@ -1341,6 +1424,18 @@ class TestFeatureEnvelopeToPolygon:
     """
     Test feature envelope to polygon
     """
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_envelope_where')
+        result = feature_envelope_to_polygon(
+            source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids == [1]
+    # End test_where_clause method
+
     @mark.parametrize('name', [
         'hydro_a',
         'hydro_m_a',
@@ -1787,6 +1882,17 @@ class TestMinimumBoundingGeometry:
                 geometry_type=geometry_type, group_option=GroupOption.NONE)
             assert len(result)
     # End test_none_line method
+
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_mbg_where')
+        result = minimum_bounding_geometry(
+            source, target=target, where_clause='FID <= 2')
+        assert len(result) == 2
+    # End test_where_clause method
 # End TestMinimumBoundingGeometry class
 
 
@@ -1794,6 +1900,17 @@ class TestFeatureToPoint:
     """
     Test Feature to Point
     """
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_point_where')
+        result = feature_to_point(source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids == [1]
+    # End test_where_clause method
+
     @mark.parametrize('fc_name, inside, extent', [
         ('hydro_lcc_a', True, (-1262742.5, 1432286.75, -1254244.125, 1440948.0)),
         ('hydro_lcc_zm_a', True, (-1262742.5, 1432286.75, -1254244.125, 1440948.0)),
@@ -1889,6 +2006,19 @@ class TestFeatureVerticesToPoints:
     """
     Test Feature Vertices to Points
     """
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = ntdb_zm_small['transmission_10tm_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='transmission_vertices_where')
+        result = feature_vertices_to_points(
+            source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids
+        assert set(ids) == {1}
+    # End test_where_clause method
+
     @mark.zm
     @mark.parametrize('fc_name, expected', [
         ('hydro_6654_a', 11397),
@@ -2083,6 +2213,18 @@ class TestSplitLineAtVertices:
     """
     Test Split Line At Vertices
     """
+    def test_where_clause(self, ntdb_zm_small, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = ntdb_zm_small['transmission_10tm_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='transmission_split_where')
+        result = split_line_at_vertices(source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids
+        assert set(ids) == {1}
+    # End test_where_clause method
+
     @mark.zm
     @mark.parametrize('fc_name, expected', [
         ('hydro_6654_a', 10968),
@@ -2126,6 +2268,18 @@ class TestPolygonToLine:
     """
     Test Polygon To Line
     """
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['admin_a']
+        target = FeatureClass(geopackage=mem_gpkg, name='admin_lines_where')
+        result = polygon_to_line(source, target, where_clause='FID = 1')
+        ids = [fid for _, fid in result.select([ORIG_FID]).fetchall()]
+        assert ids
+        assert set(ids) == {1}
+    # End test_where_clause method
+
     @mark.zm
     @mark.parametrize('fc_name, expected', [
         ('hydro_6654_a', 429),
@@ -2385,6 +2539,18 @@ class TestPointsToLine:
         assert fc.spatial_reference_system.srs_id == code
         assert fc.shape_type == ShapeType.linestring
     # End test_start_end method
+
+    def test_where_clause(self, inputs, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = inputs['river_p']
+        target = FeatureClass(geopackage=mem_gpkg, name='river_l_where')
+        result = points_to_line(
+            source, target=target, group_fields=('NAME', 'SYSTEM'),
+            where_clause='FID <= 2')
+        assert len(result) == 1
+    # End test_where_clause method
 # End TestPointsToLine class
 
 
@@ -2543,6 +2709,18 @@ class TestUnsplitLine:
             assert result.has_z == zm.z_enabled
             assert result.has_m == zm.m_enabled
     # End test_output_crs method
+
+    def test_where_clause(self, world_features, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = world_features['roads_l']
+        target = FeatureClass(geopackage=mem_gpkg, name='roads_l_where')
+        result = unsplit_line(
+            source, target=target, group_fields=('ISO_CC',),
+            where_clause='FID = 1')
+        assert len(result) == 1
+    # End test_where_clause method
 # End TestUnsplitLine class
 
 
