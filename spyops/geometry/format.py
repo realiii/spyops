@@ -6,7 +6,7 @@ Geometry Format Conversion
 from typing import Callable, Optional, TYPE_CHECKING
 
 from fudgeo.enumeration import OnInvalid
-from shapely import force_2d, force_3d, from_wkb
+from shapely import force_2d, from_wkb
 
 from spyops.environment import ANALYSIS_SETTINGS
 from spyops.geometry.enumeration import DimensionOption
@@ -54,8 +54,6 @@ def to_shapely(features: list[tuple], *, transformer: Callable | None,
         transformer, features=features, geoms=geoms)
     if option == DimensionOption.TWO_D:
         geoms = force_2d(geoms)
-    elif option == DimensionOption.THREE_D:
-        geoms = force_3d(geoms)
     return features, geoms
 # End to_shapely function
 

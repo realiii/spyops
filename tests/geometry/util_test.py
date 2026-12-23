@@ -62,7 +62,6 @@ def test_get_geoms_iter(geom, expected_count, expected_type):
 ])
 @mark.parametrize('option', [
     DimensionOption.TWO_D,
-    DimensionOption.THREE_D,
     DimensionOption.SAME,
 ])
 def test_to_shapely(features, expected_count, expected_type, option):
