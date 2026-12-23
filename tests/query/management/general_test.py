@@ -102,7 +102,8 @@ class TestQuerySortTable:
         Test get unique fields
         """
         source = inputs['xyzm_table']
-        query = QuerySortTable(source, target=None, sort_fields=[])
+        query = QuerySortTable(
+            source, target=None, sort_fields=[], where_clause='')
         assert [f.name for f in query._get_unique_fields()] == [
             'ORIG_FID', 'FEATURE_ID', 'PART_ID', 'ENTITY', 'ENTITY_NAME',
             'VALDATE', 'PROVIDER', 'DATANAME', 'ACCURACY', 'FILE_NAME', 'CODE',
@@ -114,7 +115,8 @@ class TestQuerySortTable:
         Test select sans sorting fields
         """
         source = inputs['xyzm_table']
-        query = QuerySortTable(source, target=None, sort_fields=[])
+        query = QuerySortTable(
+            source, target=None, sort_fields=[], where_clause='')
         sql = query.select
         assert 'ORDER BY' not in sql
         assert sql.strip().startswith(
@@ -128,7 +130,8 @@ class TestQuerySortTable:
         source = inputs['xyzm_table']
         fld = Field('FEATURE_ID', data_type=FieldType.integer)
         fields = Descending(fld), Ascending(POINT_X)
-        query = QuerySortTable(source, target=None, sort_fields=fields)
+        query = QuerySortTable(
+            source, target=None, sort_fields=fields, where_clause='')
         sql = query.select
         assert 'ORDER BY' in sql
         assert 'FEATURE_ID DESC, POINT_X ASC' in sql
@@ -142,7 +145,8 @@ class TestQuerySortTable:
         """
         source = inputs['xyzm_table']
         target = Table(geopackage=mem_gpkg, name='sorted_table')
-        query = QuerySortTable(source, target=target, sort_fields=[])
+        query = QuerySortTable(
+            source, target=target, sort_fields=[], where_clause='')
         sql = query.insert
         assert 'INTO sorted_table(ORIG_FID, FEATURE_ID, PART_ID' in sql
     # End test_insert method
@@ -160,7 +164,7 @@ class TestQuerySortFeatureClass:
         source = inputs['river_p']
         query = QuerySortFeatureClass(
             source, target=None, sort_fields=[],
-            spatial_sort_option=SpatialSortOption.NONE)
+            spatial_sort_option=SpatialSortOption.NONE, where_clause='')
         assert [f.name for f in query._get_unique_fields()] == [
             'ORIG_FID', 'NAME', 'SYSTEM', 'vertex_index', 'vertex_part',
             'vertex_part_index', 'distance', 'angle']
@@ -173,7 +177,7 @@ class TestQuerySortFeatureClass:
         source = inputs['river_p']
         query = QuerySortFeatureClass(
             source, target=None, sort_fields=[],
-            spatial_sort_option=SpatialSortOption.NONE)
+            spatial_sort_option=SpatialSortOption.NONE, where_clause='')
         sql = query.select
         assert 'ORDER BY' not in sql
         assert sql.strip().startswith(
@@ -188,7 +192,7 @@ class TestQuerySortFeatureClass:
         with Swap(Setting.EXTENT, Extent.from_bounds(-180, 0, 0, 90, crs=WGS84)):
             query = QuerySortFeatureClass(
                 source, target=None, sort_fields=[],
-                spatial_sort_option=SpatialSortOption.NONE)
+                spatial_sort_option=SpatialSortOption.NONE, where_clause='')
             sql = query.select
             assert 'ORDER BY' not in sql
             assert sql.strip().startswith(
@@ -203,7 +207,8 @@ class TestQuerySortFeatureClass:
         source = inputs['river_p']
         query = QuerySortFeatureClass(
             source, target=None, sort_fields=[],
-            spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING)
+            spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING,
+            where_clause='')
         sql = query.select
         assert 'A.*' in sql
         assert 'ORDER BY' in sql
@@ -222,7 +227,8 @@ class TestQuerySortFeatureClass:
         with Swap(Setting.EXTENT, Extent.from_bounds(-180, 0, 0, 90, crs=WGS84)):
             query = QuerySortFeatureClass(
                 source, target=None, sort_fields=[],
-                spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING)
+                spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING,
+                where_clause='')
             sql = query.select
             assert 'A.*' in sql
             assert 'ORDER BY' in sql
@@ -243,7 +249,7 @@ class TestQuerySortFeatureClass:
                   Ascending(Field('vertex_index', data_type=FieldType.integer)))
         query = QuerySortFeatureClass(
             source, target=None, sort_fields=fields,
-            spatial_sort_option=SpatialSortOption.NONE)
+            spatial_sort_option=SpatialSortOption.NONE, where_clause='')
         sql = query.select
         assert 'ORDER BY' in sql
         assert 'NAME DESC, vertex_index ASC' in sql
@@ -260,7 +266,8 @@ class TestQuerySortFeatureClass:
                   Ascending(Field('vertex_index', data_type=FieldType.integer)))
         query = QuerySortFeatureClass(
             source, target=None, sort_fields=fields,
-            spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING)
+            spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING,
+            where_clause='')
         sql = query.select
         assert 'A.*' in sql
         assert 'ORDER BY' in sql
@@ -281,7 +288,8 @@ class TestQuerySortFeatureClass:
         with Swap(Setting.EXTENT, Extent.from_bounds(-180, 0, 0, 90, crs=WGS84)):
             query = QuerySortFeatureClass(
                 source, target=None, sort_fields=fields,
-                spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING)
+                spatial_sort_option=SpatialSortOption.UPPER_RIGHT_ASCENDING,
+                where_clause='')
             sql = query.select
             assert 'A.*' in sql
             assert 'ORDER BY' in sql
@@ -301,7 +309,7 @@ class TestQuerySortFeatureClass:
         target = FeatureClass(geopackage=mem_gpkg, name='sorted_fc')
         query = QuerySortFeatureClass(
             source, target=target, sort_fields=[],
-            spatial_sort_option=SpatialSortOption.NONE)
+            spatial_sort_option=SpatialSortOption.NONE, where_clause='')
         sql = query.insert
         assert 'INTO sorted_fc(SHAPE, ORIG_FID, NAME, SYSTEM' in sql
     # End test_insert method

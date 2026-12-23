@@ -230,6 +230,16 @@ class TestDeleteIdentical:
         assert len(source) == post_count
     # End test_2d method
 
+    def test_where_clause(self, identical, mem_gpkg):
+        """
+        Test where clause
+        """
+        source = identical['point_p'].copy('point_p', geopackage=mem_gpkg)
+        delete_identical(source, fields=[REASON], include_geometry=True,
+                         where_clause='fid <= 5')
+        assert len(source) == 18
+    # End test_where_clause method
+
     @mark.parametrize('include, count', [
         (True, 382),
         (False, 9),
@@ -285,6 +295,17 @@ class TestSort:
         assert cursor.fetchone() == (orig_fid,)
     # End test_table method
 
+    def test_table_where_clause(self, inputs, mem_gpkg):
+        """
+        Test table where clause
+        """
+        source = inputs['xyzm_table']
+        target = Table(mem_gpkg, name='xyzm_table_sort')
+        tbl = sort(source, target, sort_fields=[], where_clause='fid <= 5')
+        orig_fids = tbl.select([ORIG_FID]).fetchall()
+        assert {fid for fid, in orig_fids} == {1, 2, 3, 4, 5}
+    # End test_table_where_clause method
+
     @mark.parametrize('sorts, spatial_order, orig_fid', [
         ([], SpatialSortOption.NONE, 1),
         (Ascending('NAME'), SpatialSortOption.NONE, 16424),
@@ -305,6 +326,18 @@ class TestSort:
         cursor = fc.select([ORIG_FID], include_geometry=False, limit=1)
         assert cursor.fetchone() == (orig_fid,)
     # End test_feature_class method
+
+    def test_feature_class_where_clause(self, inputs, mem_gpkg):
+        """
+        Test feature class where clause
+        """
+        source = inputs['river_p']
+        target = FeatureClass(mem_gpkg, name='river_p_sort')
+        fc = sort(source, target, sort_fields=[],
+                  where_clause='fid <= 5')
+        orig_fids = fc.select([ORIG_FID], include_geometry=False).fetchall()
+        assert {fid for fid, in orig_fids} == {1, 2, 3, 4, 5}
+    # End test_feature_class_where_clause method
 
     @mark.parametrize('sorts, spatial_order, orig_fid', [
         ([], SpatialSortOption.NONE, 1),

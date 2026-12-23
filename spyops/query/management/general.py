@@ -156,7 +156,7 @@ class BaseQueryIdenticalTable(IdenticalMixin, AbstractElementGroupQuery):
     Base Query Identical for Table
     """
     def __init__(self, source: 'Table', fields: FIELDS,
-                 where_clause: str = EMPTY, **kwargs) -> None:
+                 where_clause: str, **kwargs) -> None:
         """
         Initialize the BaseQueryIdenticalTable class
         """
@@ -291,12 +291,14 @@ class QuerySortTable(BaseQuerySelectOrderBy):
     Query Sort Table
     """
     def __init__(self, source: 'Table', target: 'Table',
-                 sort_fields: SORT_FIELDS, **kwargs) -> None:
+                 sort_fields: SORT_FIELDS, where_clause: str,
+                 **kwargs) -> None:
         """
         Initialize the QuerySortTable class
         """
         # noinspection bad-argument-type
-        super().__init__(source=source, target=target, sort_fields=sort_fields)
+        super().__init__(source=source, target=target, sort_fields=sort_fields,
+                         where_clause=where_clause)
     # End init built-in
 
     def _get_unique_fields(self) -> FIELDS:
@@ -343,12 +345,14 @@ class QuerySortFeatureClass(QuerySortTable):
     """
     def __init__(self, source: 'FeatureClass', target: 'FeatureClass',
                  sort_fields: SORT_FIELDS,
-                 spatial_sort_option: SpatialSortOption) -> None:
+                 spatial_sort_option: SpatialSortOption,
+                 where_clause: str) -> None:
         """
         Initialize the QuerySortFeatureClass class
         """
         # noinspection bad-argument-type
-        super().__init__(source=source, target=target, sort_fields=sort_fields)
+        super().__init__(source=source, target=target, sort_fields=sort_fields,
+                         where_clause=where_clause)
         self._spatial_sort_option: SpatialSortOption = spatial_sort_option
     # End init built-in
 
