@@ -43,7 +43,8 @@ class SplitByAttributesMixin:
         return f'WHERE {where_clause}'
     # End _group_where_clause method
 
-    def _build_spatial_rank(self, element: 'ELEMENT') -> str:
+    def _build_spatial_rank(self, element: 'ELEMENT',
+                            where_clause: str = EMPTY) -> str:
         """
         Build Spatial Rank
         """
