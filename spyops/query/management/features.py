@@ -1096,6 +1096,7 @@ class QueryMinimumBoundingGeometryAll(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(1) AS CNT
@@ -1216,6 +1217,7 @@ class QueryMinimumBoundingGeometryNone(AbstractQueryMinimumBoundingGeometry):
         """
         elm = self.source
         where_clause = self._group_where_clause(elm)
+        # noinspection bad-context-manager
         with elm.geopackage.connection as cin:
             cursor = cin.execute(f"""
                 SELECT COUNT(1) AS CNT
