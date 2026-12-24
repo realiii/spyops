@@ -382,14 +382,14 @@ class QuerySummarizeWithinFeatureClass(BaseQuerySelect):
         while records := cursor.fetchmany(FETCH_SIZE):
             orig_fids, *_ = zip(*records)
             visited.update(orig_fids)
-            geoms = geometries[isin(orig_fids, fids)]
+            geoms = geometries[isin(fids, orig_fids)]
             yield [(g, *rec) for g, rec in zip(geoms, records)]
         if not self._keep_all:
             return
         if not (missing := set(fids) - visited):
             return
         missing = sorted(missing)
-        geoms = geometries[isin(missing, fids)]
+        geoms = geometries[isin(fids, missing)]
         empty = (None,) * (len(cursor.description) - 1)
         yield [(g, fid, *empty) for g, fid in zip(geoms, missing)]
     # End build_features method

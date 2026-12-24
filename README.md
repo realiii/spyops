@@ -58,6 +58,8 @@ MIT
 - added `eliminate_polygon_part` (Management - Generalization)
 - added `eliminate` (Management - Generalization)
 - added `feature_to_3d_by_attribute` (3D - Conversion)
+- fix geometry looking issue in `summarize_within`
+- fix `LeastCommon` and `MostCommon` when working on non-numeric fields
 
 ### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)
