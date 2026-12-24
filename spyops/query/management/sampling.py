@@ -20,15 +20,16 @@ from spyops.geometry.distance import (
     interpolate_transects, make_lines, make_points, make_rectangles)
 from spyops.geometry.format import to_shapely
 from spyops.geometry.util import get_coords_and_slices, get_geoms
-from spyops.query.base import AbstractSourceQuery
-from spyops.query.mixin import UnitTypeMixin
-from spyops.shared.constant import SEMI, SKIP_FILE_PREFIXES
-from spyops.shared.enumeration import DistanceTypeOption
+from spyops.query.base import AbstractFeatureClassQuery, AbstractSourceQuery
+from spyops.query.mixin import IntermediateTableContextMixin, UnitTypeMixin
+from spyops.shared.constant import EMPTY, SEMI, SKIP_FILE_PREFIXES
+from spyops.shared.enumeration import DistanceTypeOption, SubsetSizeOption
 from spyops.shared.exception import DistanceCalculationWarning, UnitParseWarning
 from spyops.shared.field import (
     ALONG, BEGIN_ALONG, END_ALONG, NEXT_NUM, ORIENTATION, ORIG_FID, PREV_NUM,
     SEQ_NUM, get_geometry_column_name, make_field_names)
 from spyops.shared.hint import FIELDS, PLACEMENT, UNIT
+from spyops.shared.sql import IN, NOT_IN
 from spyops.shared.util import nada, safe_float
 from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
 from spyops.unit.util import get_unit_name, unit_factory
@@ -686,6 +687,124 @@ class QueryGenerateRectanglesAlongLinesField(
     Query for Generate Rectangles Along Lines using Field Placement
     """
 # End QueryGenerateRectanglesAlongLinesField class
+
+
+class QuerySubsetFeatures(IntermediateTableContextMixin,
+                          AbstractFeatureClassQuery):
+    """
+    Query Subset Features
+    """
+    def __init__(self, source: 'FeatureClass', size: float,
+                 size_option: SubsetSizeOption,
+                 where_clause: str = '') -> None:
+        """
+        Initialize the QuerySubsetFeatures class
+        """
+        super().__init__(source, where_clause=where_clause)
+        self._size: float = size
+        self._size_option: SubsetSizeOption = size_option
+    # End init built-in
+
+    @property
+    def _short_name(self) -> str:
+        """
+        Short Name
+        """
+        return 'subset_features'
+    # End _short_name property
+
+    def _prepare_source(self) -> None:
+        """
+        Source Preparation Steps
+        """
+        pass
+    # End _prepare_source method
+
+    @property
+    def _intermediate_fields(self) -> FIELDS:
+        """
+        Intermediate Fields
+        """
+        # noinspection bad-return
+        return [self.source.primary_key_field]
+    # End _intermediate_fields property
+
+    @property
+    def subset_count(self) -> int:
+        """
+        Subset Count
+        """
+        # noinspection bad-context-manager
+        with self.source.geopackage.connection as cin:
+            cursor = cin.execute(f"""
+                SELECT COUNT(1) as CNT
+                FROM {self.source.escaped_name}
+                WHERE {self._get_where_clause()}
+            """)
+            count, = cursor.fetchone()
+        size = abs(self._size)
+        if self._size_option == SubsetSizeOption.ABSOLUTE:
+            return min(int(size), count)
+        return max(1, min(int(count * size / 100), count))
+    # End subset_count property
+
+    @property
+    def select(self) -> str:
+        """
+        Select Random Primary Keys
+        """
+        # noinspection unresolved-references
+        return f"""
+            SELECT {self.source.primary_key_field.escaped_name}
+            FROM {self.source.escaped_name}
+            WHERE {self._get_where_clause()}
+            ORDER BY RANDOM()
+            LIMIT {self.subset_count}
+        """
+    # End select property
+
+    @property
+    def insert(self) -> str:
+        """
+        Populate the Intermediate Table with Random Primary Keys
+        """
+        # noinspection unresolved-references
+        name = self.source.primary_key_field.escaped_name
+        return f"""
+            INSERT INTO {self._intermediate_table} ({name})
+            {self.select}
+        """
+    # End insert property
+
+    @property
+    def training_where_clause(self) -> str:
+        """
+        Training Where Clause
+        """
+        return self._make_subset_where_clause(IN)
+    # End training_where_clause property
+
+    @property
+    def testing_where_clause(self) -> str:
+        """
+        Testing Where Clause
+        """
+        return self._make_subset_where_clause(NOT_IN)
+    # End testing_where_clause property
+
+    def _make_subset_where_clause(self, operator: str) -> str:
+        """
+        Make Subset Where Clause
+        """
+        # noinspection unresolved-references
+        name = self.source.primary_key_field.escaped_name
+        table_name = self._intermediate_table
+        subset_clause = f'{name} {operator} (SELECT {name} FROM {table_name})'
+        if where_clause := (self._where_clause or EMPTY).strip():
+            return f'({where_clause}) AND ({subset_clause})'
+        return subset_clause
+    # End _make_subset_where_clause method
+# End QuerySubsetFeatures class
 
 
 if __name__ == '__main__':  # pragma: no cover
