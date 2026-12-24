@@ -25,6 +25,7 @@ MIT
 
 
 ## Capabilities
+- [3D - Conversion](https://github.com/realiii/spyops/wiki/3D#conversion) (wip)
 - [3D - Features](https://github.com/realiii/spyops/wiki/3D#features)
 - [Analysis - Extract](https://github.com/realiii/spyops/wiki/Analysis#extract)
 - [Analysis - Overlay](https://github.com/realiii/spyops/wiki/Analysis#overlay)
@@ -56,6 +57,7 @@ MIT
 - added `table_to_ellipse` (Management - Features)
 - added `eliminate_polygon_part` (Management - Generalization)
 - added `eliminate` (Management - Generalization)
+- added `feature_to_3d_by_attribute` (3D - Conversion)
 
 ### v0.3.0
 - added `generate_points_along_lines` (Management - Sampling)

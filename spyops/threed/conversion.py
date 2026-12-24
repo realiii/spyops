@@ -25,6 +25,11 @@ if TYPE_CHECKING:  # pragma: no cover
     from fudgeo import FeatureClass
 
 
+__all__ = [
+    'feature_to_3d_by_attribute',
+]
+
+
 @validate_result()
 @validate_source_feature_class()
 @validate_target_feature_class()
