@@ -8,9 +8,12 @@ from functools import cached_property, partial
 from operator import itemgetter
 from typing import Callable, TYPE_CHECKING
 
-from spyops.environment.core import ZMConfig, zm_config
+from fudgeo.enumeration import ShapeType
+
+from spyops.environment.core import HasZM, ZMConfig, zm_config
 from spyops.geometry.zassign import GEOMETRY_ASSIGN_Z
 from spyops.query.base import BaseQuerySelect
+from spyops.shared.element import create_feature_class
 from spyops.shared.field import add_orig_fid
 from spyops.shared.hint import FIELDS
 
@@ -38,6 +41,19 @@ class QueryFeatureTo3DByAttribute(BaseQuerySelect):
         """
         return add_orig_fid(self.source)
     # End _get_unique_fields method
+
+    def _create_feature_class(self, shape_type: ShapeType,
+                              has_zm: HasZM) -> 'FeatureClass':
+        """
+        Create Feature Class with the configured output dimensions
+        """
+        # noinspection bad-argument-type
+        return create_feature_class(
+            geopackage=self._target.geopackage, name=self._target.name,
+            shape_type=shape_type, fields=self._get_unique_fields(),
+            srs=self.spatial_reference_system, override_zm=True,
+            z_enabled=has_zm.has_z, m_enabled=has_zm.has_m)
+    # End _create_feature_class method
 
     @property
     def select(self) -> str:
@@ -74,6 +90,14 @@ class QueryFeatureTo3DByAttribute(BaseQuerySelect):
             is_different=diff_z or diff_m, z_enabled=True,
             m_enabled=zm.m_enabled)
     # End zm_config property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        return HasZM(has_z=True, has_m=self.zm_config.m_enabled)
+    # End _has_zm property
 
     @property
     def assigner(self) -> Callable:
