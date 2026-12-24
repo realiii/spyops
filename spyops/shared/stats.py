@@ -229,7 +229,7 @@ def least_common(values: list) -> float | None:
     Calculate Least Common, ignoring Null values and non-finite values.
     If a non-number is encountered, the result is None.
     """
-    return _calculate_stat(_least, values)
+    return _least(values)
 # End least_common function
 
 
@@ -238,7 +238,7 @@ def most_common(values: list) -> float | None:
     Calculate Most Common, ignoring Null values and non-finite values.
     If a non-number is encountered, the result is None.
     """
-    return _calculate_stat(_most, values)
+    return _most(values)
 # End most_common function
 
 
