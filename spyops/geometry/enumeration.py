@@ -13,7 +13,6 @@ class DimensionOption(StrEnum):
     """
     SAME = auto()
     TWO_D = auto()
-    THREE_D = auto()
 # End DimensionOption class
 
 

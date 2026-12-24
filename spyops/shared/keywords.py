@@ -125,6 +125,7 @@ FIELD_MATCH_OPTION: str = 'field_match_option'
 FIELD_COMPARE_OPTION: str = 'field_compare_option'
 PATH_OPTION: str = 'path_option'
 MERGE_OPTION: str = 'merge_option'
+HEIGHT_FIELD: str = 'height_field'
 
 
 if __name__ == '__main__':  # pragma: no cover
