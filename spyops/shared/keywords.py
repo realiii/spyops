@@ -49,6 +49,8 @@ SOURCE: str = 'source'
 LABEL: str = 'label'
 OPERATOR: str = 'operator'
 TARGET: str = 'target'
+TARGET_TRAINING: str = 'target_training'
+TARGET_TESTING: str = 'target_testing'
 GEOPACKAGE: str = 'geopackage'
 GROUP_FIELDS: str = 'group_fields'
 CLASS_FIELDS: str = 'class_fields'
@@ -126,6 +128,8 @@ FIELD_COMPARE_OPTION: str = 'field_compare_option'
 PATH_OPTION: str = 'path_option'
 MERGE_OPTION: str = 'merge_option'
 HEIGHT_FIELD: str = 'height_field'
+SIZE: str = 'size'
+SIZE_OPTION: str = 'size_option'
 
 
 if __name__ == '__main__':  # pragma: no cover
