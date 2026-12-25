@@ -1023,6 +1023,22 @@ class TestGenerateRectanglesAlongLines:
             assert len(result) == count
     # End test_percentage method
 
+    def test_spatial_sort_option(self, mem_gpkg, along_field):
+        """
+        Test spatial sort option
+        """
+        source = along_field['transmission_6654_l']
+        target = FeatureClass(mem_gpkg, name='spatially_sorted_rectangles')
+        result = generate_rectangles_along_lines(
+            source=source, target=target, placement=25,
+            placement_option=PlacementOption.PERCENTAGE,
+            spatial_sort_option=SpatialSortOption.UPPER_LEFT_ASCENDING,
+            where_clause=f'{source.primary_key_field.name} <= 10',
+            length=Meters(123), width=Feet(123))
+        assert len(result) == 27
+        assert result.shape_type == ShapeType.polygon
+    # End test_spatial_sort_option method
+
     @mark.parametrize('name, linear_count, dd_count', [
         ('transmission_m_l', 148, 162),
         ('transmission_zm_l', 148, 162),

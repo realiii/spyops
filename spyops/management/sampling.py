@@ -186,7 +186,8 @@ def generate_rectangles_along_lines(
                 scratch_target = FeatureClass(scratch, name=target.name)
                 query = QuerySortFeatureClass(
                     source=source, target=scratch_target, sort_fields=[],
-                    spatial_sort_option=spatial_sort_option)
+                    spatial_sort_option=spatial_sort_option,
+                    where_clause=where_clause)
                 source = etl_source(query)
                 kwargs[SOURCE] = source
                 query = cls(**kwargs)
