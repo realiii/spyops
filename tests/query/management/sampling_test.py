@@ -9,7 +9,7 @@ from warnings import catch_warnings, simplefilter
 from fudgeo import FeatureClass, Field
 from fudgeo.enumeration import FieldType, ShapeType
 from numpy import cumsum, isfinite
-from pytest import mark, approx
+from pytest import approx, mark, raises
 from shapely.geometry.linestring import LineString
 from shapely.geometry.multilinestring import MultiLineString
 from shapely.geometry.multipolygon import MultiPolygon
@@ -30,8 +30,8 @@ from spyops.query.management.sampling import (
     QueryGenerateRectanglesAlongLinesPercentage,
     QueryGenerateTransectsAlongLinesDistance,
     QueryGenerateTransectsAlongLinesField,
-    QueryGenerateTransectsAlongLinesPercentage)
-from spyops.shared.enumeration import DistanceTypeOption
+    QueryGenerateTransectsAlongLinesPercentage, QuerySubsetFeatures)
+from spyops.shared.enumeration import DistanceTypeOption, SubsetSizeOption
 from spyops.shared.exception import DistanceCalculationWarning
 
 
@@ -3068,6 +3068,114 @@ class TestQueryGenerateRectanglesAlongLinesField:
             assert approx(begins, abs=2) == [s * 272 for s in expected_seqs]
     # End test_generate_features_geographic_dd method
 # End TestQueryGenerateRectanglesAlongLinesField class
+
+
+class TestQuerySubsetFeatures:
+    """
+    Test Query Subset Features
+    """
+    def test_short_name_and_intermediate_fields(self, along_field):
+        """
+        Test intermediate table metadata.
+        """
+        source = along_field['transmission_m_l']
+        query = QuerySubsetFeatures(
+            source, size=7, size_option=SubsetSizeOption.ABSOLUTE)
+        assert query._short_name == 'subset_features'
+        assert query._intermediate_fields == [source.primary_key_field]
+    # End test_short_name_and_intermediate_fields method
+
+    def test_subset_count_absolute(self, along_field):
+        """Test absolute subset count."""
+        source = along_field['transmission_m_l']
+        query = QuerySubsetFeatures(
+            source, size=7, size_option=SubsetSizeOption.ABSOLUTE)
+        assert query.subset_count == 7
+    # End test_subset_count_absolute method
+
+    def test_subset_count_absolute_is_limited_to_source_count(self, along_field):
+        """
+        Test absolute subset count does not exceed the source count.
+        """
+        source = along_field['transmission_m_l']
+        query = QuerySubsetFeatures(
+            source, size=len(source) + 1,
+            size_option=SubsetSizeOption.ABSOLUTE)
+        assert query.subset_count == len(source)
+    # End test_subset_count_absolute_is_limited_to_source_count method
+
+    def test_subset_count_percentage(self, along_field):
+        """Test percentage subset count."""
+        source = along_field['transmission_m_l']
+        query = QuerySubsetFeatures(
+            source, size=20, size_option=SubsetSizeOption.PERCENTAGE)
+        assert query.subset_count == len(source) // 5
+    # End test_subset_count_percentage method
+
+    def test_subset_count_percentage_minimum_and_full_size(self, along_field):
+        """
+        Test percentage subset count minimum and maximum boundaries.
+        """
+        source = along_field['transmission_m_l']
+        minimum = QuerySubsetFeatures(
+            source, size=1, size_option=SubsetSizeOption.PERCENTAGE)
+        full = QuerySubsetFeatures(
+            source, size=100, size_option=SubsetSizeOption.PERCENTAGE)
+        assert minimum.subset_count == 1
+        assert full.subset_count == len(source)
+    # End test_subset_count_percentage_minimum_and_full_size method
+
+    def test_select_insert_and_unfiltered_where_clauses(self, along_field):
+        """
+        Test selection and intermediate insert SQL without a filter.
+        """
+        source = along_field['transmission_m_l']
+        primary_key = source.primary_key_field.escaped_name
+        query = QuerySubsetFeatures(
+            source, size=7, size_option=SubsetSizeOption.ABSOLUTE)
+        with query:
+            select = query.select
+            assert f'SELECT {primary_key}' in select
+            assert f'FROM {source.escaped_name}' in select
+            assert f'WHERE {query._get_where_clause()}' in select
+            assert 'ORDER BY RANDOM()' in select
+            assert 'LIMIT 7' in select
+            assert (
+                f'INSERT INTO {query._intermediate_table} '
+                f'({primary_key})') in query.insert
+            assert select in query.insert
+            subset = (
+                f'{primary_key} IN (SELECT {primary_key} '
+                f'FROM {query._intermediate_table})')
+            assert query.training_where_clause == subset
+            assert query.testing_where_clause == subset.replace(' IN ', ' NOT IN ')
+    # End test_select_insert_and_unfiltered_where_clauses method
+
+    def test_subset_count_where_clause(self, along_field):
+        """T
+        est percentage subset count with a where clause.
+        """
+        source = along_field['transmission_m_l']
+        primary_key = source.primary_key_field.escaped_name
+        where_clause = (
+            f'{primary_key} = '
+            f'(SELECT MIN({primary_key}) FROM {source.escaped_name})')
+        query = QuerySubsetFeatures(
+            source, size=100, size_option=SubsetSizeOption.PERCENTAGE,
+            where_clause=where_clause)
+        with query:
+            assert query.subset_count == 1
+            assert f'WHERE {where_clause}' in query.select
+            subset = (
+                f'{primary_key} IN (SELECT {primary_key} '
+                f'FROM {query._intermediate_table})')
+            assert query.training_where_clause == (
+                f'({where_clause}) AND ({subset})')
+            assert query.testing_where_clause == (
+                f'({where_clause}) AND '
+                f'({subset.replace(" IN ", " NOT IN ")})')
+    # End test_subset_count_where_clause method
+# End TestQuerySubsetFeatures class
 
 
 if __name__ == '__main__':  # pragma: no cover

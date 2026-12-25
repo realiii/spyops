@@ -29,7 +29,7 @@ from spyops.management.indexes import (
 from spyops.management.projections import define_projection, project
 from spyops.management.sampling import (
     generate_points_along_lines, generate_rectangles_along_lines,
-    generate_transects_along_lines)
+    subset_features, generate_transects_along_lines)
 from spyops.management.table import (
     copy_rows, create_table, delete_rows, get_count, truncate_table)
 from spyops.management.workspace import (
@@ -41,7 +41,7 @@ from spyops.shared.enumeration import (
     GeometryAttribute, GeometryCheck, GroupOption, LineTypeOption,
     MinimumGeometryOption, PlacementOption, PointTypeOption, SpatialSortOption,
     StandardDeviationOptions, StandardizationMethod, StatisticOutputOption,
-    TransformationMethod, WeightOption)
+    SubsetSizeOption, TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
     DefinedIntervalReclass, EqualIntervalReclass, ManualReclass,
     NaturalBreaksReclass, QuantileReclass, StandardDeviationReclass,
@@ -136,6 +136,7 @@ __all__ = [
     'generate_points_along_lines',
     'generate_rectangles_along_lines',
     'generate_transects_along_lines',
+    'subset_features',
 
     'copy_rows',
     'create_table',
@@ -168,6 +169,7 @@ __all__ = [
     'MinimumGeometryOption',
     'PlacementOption',
     'PointTypeOption',
+    'SubsetSizeOption',
     'SpatialSortOption',
     'StandardDeviationOptions',
     'StandardizationMethod',

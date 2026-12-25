@@ -6,18 +6,29 @@ Tests for Sampling
 
 from fudgeo import FeatureClass
 from fudgeo.enumeration import ShapeType
-from pytest import mark
+from pytest import mark, raises
 
 from spyops.crs.constant import WGS84
 from spyops.unit.linear import Feet, Meters
 from spyops.environment import Extent, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import (
-    generate_points_along_lines,
-    generate_rectangles_along_lines, generate_transects_along_lines)
-from spyops.shared.enumeration import DistanceTypeOption, PlacementOption
+    generate_points_along_lines, generate_rectangles_along_lines,
+    generate_transects_along_lines, subset_features)
+from spyops.shared.enumeration import (
+    DistanceTypeOption, PlacementOption, SubsetSizeOption)
+
 
 pytestmark = [mark.management, mark.sampling]
+
+
+def _feature_ids(feature_class):
+    """Get stable feature identifiers from a feature class."""
+    field = next(field for field in feature_class.fields
+                 if field.name == 'FEATURE_ID')
+    return {row[0] for row in feature_class.select(
+        fields=field, include_geometry=False)}
+# End _feature_ids function
 
 
 class TestGeneratePointsAlongLines:
@@ -1385,6 +1396,103 @@ class TestGenerateRectanglesAlongLines:
             assert result.spatial_reference_system.srs_id == 4326
     # End test_extent method
 # End TestGenerateRectanglesAlongLines class
+
+
+class TestSubsetFeatures:
+    """
+    Test Subset Features
+    """
+    def test_absolute_size(self, mem_gpkg, along_field):
+        """
+        Test absolute size and remaining test features.
+        """
+        source = along_field['transmission_m_l']
+        target_training = FeatureClass(mem_gpkg, name='training')
+        target_testing = FeatureClass(mem_gpkg, name='testing')
+
+        subset_features(
+            source=source, target_training=target_training,
+            target_testing=target_testing, size=7,
+            size_option=SubsetSizeOption.ABSOLUTE)
+
+        training_ids = _feature_ids(target_training)
+        testing_ids = _feature_ids(target_testing)
+        source_ids = _feature_ids(source)
+        assert len(training_ids) == 7
+        assert len(testing_ids) == len(source) - 7
+        assert not training_ids.intersection(testing_ids)
+        assert training_ids.union(testing_ids) == source_ids
+    # End test_absolute_size method
+
+    def test_percentage_size_without_testing_output(self, mem_gpkg, along_field):
+        """
+        Test percentage size when no testing output is requested.
+        """
+        source = along_field['transmission_m_l']
+        target_training = FeatureClass(mem_gpkg, name='training')
+
+        subset_features(
+            source=source, target_training=target_training, size=20,
+            size_option=SubsetSizeOption.PERCENTAGE)
+
+        assert len(target_training) == len(source) // 5
+    # End test_percentage_size_without_testing_output method
+
+    def test_where_clause_limits_outputs(self, mem_gpkg, along_field):
+        """
+        Test that a where clause limits the sampling population.
+        """
+        source = along_field['transmission_m_l']
+        primary_key = source.primary_key_field.escaped_name
+        where_clause = (
+            f'{primary_key} IN '
+            f'(SELECT {primary_key} FROM {source.escaped_name} '
+            f'ORDER BY {primary_key} LIMIT 2)')
+        target_training = FeatureClass(mem_gpkg, name='filtered_training')
+        target_testing = FeatureClass(mem_gpkg, name='filtered_testing')
+
+        subset_features(
+            source=source, target_training=target_training,
+            target_testing=target_testing, size=1,
+            size_option=SubsetSizeOption.ABSOLUTE,
+            where_clause=where_clause)
+
+        assert len(target_training) == 1
+        assert len(target_testing) == 1
+    # End test_where_clause_limits_outputs method
+
+    def test_selects_subset_using_sqlite_random(self, mem_gpkg, along_field):
+        """
+        Test sampled keys are stored and queried through a temp table.
+        """
+        source = along_field['transmission_m_l']
+        target_training = FeatureClass(mem_gpkg, name='training')
+        target_testing = FeatureClass(mem_gpkg, name='testing')
+        statements = []
+        connection = source.geopackage.connection
+        connection.set_trace_callback(statements.append)
+        try:
+            subset_features(
+                source=source, target_training=target_training,
+                target_testing=target_testing, size=7,
+                size_option=SubsetSizeOption.ABSOLUTE)
+        finally:
+            connection.set_trace_callback(None)
+
+        assert any('ORDER BY RANDOM()' in sql.upper() for sql in statements)
+        assert any('CREATE TEMPORARY TABLE' in sql.upper()
+                   for sql in statements)
+        assert any(' IN (SELECT ' in sql.upper() and 'FROM TEMP.' in sql.upper()
+                   for sql in statements)
+        assert any(' NOT IN (SELECT ' in sql.upper()
+                   and 'FROM TEMP.' in sql.upper() for sql in statements)
+        assert any('DROP TABLE IF EXISTS TEMP.' in sql.upper()
+                   for sql in statements)
+        assert not connection.execute(
+            "SELECT name FROM sqlite_temp_master "
+            "WHERE name LIKE '%subset_features%'").fetchall()
+    # End test_selects_subset_using_sqlite_random method
+# End TestSubsetFeatures class
 
 
 if __name__ == '__main__':  # pragma: no cover

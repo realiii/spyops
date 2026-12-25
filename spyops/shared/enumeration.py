@@ -17,6 +17,15 @@ class PlacementOption(StrEnum):
 # End PlacementOption class
 
 
+class SubsetSizeOption(StrEnum):
+    """
+    Subset Size Options
+    """
+    ABSOLUTE = auto()
+    PERCENTAGE = auto()
+# End SubsetSizeOption class
+
+
 class LineTypeOption(StrEnum):
     """
     Line Type Options

@@ -3,8 +3,10 @@
 Data Management for Sampling
 """
 
-from fudgeo import FeatureClass, MemoryGeoPackage
 
+from typing import Optional
+
+from fudgeo import FeatureClass, MemoryGeoPackage
 
 from spyops.environment import OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
@@ -18,18 +20,20 @@ from spyops.query.management.sampling import (
     QueryGenerateRectanglesAlongLinesPercentage,
     QueryGenerateTransectsAlongLinesDistance,
     QueryGenerateTransectsAlongLinesField,
-    QueryGenerateTransectsAlongLinesPercentage)
+    QueryGenerateTransectsAlongLinesPercentage, QuerySubsetFeatures)
+from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
-    DistanceTypeOption, PlacementOption, SpatialSortOption)
+    DistanceTypeOption, PlacementOption, SpatialSortOption, SubsetSizeOption)
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import (
     DISTANCE, RECT_LENGTH, RECT_WIDTH, TRANSECT_LENGTH)
 from spyops.shared.keywords import (
-    DISTANCE_TYPE, LENGTH, PLACEMENT, PLACEMENT_OPTION, SOURCE,
-    SPATIAL_SORT_OPTION, WIDTH)
+    DISTANCE_TYPE, LENGTH, PLACEMENT, PLACEMENT_OPTION, SIZE, SIZE_OPTION,
+    SOURCE, SPATIAL_SORT_OPTION, TARGET_TESTING, TARGET_TRAINING, WIDTH)
 from spyops.shared.records import etl_source
 from spyops.validation import (
-    validate_linear_unit, validate_overwrite_source, validate_placement,
+    validate_feature_class, validate_linear_unit, validate_overwrite_input,
+    validate_overwrite_source, validate_placement, validate_range,
     validate_result, validate_source_feature_class, validate_str_enumeration,
     validate_target_feature_class)
 
@@ -38,6 +42,7 @@ __all__ = [
     'generate_points_along_lines',
     'generate_rectangles_along_lines',
     'generate_transects_along_lines',
+    'subset_features',
 ]
 
 
@@ -260,6 +265,47 @@ def generate_transects_along_lines(
                 distance_type=distance_type, where_clause=where_clause)
     return generate_along_lines(query)
 # End generate_transects_along_lines function
+
+
+@validate_result()
+@validate_source_feature_class()
+@validate_feature_class(TARGET_TRAINING, exists=False, is_output=True)
+@validate_range(SIZE, default=10, inclusive=False)
+@validate_str_enumeration(SIZE_OPTION, SubsetSizeOption)
+@validate_feature_class(TARGET_TESTING, exists=False, is_output=True,
+                        is_optional=True)
+@validate_overwrite_input(TARGET_TRAINING, SOURCE)
+@validate_overwrite_input(TARGET_TESTING, SOURCE)
+def subset_features(source: 'FeatureClass', target_training: 'FeatureClass', *,
+                    size: float = 10, size_option: SubsetSizeOption = (
+                        SubsetSizeOption.ABSOLUTE),
+                    target_testing: Optional['FeatureClass'] = None,
+                    where_clause: str = '') \
+        -> tuple['FeatureClass', Optional['FeatureClass']]:
+    """
+    Subset Features
+
+    Copy a random subset of source features to the training feature class.
+    The size is an absolute feature count or a percentage of the source,
+    depending on the size option. If a testing feature class is specified, it
+    contains all remaining source features.
+    """
+    with QuerySubsetFeatures(
+            source, size=size, size_option=size_option,
+            where_clause=where_clause) as query:
+        # noinspection bad-context-manager
+        with source.geopackage.connection as cin:
+            cin.execute(query.insert)
+            target_training = copy_element(
+                source=source, target=target_training,
+                where_clause=query.training_where_clause)
+            if target_testing is not None:
+                target_testing = copy_element(
+                    source=source, target=target_testing,
+                    where_clause=query.testing_where_clause)
+    # noinspection bad-return
+    return target_training, target_testing
+# End subset_features function
 
 
 if __name__ == '__main__':  # pragma: no cover
