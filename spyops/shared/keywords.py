@@ -130,6 +130,13 @@ MERGE_OPTION: str = 'merge_option'
 HEIGHT_FIELD: str = 'height_field'
 SIZE: str = 'size'
 SIZE_OPTION: str = 'size_option'
+ROWS: str = 'rows'
+COLUMNS: str = 'columns'
+CELL_WIDTH: str = 'cell_width'
+CELL_HEIGHT: str = 'cell_height'
+ORIGIN: str = 'origin'
+CORNER: str = 'corner'
+Y_AXIS: str = 'y_axis'
 
 
 if __name__ == '__main__':  # pragma: no cover
