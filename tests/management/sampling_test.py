@@ -1418,6 +1418,15 @@ class TestSubsetFeatures:
     """
     Test Subset Features
     """
+    def _get_feature_ids(self, feature_class):
+        """
+        Get stable feature identifiers from a feature class.
+        """
+        field = Field('FEATURE_ID', data_type=SQLFieldType.integer)
+        cursor = feature_class.select(fields=field, include_geometry=False)
+        return {i for i, in cursor.fetchall()}
+    # End _get_feature_ids method
+
     def test_absolute_size(self, mem_gpkg, along_field):
         """
         Test absolute size and remaining test features.
@@ -1431,9 +1440,9 @@ class TestSubsetFeatures:
             target_testing=target_testing, size=7,
             size_option=SubsetSizeOption.ABSOLUTE)
 
-        training_ids = _feature_ids(target_training)
-        testing_ids = _feature_ids(target_testing)
-        source_ids = _feature_ids(source)
+        training_ids = self._get_feature_ids(target_training)
+        testing_ids = self._get_feature_ids(target_testing)
+        source_ids = self._get_feature_ids(source)
         assert len(training_ids) == 7
         assert len(testing_ids) == len(source) - 7
         assert not training_ids.intersection(testing_ids)
