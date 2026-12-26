@@ -9,6 +9,7 @@ from warnings import catch_warnings, simplefilter
 from fudgeo import FeatureClass, Field
 from fudgeo.enumeration import FieldType, ShapeType
 from numpy import cumsum, isfinite
+from pyproj import CRS
 from pytest import approx, mark, raises
 from shapely.geometry.linestring import LineString
 from shapely.geometry.multilinestring import MultiLineString
@@ -18,11 +19,15 @@ from shapely.geometry.polygon import Polygon
 from shapely.measurement import length
 
 from spyops.crs.constant import WGS84
+from spyops.environment import OutputMOption, OutputZOption, Setting
+from spyops.environment.context import Swap
+from spyops.geometry.fish import fishnet_lines
 from spyops.unit.linear import DecimalDegrees, Feet, Kilometres, Metres
 from spyops.crs.util import crs_from_srs
 from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.util import get_geoms
 from spyops.query.management.sampling import (
+    QueryCreateFishnet,
     QueryGeneratePointsAlongLinesDistance,
     QueryGeneratePointsAlongLinesField, QueryGeneratePointsAlongLinesPercentage,
     QueryGenerateRectanglesAlongLinesDistance,
@@ -31,11 +36,102 @@ from spyops.query.management.sampling import (
     QueryGenerateTransectsAlongLinesDistance,
     QueryGenerateTransectsAlongLinesField,
     QueryGenerateTransectsAlongLinesPercentage, QuerySubsetFeatures)
-from spyops.shared.enumeration import DistanceTypeOption, SubsetSizeOption
+from spyops.shared.enumeration import (
+    DistanceTypeOption, FishnetGeometryType, SubsetSizeOption)
 from spyops.shared.exception import DistanceCalculationWarning
 
 
 pytestmark = [mark.sampling, mark.query, mark.management]
+
+
+class TestQueryCreateFishnet:
+    """
+    Test Query Create Fishnet
+    """
+    def test_build_features(self, mem_gpkg):
+        """
+        Test building fishnet features
+        """
+        target = FeatureClass(mem_gpkg, name='fishnet')
+        query = QueryCreateFishnet(
+            target=target,
+            coordinate_system=CRS.from_epsg(26911),
+            origin=Point(500000, 5500000), y_axis=Point(500000, 5500100),
+            cell_width=100, cell_height=100, rows=2, columns=2,
+            corner=None, geometry_type=FishnetGeometryType.POLYGON)
+        assert query.source is None
+        assert query.target is not target
+        assert query.target is query.target_empty
+        assert query.target.name == target.name
+        assert len(query.target) == 0
+        features = query.build_features()
+        assert len(features) == 4
+        assert all(not attrs for _, attrs in features)
+        assert query._get_target_shape_type() == ShapeType.polygon
+        assert crs_from_srs(query.spatial_reference_system).to_epsg() == 26911
+    # End test_build_features method
+
+    def test_source_transformer(self, mem_gpkg):
+        """
+        Test source transformer
+        """
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
+            query = QueryCreateFishnet(
+                target=FeatureClass(mem_gpkg, name='fishnet'),
+                coordinate_system=CRS.from_epsg(26911),
+                origin=Point(500000, 5500000),
+                y_axis=Point(500000, 5500100), cell_width=100,
+                cell_height=100, rows=2, columns=2, corner=None,
+                geometry_type=FishnetGeometryType.POLYGON)
+            assert query.source_transformer is not None
+            features = query.build_features()
+        assert all(-180 <= geom.bounds[0] <= 180 for geom, _ in features)
+        assert all(-90 <= geom.bounds[1] <= 90 for geom, _ in features)
+    # End test_source_transformer method
+
+    def test_build_polyline_features(self, mem_gpkg):
+        """
+        Test building fishnet line features
+        """
+        query = QueryCreateFishnet(
+            target=FeatureClass(mem_gpkg, name='fishnet'),
+            coordinate_system=CRS.from_epsg(26911),
+            origin=Point(500000, 5500000), y_axis=Point(500000, 5500100),
+            cell_width=100, cell_height=100, rows=2, columns=2,
+            corner=None, geometry_type=FishnetGeometryType.POLYLINE)
+        assert query.fisher is fishnet_lines
+        features = query.build_features()
+        assert len(features) == 6
+        assert query._get_target_shape_type() == ShapeType.linestring
+    # End test_build_polyline_features method
+
+    @mark.parametrize(('z_option', 'm_option', 'expected'), (
+        (OutputZOption.ENABLED, OutputMOption.DISABLED, (True, False)),
+        (OutputZOption.DISABLED, OutputMOption.ENABLED, (False, True)),
+        (OutputZOption.DISABLED, OutputMOption.DISABLED, (False, False))))
+    def test_target_dimensions_follow_analysis_settings(
+            self, mem_gpkg, z_option, m_option, expected):
+        """
+        Test target dimensions follow the analysis settings.
+        """
+        target = FeatureClass(mem_gpkg, name='fishnet')
+        with (Swap(Setting.OUTPUT_Z_OPTION, z_option),
+              Swap(Setting.OUTPUT_M_OPTION, m_option)):
+            query = QueryCreateFishnet(
+                target=target, coordinate_system=CRS.from_epsg(26911),
+                origin=Point(500000, 5500000),
+                y_axis=Point(500000, 5500100), cell_width=100,
+                cell_height=100, rows=2, columns=2, corner=None,
+                geometry_type=FishnetGeometryType.POLYGON)
+            assert tuple(query._has_zm) == expected
+            assert query.zm_config.z_enabled == expected[0]
+            assert query.zm_config.m_enabled == expected[1]
+            assert (query.geometry_config.caster is not None) == any(expected)
+            result = query.target
+        assert result.has_z == expected[0]
+        assert result.has_m == expected[1]
+    # End test_target_dimensions_follow_analysis_settings method
+# End TestQueryCreateFishnet class
 
 
 class TestQueryGeneratePointsAlongLinesPercentage:
