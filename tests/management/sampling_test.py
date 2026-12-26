@@ -10,14 +10,14 @@ from fudgeo.geometry import (
     Point as FudgeoPoint, PointM as FudgeoPointM, PointZ as FudgeoPointZ,
     PointZM as FudgeoPointZM)
 from pyproj import CRS, Transformer
-from pytest import mark, raises
+from pytest import approx, mark, raises
 from shapely import Point
 from shapely.coordinates import get_coordinates
 from shapely.io import from_wkb
 
 from spyops.crs.constant import WGS84
 from spyops.shared.exception import CoordinateSystemNotSupportedError
-from spyops.unit.linear import Feet, Meters
+from spyops.unit.linear import Feet, Metres
 from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import (
@@ -52,8 +52,8 @@ class TestCreateFishnet:
         return create_fishnet(
             target=target, origin=Point(500000, 5500000),
             y_axis=Point(500000, 5500100),
-            coordinate_system=CRS.from_epsg(26911), cell_width=100,
-            cell_height=100, rows=2, columns=2, **kwargs)
+            coordinate_system=CRS.from_epsg(26911), cell_width=Metres(100),
+            cell_height=Metres(100), rows=2, columns=2, **kwargs)
     # End _make_fishnet method
 
     def test_polygons(self, mem_gpkg):
@@ -83,10 +83,26 @@ class TestCreateFishnet:
             target=FeatureClass(mem_gpkg, name='corner_fishnet'),
             origin=Point(500000, 5500000),
             y_axis=Point(500000, 5500100),
-            coordinate_system=CRS.from_epsg(26911), cell_width=100,
-            cell_height=100, corner=Point(500300, 5500200))
+            coordinate_system=CRS.from_epsg(26911), cell_width=Metres(100),
+            cell_height=Metres(100), corner=Point(500300, 5500200))
         assert len(result) == 6
     # End test_dimensions_from_corner method
+
+    def test_linear_unit_cell_dimensions(self, mem_gpkg):
+        """
+        Test cell dimensions accept linear units and are converted to CRS units.
+        """
+        crs = CRS.from_epsg(2263)
+        result = create_fishnet(
+            target=FeatureClass(mem_gpkg, name='unit_fishnet'),
+            origin=Point(1000000, 200000), y_axis=Point(1000000, 200100),
+            coordinate_system=crs, cell_width=Feet(328.0839895013123),
+            cell_height=100, rows=1, columns=1)
+        coordinates = self._get_fishnet_coordinates(result)
+        expected_dimension = 100 / crs.axis_info[0].unit_conversion_factor
+        assert approx(expected_dimension, abs=0.1) == coordinates[:, 0].max() - coordinates[:, 0].min()
+        assert approx(expected_dimension, abs=0.1) == coordinates[:, 1].max() - coordinates[:, 1].min()
+    # End test_linear_unit_cell_dimensions method
 
     def test_cell_dimensions_from_corner_and_counts(self, mem_gpkg):
         """
@@ -118,8 +134,9 @@ class TestCreateFishnet:
                 mem_gpkg, name=f'fudgeo_{point_type.__name__.lower()}'),
             origin=point(500000, 5500000),
             y_axis=point(500000, 5500100),
-            coordinate_system=CRS.from_epsg(26911), cell_width=100,
-            cell_height=100, corner=point(500300, 5500200))
+            coordinate_system=CRS.from_epsg(26911),
+            cell_width=Metres(100), cell_height=Metres(100),
+            corner=point(500300, 5500200))
         assert len(result) == 6
     # End test_fudgeo_point_arguments method
 
@@ -628,7 +645,7 @@ class TestGeneratePointsAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_extent(self, mem_gpkg, along_field, placement, option):
         """
@@ -654,7 +671,7 @@ class TestGeneratePointsAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_settings(self, mem_gpkg, along_field, placement, option):
         """
@@ -738,7 +755,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement=25,
             placement_option=PlacementOption.PERCENTAGE,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -809,7 +826,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement=unit,
             placement_option=PlacementOption.DISTANCE,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -879,7 +896,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement='SINGLE_VALUE',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -944,7 +961,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement='SINGLE_UNIT',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1009,7 +1026,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement='SINGLE_DD',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1074,7 +1091,7 @@ class TestGenerateTransectsAlongLines:
             source=source, target=target, placement='DISTANCES',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123))
+            where_clause=where_clause, length=Metres(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1088,7 +1105,7 @@ class TestGenerateTransectsAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_extent(self, mem_gpkg, along_field, placement, option):
         """
@@ -1099,14 +1116,14 @@ class TestGenerateTransectsAlongLines:
         result = generate_transects_along_lines(
             source=source, target=target, placement=placement,
             placement_option=option, include_ends=False,
-            distance_type=DistanceTypeOption.PLANAR, length=Meters(123))
+            distance_type=DistanceTypeOption.PLANAR, length=Metres(123))
         count = len(result)
         target = FeatureClass(mem_gpkg, name='some_points')
         with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51., -114.25, 51.25, crs=WGS84)):
             result = generate_transects_along_lines(
                 source=source, target=target, placement=placement,
                 placement_option=option, include_ends=False,
-                distance_type=DistanceTypeOption.PLANAR, length=Meters(123))
+                distance_type=DistanceTypeOption.PLANAR, length=Metres(123))
         assert len(result) < count
         assert len(result) > 0
     # End test_extent method
@@ -1114,7 +1131,7 @@ class TestGenerateTransectsAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_settings(self, mem_gpkg, along_field, placement, option):
         """
@@ -1129,7 +1146,7 @@ class TestGenerateTransectsAlongLines:
             result = generate_transects_along_lines(
                 source=source, target=target, placement=placement,
                 placement_option=option, include_ends=False,
-                distance_type=DistanceTypeOption.PLANAR, length=Meters(123))
+                distance_type=DistanceTypeOption.PLANAR, length=Metres(123))
             assert len(result) > 0
             assert result.has_z
             assert result.has_m
@@ -1198,7 +1215,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement=25,
             placement_option=PlacementOption.PERCENTAGE,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1220,7 +1237,7 @@ class TestGenerateRectanglesAlongLines:
             placement_option=PlacementOption.PERCENTAGE,
             spatial_sort_option=SpatialSortOption.UPPER_LEFT_ASCENDING,
             where_clause=f'{source.primary_key_field.name} <= 10',
-            length=Meters(123), width=Feet(123))
+            length=Metres(123), width=Feet(123))
         assert len(result) == 27
         assert result.shape_type == ShapeType.polygon
     # End test_spatial_sort_option method
@@ -1281,7 +1298,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement=unit,
             placement_option=PlacementOption.DISTANCE,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1351,7 +1368,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement='SINGLE_VALUE',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1413,7 +1430,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement='SINGLE_UNIT',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1478,7 +1495,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement='SINGLE_DD',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1536,7 +1553,7 @@ class TestGenerateRectanglesAlongLines:
             source=source, target=target, placement='DISTANCES',
             placement_option=PlacementOption.FIELD,
             include_ends=include, distance_type=distance_type,
-            where_clause=where_clause, length=Meters(123), width=Feet(123))
+            where_clause=where_clause, length=Metres(123), width=Feet(123))
         assert result.has_z == source.has_z
         assert result.has_m == source.has_m
         assert result.spatial_reference_system.srs_id == source.spatial_reference_system.srs_id
@@ -1550,7 +1567,7 @@ class TestGenerateRectanglesAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_extent(self, mem_gpkg, along_field, placement, option):
         """
@@ -1561,14 +1578,14 @@ class TestGenerateRectanglesAlongLines:
         result = generate_rectangles_along_lines(
             source=source, target=target, placement=placement,
             placement_option=option, include_ends=False,
-            distance_type=DistanceTypeOption.PLANAR, length=Meters(123), width=Feet(123))
+            distance_type=DistanceTypeOption.PLANAR, length=Metres(123), width=Feet(123))
         count = len(result)
         target = FeatureClass(mem_gpkg, name='some_points')
         with Swap(Setting.EXTENT, Extent.from_bounds(-114.5, 51., -114.25, 51.25, crs=WGS84)):
             result = generate_rectangles_along_lines(
                 source=source, target=target, placement=placement,
                 placement_option=option, include_ends=False,
-                distance_type=DistanceTypeOption.PLANAR, length=Meters(123), width=Feet(123))
+                distance_type=DistanceTypeOption.PLANAR, length=Metres(123), width=Feet(123))
         assert len(result) < count
         assert len(result) > 0
     # End test_extent method
@@ -1576,7 +1593,7 @@ class TestGenerateRectanglesAlongLines:
     @mark.parametrize('placement, option', [
         ('DISTANCES', PlacementOption.FIELD),
         (25, PlacementOption.PERCENTAGE),
-        (Meters(20), PlacementOption.DISTANCE),
+        (Metres(20), PlacementOption.DISTANCE),
     ])
     def test_settings(self, mem_gpkg, along_field, placement, option):
         """
@@ -1591,7 +1608,7 @@ class TestGenerateRectanglesAlongLines:
             result = generate_rectangles_along_lines(
                 source=source, target=target, placement=placement,
                 placement_option=option, include_ends=False,
-                distance_type=DistanceTypeOption.PLANAR, length=Meters(123), width=Feet(123))
+                distance_type=DistanceTypeOption.PLANAR, length=Metres(123), width=Feet(123))
             assert len(result) > 0
             assert result.has_z
             assert result.has_m

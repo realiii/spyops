@@ -31,7 +31,7 @@ from spyops.geometry.format import to_shapely
 from spyops.geometry.util import get_coords_and_slices, get_geoms
 from spyops.query.base import AbstractFeatureClassQuery, AbstractSourceQuery
 from spyops.query.mixin import IntermediateTableContextMixin, UnitTypeMixin
-from spyops.shared.constant import EMPTY, SEMI, SKIP_FILE_PREFIXES
+from spyops.shared.constant import EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES
 from spyops.shared.enumeration import (
     DistanceTypeOption, FishnetGeometryType, SubsetSizeOption)
 from spyops.shared.exception import DistanceCalculationWarning, UnitParseWarning
@@ -43,7 +43,8 @@ from spyops.shared.keywords import CORNER, ORIGIN, Y_AXIS
 from spyops.shared.sql import IN, NOT_IN
 from spyops.shared.util import nada, safe_float
 from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
-from spyops.unit.util import get_unit_name, unit_factory
+from spyops.unit.util import (
+    get_linear_unit_conversion_factor, get_unit_name, unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -823,8 +824,8 @@ class QueryCreateFishnet(AbstractSourceQuery):
     Query Create Fishnet
     """
     def __init__(self, target: 'FeatureClass', coordinate_system: 'CRS',
-                 origin: Point | POINT,
-                 y_axis: Point | POINT, cell_width: float, cell_height: float,
+                 origin: Point | POINT, y_axis: Point | POINT,
+                 cell_width: float, cell_height: float,
                  rows: int, columns: int, corner: Point | POINT | None,
                  geometry_type: FishnetGeometryType) -> None:
         """
@@ -835,13 +836,23 @@ class QueryCreateFishnet(AbstractSourceQuery):
         self._crs: 'CRS' = coordinate_system
         self._origin: Point | POINT = origin
         self._y_axis: Point | POINT = y_axis
-        self._cell_width: float = cell_width
-        self._cell_height: float = cell_height
+        factor = self._get_cell_factor(coordinate_system)
+        self._cell_width: float = cell_width * factor
+        self._cell_height: float = cell_height * factor
         self._rows: int = rows
         self._columns: int = columns
         self._corner: Point | POINT | None = corner
         self._geometry_type: FishnetGeometryType = geometry_type
     # End init built-in
+
+    @staticmethod
+    def _get_cell_factor(coordinate_system: 'CRS') -> float:
+        """
+        Get Cell Unit Conversion Factor
+        """
+        unit_name = get_unit_name(coordinate_system) or METRE
+        return get_linear_unit_conversion_factor(METRE, to_name=unit_name)
+    # End _get_cell_factor method
 
     @property
     def select(self) -> str:

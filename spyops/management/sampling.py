@@ -31,13 +31,15 @@ from spyops.shared.enumeration import (
 from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import (
-    DISTANCE, POINT, RECT_LENGTH, RECT_WIDTH, TRANSECT_LENGTH)
+    DISTANCE, LINEAR_UNIT_INPUT, POINT, RECT_LENGTH, RECT_WIDTH,
+    TRANSECT_LENGTH)
 from spyops.shared.keywords import (
     CELL_HEIGHT, CELL_WIDTH, COLUMNS, COORDINATE_SYSTEM, CORNER, DISTANCE_TYPE,
     GEOMETRY_TYPE, LENGTH, ORIGIN, PLACEMENT, PLACEMENT_OPTION, ROWS, SIZE,
     SIZE_OPTION, SOURCE, SPATIAL_SORT_OPTION, TARGET_TESTING, TARGET_TRAINING,
     WIDTH, Y_AXIS)
 from spyops.shared.records import etl_source, extend_records
+from spyops.unit.linear import Metres
 from spyops.validation import (
     validate_feature_class, validate_linear_unit, validate_overwrite_input,
     validate_overwrite_source, validate_placement, validate_range,
@@ -59,8 +61,10 @@ __all__ = [
 @validate_coordinate_system(COORDINATE_SYSTEM)
 @validate_point(ORIGIN)
 @validate_point(Y_AXIS)
-@validate_range(CELL_WIDTH, default=0, clamp=False)
-@validate_range(CELL_HEIGHT, default=0, clamp=False)
+@validate_linear_unit(CELL_WIDTH, feature_class_name=COORDINATE_SYSTEM,
+                      as_number=True, to_metres=True, planar_only=True)
+@validate_linear_unit(CELL_HEIGHT, feature_class_name=COORDINATE_SYSTEM,
+                      as_number=True, to_metres=True, planar_only=True)
 @validate_range(ROWS, default=0, type_=int, clamp=False)
 @validate_range(COLUMNS, default=0, type_=int, clamp=False)
 @validate_point(CORNER, is_optional=True)
@@ -68,7 +72,8 @@ __all__ = [
 def create_fishnet(target: 'FeatureClass', *,
                    coordinate_system: CRS | SpatialReferenceSystem,
                    origin: Point | POINT, y_axis: Point | POINT,
-                   cell_width: float = 0, cell_height: float = 0,
+                   cell_width: LINEAR_UNIT_INPUT = Metres(0),
+                   cell_height: LINEAR_UNIT_INPUT = Metres(0),
                    rows: int = 0, columns: int = 0,
                    corner: Point | POINT | None = None,
                    geometry_type: FishnetGeometryType = (
@@ -88,6 +93,8 @@ def create_fishnet(target: 'FeatureClass', *,
     if not crs.is_projected:
         raise CoordinateSystemNotSupportedError(
             'coordinate system must be projected')
+    cell_width: float
+    cell_height: float
     query = QueryCreateFishnet(
         target=target, coordinate_system=crs, origin=origin, y_axis=y_axis,
         cell_width=cell_width, cell_height=cell_height, rows=rows,

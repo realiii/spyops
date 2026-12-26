@@ -48,6 +48,28 @@ class TestQueryCreateFishnet:
     """
     Test Query Create Fishnet
     """
+    def test_cell_dimensions_are_converted_to_crs_units(self, mem_gpkg):
+        """
+        Test cell dimensions are converted from meters to CRS units.
+        """
+        crs = CRS.from_epsg(2263)
+        # NOTE into Query class this is considered to be in meters
+        cell_dim = 100.
+        query = QueryCreateFishnet(
+            target=FeatureClass(mem_gpkg, name='fishnet'),
+            coordinate_system=crs,
+            origin=Point(1000000, 200000),
+            y_axis=Point(1000000, 200100), cell_width=cell_dim,
+            cell_height=cell_dim, rows=1, columns=1, corner=None,
+            geometry_type=FishnetGeometryType.POLYGON)
+        geometries = query.build_features()
+        geometry, = [geometry for geometry, _ in geometries]
+        expected_dimension = cell_dim / crs.axis_info[0].unit_conversion_factor
+        x_min, y_min, x_max, y_max = geometry.bounds
+        assert approx(expected_dimension, abs=0.1) == x_max - x_min
+        assert approx(expected_dimension, abs=0.1) == y_max - y_min
+    # End test_cell_dimensions_are_converted_to_crs_units method
+
     def test_build_features(self, mem_gpkg):
         """
         Test building fishnet features
