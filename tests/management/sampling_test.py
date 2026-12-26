@@ -93,15 +93,16 @@ class TestCreateFishnet:
         Test cell dimensions accept linear units and are converted to CRS units.
         """
         crs = CRS.from_epsg(2263)
+        width = Feet(328.0839895013123)
+        height = 100
         result = create_fishnet(
             target=FeatureClass(mem_gpkg, name='unit_fishnet'),
             origin=Point(1000000, 200000), y_axis=Point(1000000, 200100),
-            coordinate_system=crs, cell_width=Feet(328.0839895013123),
-            cell_height=100, rows=1, columns=1)
+            coordinate_system=crs, cell_width=width,
+            cell_height=height, rows=1, columns=1)
         coordinates = self._get_fishnet_coordinates(result)
-        expected_dimension = 100 / crs.axis_info[0].unit_conversion_factor
-        assert approx(expected_dimension, abs=0.1) == coordinates[:, 0].max() - coordinates[:, 0].min()
-        assert approx(expected_dimension, abs=0.1) == coordinates[:, 1].max() - coordinates[:, 1].min()
+        assert approx(coordinates[:, 0].max() - coordinates[:, 0].min(), abs=0.1) == width.value
+        assert approx(coordinates[:, 1].max() - coordinates[:, 1].min(), abs=0.1) == height
     # End test_linear_unit_cell_dimensions method
 
     def test_cell_dimensions_from_corner_and_counts(self, mem_gpkg):
@@ -222,15 +223,14 @@ class TestCreateFishnet:
         Test that fishnet creation rejects a geographic coordinate system.
         """
         target = FeatureClass(mem_gpkg, name='geographic_fishnet')
-        with raises(CoordinateSystemNotSupportedError, match='projected'):
+        with raises(CoordinateSystemNotSupportedError,
+                    match='Projected Coordinate System is unsupported'):
             create_fishnet(
                 target=target, origin=Point(0, 0),
                 y_axis=Point(0, 1),
                 coordinate_system=WGS84, cell_width=1, cell_height=1,
                 rows=1, columns=1)
     # End test_coordinate_system_must_be_projected method
-
-
 # End TestCreateFishnet class
 
 

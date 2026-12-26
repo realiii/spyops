@@ -53,8 +53,7 @@ class TestQueryCreateFishnet:
         Test cell dimensions are converted from meters to CRS units.
         """
         crs = CRS.from_epsg(2263)
-        # NOTE into Query class this is considered to be in meters
-        cell_dim = 100.
+        cell_dim = Metres(100.)
         query = QueryCreateFishnet(
             target=FeatureClass(mem_gpkg, name='fishnet'),
             coordinate_system=crs,
@@ -64,7 +63,7 @@ class TestQueryCreateFishnet:
             geometry_type=FishnetGeometryType.POLYGON)
         geometries = query.build_features()
         geometry, = [geometry for geometry, _ in geometries]
-        expected_dimension = cell_dim / crs.axis_info[0].unit_conversion_factor
+        expected_dimension = cell_dim.metres / crs.axis_info[0].unit_conversion_factor
         x_min, y_min, x_max, y_max = geometry.bounds
         assert approx(expected_dimension, abs=0.1) == x_max - x_min
         assert approx(expected_dimension, abs=0.1) == y_max - y_min
@@ -79,7 +78,7 @@ class TestQueryCreateFishnet:
             target=target,
             coordinate_system=CRS.from_epsg(26911),
             origin=Point(500000, 5500000), y_axis=Point(500000, 5500100),
-            cell_width=100, cell_height=100, rows=2, columns=2,
+            cell_width=Metres(100), cell_height=Metres(100), rows=2, columns=2,
             corner=None, geometry_type=FishnetGeometryType.POLYGON)
         assert query.source is None
         assert query.target is not target
@@ -93,6 +92,20 @@ class TestQueryCreateFishnet:
         assert crs_from_srs(query.spatial_reference_system).to_epsg() == 26911
     # End test_build_features method
 
+    def test_build_features_with_missing_cell_dimensions(self, mem_gpkg):
+        """
+        Test cell dimensions are derived when they are None.
+        """
+        query = QueryCreateFishnet(
+            target=FeatureClass(mem_gpkg, name='fishnet'),
+            coordinate_system=CRS.from_epsg(26911),
+            origin=Point(500000, 5500000), y_axis=Point(500000, 5500100),
+            cell_width=None, cell_height=None, rows=2, columns=2,
+            corner=Point(500200, 5500200),
+            geometry_type=FishnetGeometryType.POLYGON)
+        assert len(query.build_features()) == 4
+    # End test_build_features_with_missing_cell_dimensions method
+
     def test_source_transformer(self, mem_gpkg):
         """
         Test source transformer
@@ -102,8 +115,8 @@ class TestQueryCreateFishnet:
                 target=FeatureClass(mem_gpkg, name='fishnet'),
                 coordinate_system=CRS.from_epsg(26911),
                 origin=Point(500000, 5500000),
-                y_axis=Point(500000, 5500100), cell_width=100,
-                cell_height=100, rows=2, columns=2, corner=None,
+                y_axis=Point(500000, 5500100), cell_width=Metres(100),
+                cell_height=Metres(100), rows=2, columns=2, corner=None,
                 geometry_type=FishnetGeometryType.POLYGON)
             assert query.source_transformer is not None
             features = query.build_features()
@@ -119,7 +132,7 @@ class TestQueryCreateFishnet:
             target=FeatureClass(mem_gpkg, name='fishnet'),
             coordinate_system=CRS.from_epsg(26911),
             origin=Point(500000, 5500000), y_axis=Point(500000, 5500100),
-            cell_width=100, cell_height=100, rows=2, columns=2,
+            cell_width=Metres(100), cell_height=Metres(100), rows=2, columns=2,
             corner=None, geometry_type=FishnetGeometryType.POLYLINE)
         assert query.fisher is fishnet_lines
         features = query.build_features()
@@ -142,8 +155,8 @@ class TestQueryCreateFishnet:
             query = QueryCreateFishnet(
                 target=target, coordinate_system=CRS.from_epsg(26911),
                 origin=Point(500000, 5500000),
-                y_axis=Point(500000, 5500100), cell_width=100,
-                cell_height=100, rows=2, columns=2, corner=None,
+                y_axis=Point(500000, 5500100), cell_width=Metres(100),
+                cell_height=Metres(100), rows=2, columns=2, corner=None,
                 geometry_type=FishnetGeometryType.POLYGON)
             assert tuple(query._has_zm) == expected
             assert query.zm_config.z_enabled == expected[0]

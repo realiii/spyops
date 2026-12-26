@@ -42,6 +42,7 @@ from spyops.shared.hint import FIELDS, PLACEMENT, POINT, UNIT
 from spyops.shared.keywords import CORNER, ORIGIN, Y_AXIS
 from spyops.shared.sql import IN, NOT_IN
 from spyops.shared.util import nada, safe_float
+from spyops.unit.linear import LinearUnit
 from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
 from spyops.unit.util import (
     get_linear_unit_conversion_factor, get_unit_name, unit_factory)
@@ -825,7 +826,7 @@ class QueryCreateFishnet(AbstractSourceQuery):
     """
     def __init__(self, target: 'FeatureClass', coordinate_system: 'CRS',
                  origin: Point | POINT, y_axis: Point | POINT,
-                 cell_width: float, cell_height: float,
+                 cell_width: LinearUnit | None, cell_height: LinearUnit | None,
                  rows: int, columns: int, corner: Point | POINT | None,
                  geometry_type: FishnetGeometryType) -> None:
         """
@@ -836,23 +837,41 @@ class QueryCreateFishnet(AbstractSourceQuery):
         self._crs: 'CRS' = coordinate_system
         self._origin: Point | POINT = origin
         self._y_axis: Point | POINT = y_axis
-        factor = self._get_cell_factor(coordinate_system)
-        self._cell_width: float = cell_width * factor
-        self._cell_height: float = cell_height * factor
+        width, height = self._convert_cell_dims(
+            coordinate_system, width=cell_width, height=cell_height)
+        self._cell_width: float | None = width
+        self._cell_height: float | None = height
         self._rows: int = rows
         self._columns: int = columns
         self._corner: Point | POINT | None = corner
         self._geometry_type: FishnetGeometryType = geometry_type
     # End init built-in
 
-    @staticmethod
-    def _get_cell_factor(coordinate_system: 'CRS') -> float:
+    def _convert_cell_dims(self, coordinate_system: 'CRS', *,
+                           width: LinearUnit | None,
+                           height: LinearUnit | None) \
+            -> tuple[float | None, float | None]:
         """
         Get Cell Unit Conversion Factor
         """
         unit_name = get_unit_name(coordinate_system) or METRE
-        return get_linear_unit_conversion_factor(METRE, to_name=unit_name)
-    # End _get_cell_factor method
+        factor = get_linear_unit_conversion_factor(METRE, to_name=unit_name)
+        width = self._convert_dimension(factor, width)
+        height = self._convert_dimension(factor, height)
+        return width, height
+    # End _convert_dimension method
+
+    @staticmethod
+    def _convert_dimension(factor: float, dim: LinearUnit | None) \
+            -> float | None:
+        """
+        Convert Dimension
+        """
+        if dim is None or dim.metres is None:
+            return None
+        # noinspection unsupported-operator
+        return dim.metres * factor
+    # End _convert_dimension method
 
     @property
     def select(self) -> str:
@@ -924,17 +943,17 @@ class QueryCreateFishnet(AbstractSourceQuery):
         return ANALYSIS_SETTINGS.output_coordinate_system or self._crs
     # End _output_crs property
 
-    def _resolve_inputs(self, *, cell_size: float, count: int, extent: float,
-                        axis_name: str) -> tuple[float, int]:
+    def _resolve_inputs(self, *, cell_size: float | None, count: int,
+                        extent: float, axis_name: str) -> tuple[float, int]:
         """
         Resolve Fishnet Cell Size and Count Inputs for an Axis
         """
-        if cell_size > 0 and count > 0:
+        if cell_size is not None and cell_size > 0 and count > 0:
             return cell_size, count
         if self._corner is None:
             raise ValueError(
                 f'{axis_name} size or count cannot be derived without {CORNER}')
-        if cell_size > 0:
+        if cell_size is not None and cell_size > 0:
             return cell_size, ceil(extent / cell_size)
         if count > 0:
             return extent / count, count
