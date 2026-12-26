@@ -96,6 +96,26 @@ def test_validate_linear_unit(ntdb_zm_small, fc_name, value, expected):
 # End test_validate_linear_unit function
 
 
+@mark.parametrize('value, error', [
+    (DecimalDegrees(1.234), TypeError),
+    ('1.234 dd', ValueError),
+])
+def test_validate_linear_unit_planar_only(ntdb_zm_small, value, error):
+    """
+    Test validate linear unit with planar-only units
+    """
+    @validate_feature_class('name')
+    @validate_linear_unit(
+        'tolerance', feature_class_name='name', planar_only=True)
+    def unit_function(name, tolerance):
+        return tolerance
+    fc = ntdb_zm_small['hydro_utm11_a']
+    assert unit_function(fc, Metres(100)) == Metres(100)
+    with raises(error):
+        unit_function(fc, value)
+# End test_validate_linear_unit_planar_only function
+
+
 def test_validate_areal_unit(ntdb_zm_small):
     """
     Test validate areal unit
