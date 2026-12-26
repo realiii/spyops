@@ -504,6 +504,15 @@ class FieldMatchOption(StrEnum):
 # End FieldMatchOption class
 
 
+class FishnetGeometryType(StrEnum):
+    """
+    Fishnet Geometry Type
+    """
+    POLYGON = auto()
+    POLYLINE = auto()
+# End FishnetGeometryType class
+
+
 DEFAULT_GEOM_CHECKS: GeometryCheck = (
     GeometryCheck.EXTENT | GeometryCheck.EMPTY | GeometryCheck.EMPTY_PART |
     GeometryCheck.EMPTY_RING | GeometryCheck.EMPTY_POINT |

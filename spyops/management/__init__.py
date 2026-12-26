@@ -28,7 +28,7 @@ from spyops.management.indexes import (
     remove_spatial_index)
 from spyops.management.projections import define_projection, project
 from spyops.management.sampling import (
-    generate_points_along_lines, generate_rectangles_along_lines,
+    create_fishnet, generate_points_along_lines, generate_rectangles_along_lines,
     subset_features, generate_transects_along_lines)
 from spyops.management.table import (
     copy_rows, create_table, delete_rows, get_count, truncate_table)
@@ -37,11 +37,11 @@ from spyops.management.workspace import (
 from spyops.shared.enumeration import (
     AttributeSource, BearingPathOption, BufferTypeOption, DistanceTypeOption,
     EliminateConditionOption, EliminateMergeOption, EllipseGeometryType,
-    FieldCompareOption, FieldMatchOption, FieldProperty, GeodeticPathOption,
-    GeometryAttribute, GeometryCheck, GroupOption, LineTypeOption,
-    MinimumGeometryOption, PlacementOption, PointTypeOption, SpatialSortOption,
-    StandardDeviationOptions, StandardizationMethod, StatisticOutputOption,
-    SubsetSizeOption, TransformationMethod, WeightOption)
+    FieldCompareOption, FieldMatchOption, FieldProperty, FishnetGeometryType,
+    GeodeticPathOption, GeometryAttribute, GeometryCheck, GroupOption,
+    LineTypeOption, MinimumGeometryOption, PlacementOption, PointTypeOption,
+    SpatialSortOption, StandardDeviationOptions, StandardizationMethod,
+    StatisticOutputOption, SubsetSizeOption, TransformationMethod, WeightOption)
 from spyops.shared.reclass import (
     DefinedIntervalReclass, EqualIntervalReclass, ManualReclass,
     NaturalBreaksReclass, QuantileReclass, StandardDeviationReclass,
@@ -102,6 +102,8 @@ __all__ = [
     'xy_table_to_point',
     'xy_to_line',
 
+    'create_fishnet',
+
     'add_field',
     'add_gps_metadata_fields',
     'alter_field',
@@ -160,6 +162,7 @@ __all__ = [
     'FieldCompareOption',
     'FieldMatchOption',
     'FieldProperty',
+    'FishnetGeometryType',
     'GeodeticPathOption',
     'GeometryAttribute',
     'GeometryCheck',

@@ -91,7 +91,7 @@ def get_geographic_transformation(source_crs: 'CRS', target_crs: 'CRS',
                                   transformations: list[Transformer]) \
         -> Optional[Transformer]:
     """
-    Get Geographic Transformation from Analysis Settings
+    Get Geographic Transformation
     """
     if not transformations or equals(source_crs, target_crs):
         return None

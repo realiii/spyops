@@ -6,39 +6,52 @@ Queries for Sampling
 
 from abc import ABCMeta, abstractmethod
 from functools import cache, cached_property
-from typing import Any, Callable, Generator, NamedTuple, TYPE_CHECKING, Union
+from math import ceil, hypot
+from typing import (
+    Any, Callable, Generator, NamedTuple, Optional, TYPE_CHECKING, Union)
 from warnings import warn
 
 from fudgeo.enumeration import ShapeType
 from numpy import arange, array, cumsum, isfinite, isnan
+from shapely.coordinates import transform
 from shapely.measurement import length as length_
 
-from spyops.crs.util import crs_from_srs
+from spyops.crs.transform import (
+    get_transform_best_guess, make_transformer_function)
+from spyops.crs.util import crs_from_srs, equals, srs_from_crs
+from spyops.environment import ANALYSIS_SETTINGS
+from spyops.environment.core import HasZM, zm_config
+from spyops.environment.util import get_geographic_transformation
 from spyops.geometry.convert import GEOMETRY_AS_MULTILINE
 from spyops.geometry.distance import (
     get_equidistant_details, interpolate_locations, interpolate_rectangles,
     interpolate_transects, make_lines, make_points, make_rectangles)
+from spyops.geometry.fish import fishnet_lines, fishnet_polygons
 from spyops.geometry.format import to_shapely
 from spyops.geometry.util import get_coords_and_slices, get_geoms
 from spyops.query.base import AbstractFeatureClassQuery, AbstractSourceQuery
 from spyops.query.mixin import IntermediateTableContextMixin, UnitTypeMixin
-from spyops.shared.constant import EMPTY, SEMI, SKIP_FILE_PREFIXES
-from spyops.shared.enumeration import DistanceTypeOption, SubsetSizeOption
+from spyops.shared.constant import EMPTY, METRE, SEMI, SKIP_FILE_PREFIXES
+from spyops.shared.enumeration import (
+    DistanceTypeOption, FishnetGeometryType, SubsetSizeOption)
 from spyops.shared.exception import DistanceCalculationWarning, UnitParseWarning
 from spyops.shared.field import (
     ALONG, BEGIN_ALONG, END_ALONG, NEXT_NUM, ORIENTATION, ORIG_FID, PREV_NUM,
     SEQ_NUM, get_geometry_column_name, make_field_names)
-from spyops.shared.hint import FIELDS, PLACEMENT, UNIT
+from spyops.shared.hint import FIELDS, PLACEMENT, POINT, UNIT
+from spyops.shared.keywords import CORNER, ORIGIN, Y_AXIS
 from spyops.shared.sql import IN, NOT_IN
 from spyops.shared.util import nada, safe_float
+from spyops.unit.linear import LinearUnit
 from spyops.unit.shared import LINEAR_UNIT_CLASS_MAP
-from spyops.unit.util import get_unit_name, unit_factory
+from spyops.unit.util import (
+    get_linear_unit_conversion_factor, get_unit_name, unit_factory)
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from fudgeo import FeatureClass
+    from fudgeo import FeatureClass, SpatialReferenceSystem
     from numpy import ndarray
-    from pyproj import CRS
+    from pyproj import CRS, Transformer
     from shapely import LineString, Point, Polygon
     from shapely.geometry.base import BaseGeometry, GeometrySequence
 
@@ -805,6 +818,264 @@ class QuerySubsetFeatures(IntermediateTableContextMixin,
         return subset_clause
     # End _make_subset_where_clause method
 # End QuerySubsetFeatures class
+
+
+class QueryCreateFishnet(AbstractSourceQuery):
+    """
+    Query Create Fishnet
+    """
+    def __init__(self, target: 'FeatureClass', coordinate_system: 'CRS',
+                 origin: Point | POINT, y_axis: Point | POINT,
+                 cell_width: LinearUnit | None, cell_height: LinearUnit | None,
+                 rows: int, columns: int, corner: Point | POINT | None,
+                 geometry_type: FishnetGeometryType) -> None:
+        """
+        Initialize the QueryCreateFishnet class
+        """
+        # noinspection bad-argument-type
+        super().__init__(source=None, target=target)
+        self._crs: 'CRS' = coordinate_system
+        self._origin: Point | POINT = origin
+        self._y_axis: Point | POINT = y_axis
+        width, height = self._convert_cell_dims(
+            coordinate_system, width=cell_width, height=cell_height)
+        self._cell_width: float | None = width
+        self._cell_height: float | None = height
+        self._rows: int = rows
+        self._columns: int = columns
+        self._corner: Point | POINT | None = corner
+        self._geometry_type: FishnetGeometryType = geometry_type
+    # End init built-in
+
+    def _convert_cell_dims(self, coordinate_system: 'CRS', *,
+                           width: LinearUnit | None,
+                           height: LinearUnit | None) \
+            -> tuple[float | None, float | None]:
+        """
+        Get Cell Unit Conversion Factor
+        """
+        unit_name = get_unit_name(coordinate_system) or METRE
+        factor = get_linear_unit_conversion_factor(METRE, to_name=unit_name)
+        width = self._convert_dimension(factor, width)
+        height = self._convert_dimension(factor, height)
+        return width, height
+    # End _convert_dimension method
+
+    @staticmethod
+    def _convert_dimension(factor: float, dim: LinearUnit | None) \
+            -> float | None:
+        """
+        Convert Dimension
+        """
+        if dim is None or dim.metres is None:
+            return None
+        # noinspection unsupported-operator
+        return dim.metres * factor
+    # End _convert_dimension method
+
+    @property
+    def select(self) -> str:
+        """
+        Selection Query
+        """
+        return EMPTY
+    # End select property
+
+    def _get_unique_fields(self) -> FIELDS:
+        """
+        Get Unique Fields
+        """
+        return ()
+    # End _get_unique_fields method
+
+    @cached_property
+    def zm_config(self):
+        """
+        ZM Configuration
+        """
+        return zm_config(HasZM(has_z=False, has_m=False))
+    # End zm_config property
+
+    @property
+    def _has_zm(self) -> HasZM:
+        """
+        Has ZM
+        """
+        config = self.zm_config
+        return HasZM(has_z=config.z_enabled, has_m=config.m_enabled)
+    # End _has_zm property
+
+    @property
+    def insert(self) -> str:
+        """
+        Insert Query
+        """
+        elm = self.target
+        return self._make_insert(
+            elm.escaped_name,
+            field_names=get_geometry_column_name(elm), field_count=1)
+    # End insert property
+
+    def _get_target_shape_type(self) -> ShapeType:
+        """
+        Get Target Shape Type
+        """
+        if self._geometry_type == FishnetGeometryType.POLYGON:
+            return ShapeType.polygon
+        return ShapeType.linestring
+    # End _get_target_shape_type method
+
+    @property
+    def fisher(self) -> Callable:
+        """
+        Fishnet Function
+        """
+        if self._geometry_type == FishnetGeometryType.POLYGON:
+            return fishnet_polygons
+        return fishnet_lines
+    # End fisher property
+
+    @cached_property
+    def _output_crs(self) -> 'CRS':
+        """
+        Output CRS
+        """
+        return ANALYSIS_SETTINGS.output_coordinate_system or self._crs
+    # End _output_crs property
+
+    def _resolve_inputs(self, *, cell_size: float | None, count: int,
+                        extent: float, axis_name: str) -> tuple[float, int]:
+        """
+        Resolve Fishnet Cell Size and Count Inputs for an Axis
+        """
+        if cell_size is not None and cell_size > 0 and count > 0:
+            return cell_size, count
+        if self._corner is None:
+            raise ValueError(
+                f'{axis_name} size or count cannot be derived without {CORNER}')
+        if cell_size is not None and cell_size > 0:
+            return cell_size, ceil(extent / cell_size)
+        if count > 0:
+            return extent / count, count
+        raise ValueError(
+            f'{axis_name} cell size or count must be greater than zero')
+    # End _resolve_inputs method
+
+    @staticmethod
+    def _get_extent_filter_transformer(source_crs: 'CRS', target_crs: 'CRS') \
+            -> Optional['Transformer']:
+        """
+        Get Extent Filter Transformer
+        """
+        if equals(source_crs, target_crs):
+            return None
+        if transformer := get_geographic_transformation(
+                source_crs=source_crs, target_crs=target_crs,
+                transformations=ANALYSIS_SETTINGS.geographic_transformations):
+            return transformer
+        return get_transform_best_guess(source_crs, target_crs)
+    # End _get_extent_filter_transformer method
+
+    @cached_property
+    def source_transformer(self) -> Callable | None:
+        """
+        Source Transformer, override to handle that geometry is built based
+        on parameters and not an incoming feature class
+        """
+        elm = self.target
+        transformer = self._get_transformer(elm)
+        return make_transformer_function(
+            elm.shape_type, has_z=False, has_m=False,
+            transformer=transformer)
+    # End source_transformer property
+
+    def _get_transformer(self, feature_class: FeatureClass) \
+            -> Optional['Transformer']:
+        """
+        Get Transformer
+        """
+        crs = crs_from_srs(self.spatial_reference_system)
+        return self._get_transformer_or_guess(from_crs=self._crs, to_crs=crs)
+    # End _get_transformer method
+
+    def _get_xy_vectors(self) -> tuple[tuple[float, float],
+                                       tuple[float, float]]:
+        """
+        Get XY Vectors
+        """
+        dx = self._y_axis.x - self._origin.x
+        dy = self._y_axis.y - self._origin.y
+        if not (length := hypot(dx, dy)):
+            raise ValueError(f'{Y_AXIS} must be different than {ORIGIN}')
+        x_vector = dy / length, -dx / length
+        y_vector = dx / length, dy / length
+        return x_vector, y_vector
+    # End _get_xy_vectors method
+
+    def _get_extents(self, *, x_vector: tuple[float, float],
+                     y_vector: tuple[float, float]) -> tuple[float, float]:
+        """
+        Get Extents if corner is defined
+        """
+        if self._corner is None:
+            return 0, 0
+        offset_x = self._corner.x - self._origin.x
+        offset_y = self._corner.y - self._origin.y
+        extent_width = offset_x * x_vector[0] + offset_y * x_vector[1]
+        extent_height = offset_x * y_vector[0] + offset_y * y_vector[1]
+        if (not isfinite(extent_width) or not isfinite(extent_height) or
+                extent_width <= 0 or extent_height <= 0):
+            raise ValueError(f'{CORNER} must be beyond the origin on both axes')
+        return extent_height, extent_width
+    # End _get_extents method
+
+    @cached_property
+    def spatial_reference_system(self) -> 'SpatialReferenceSystem':
+        """
+        Spatial Reference System
+        """
+        return srs_from_crs(self._output_crs)
+    # End spatial_reference_system property
+
+    def build_features(self) -> list[tuple['BaseGeometry', tuple]]:
+        """
+        Build Fishnet Features
+        """
+        origin = self._origin
+        x_vector, y_vector = self._get_xy_vectors()
+        extent_height, extent_width = self._get_extents(
+            x_vector=x_vector, y_vector=y_vector)
+        cell_width, columns = self._resolve_inputs(
+            cell_size=self._cell_width, count=self._columns,
+            extent=extent_width, axis_name='column')
+        cell_height, rows = self._resolve_inputs(
+            cell_size=self._cell_height, count=self._rows,
+            extent=extent_height, axis_name='row')
+        geometries = self.fisher(
+            origin=origin, x_vector=x_vector, y_vector=y_vector,
+            cell_width=cell_width, cell_height=cell_height,
+            number_rows=rows, number_columns=columns)
+        geometries = self._filter_geometries(geometries)
+        if transformer := self.source_transformer:
+            geometries = transformer(geometries)
+        return [(geom, ()) for geom in geometries]
+    # End build_features method
+
+    def _filter_geometries(self, geoms: 'ndarray') -> 'ndarray':
+        """
+        Filter Geometries by Analysis Extent
+        """
+        if not (extent := ANALYSIS_SETTINGS.extent):
+            return geoms
+        polygon = extent.polygon
+        if transformer := self._get_extent_filter_transformer(
+                extent.coordinate_reference_system, self._crs):
+            # noinspection bad-argument-type
+            polygon = transform(
+                polygon, transformer.transform, interleaved=False)
+        return geoms[polygon.intersects(geoms)]
+    # End _filter_geometries method
+# End QueryCreateFishnet class
 
 
 if __name__ == '__main__':  # pragma: no cover

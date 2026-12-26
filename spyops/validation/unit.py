@@ -38,7 +38,8 @@ class AbstractValidateUnit(AbstractValidate):
     """
     def __init__(self, name: str, *, feature_class_name: str,
                  as_number: bool = False, use_source_crs: bool = True,
-                 to_metres: bool = False, is_optional: bool = False) -> None:
+                 to_metres: bool = False, is_optional: bool = False,
+                 planar_only: bool = False) -> None:
         """
         Initialize the AbstractValidateUnit class
 
@@ -55,6 +56,7 @@ class AbstractValidateUnit(AbstractValidate):
             conjunction with as_number
         :param is_optional: If True, the unit will be returned as None if the
             value is None
+        :param planar_only: If True, only planar units will be accepted
         """
         super().__init__()
         self._name: str = name
@@ -63,6 +65,7 @@ class AbstractValidateUnit(AbstractValidate):
         self._use_source_crs: bool = use_source_crs
         self._to_metres: bool = to_metres
         self._is_optional: bool = is_optional
+        self._planar_only: bool = planar_only
     # End init built-in
 
     def __call__(self, func: Callable) -> Callable:
@@ -129,7 +132,8 @@ class ValidateLinearUnit(AbstractValidateUnit):
         """
         Validate Value
         """
-        if not isinstance(obj, (LinearUnit, DecimalDegrees, float, int, str)):
+        strict_types, flex_types = self._get_types()
+        if not isinstance(obj, flex_types):
             if self._is_optional and obj is None:
                 return None
             raise TypeError(f'Invalid type for {self._name}: {type(obj)}')
@@ -141,7 +145,7 @@ class ValidateLinearUnit(AbstractValidateUnit):
                 obj, feature_class=feature_class, name=self._name)
         elif isinstance(obj, str):
             unit = unit_factory(obj)
-        if not isinstance(unit, (LinearUnit, DecimalDegrees)):
+        if not isinstance(unit, strict_types):
             raise ValueError(
                 f'{self._name} value {obj} could not be interpreted as a unit')
         unit.value = abs(unit.value or 0)
@@ -149,6 +153,18 @@ class ValidateLinearUnit(AbstractValidateUnit):
             return unit
         return self._convert_to_number(unit, feature_class)
     # End _validate_value method
+
+    def _get_types(self) -> tuple[tuple, tuple]:
+        """
+        Get types for validation
+        """
+        if self._planar_only:
+            types = LinearUnit,
+        else:
+            types = LinearUnit, DecimalDegrees
+        flex_types = *types, float, int, str
+        return types, flex_types
+    # End _get_types method
 
     def _convert_to_number(self, unit: UNIT,
                            feature_class: 'FeatureClass') -> float:
@@ -190,6 +206,31 @@ class ValidateArealUnit(AbstractValidateUnit):
     """
     Validate Areal Unit
     """
+    def __init__(self, name: str, *, feature_class_name: str,
+                 as_number: bool = False, use_source_crs: bool = True,
+                 to_metres: bool = False, is_optional: bool = False) -> None:
+        """
+        Initialize the ValidateArealUnit class
+
+        :param name: Name of the argument to validate
+        :param feature_class_name: Name of the feature class argument from
+            which the spatial reference will be used
+        :param as_number: If True, the unit will be returned as a number,
+            otherwise as a Areal Unit
+        :param use_source_crs: If True, the unit will be returned in the
+            square units of the coordinate system of the feature class,
+            otherwise in the output coordinate system square units
+        :param to_metres: If True, the unit will be returned in square metres,
+            otherwise in the square units of the coordinate system of the
+            feature class, use in conjunction with as_number
+        :param is_optional: If True, the unit will be returned as None if the
+            value is None
+        """
+        super().__init__(name=name, feature_class_name=feature_class_name,
+                         as_number=as_number, use_source_crs=use_source_crs,
+                         to_metres=to_metres, is_optional=is_optional)
+    # End init built-in
+
     def _validate_value(self, obj: AREAL_UNIT_INPUT | None,
                         feature_class: 'FeatureClass') \
             -> ArealUnit | float | None:

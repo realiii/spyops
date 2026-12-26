@@ -23,6 +23,7 @@ from spyops.validation.field import (
     ValidateGeometryDimension, ValidatePlacement, ValidateSchema,
     ValidateSortField, ValidateStatisticField)
 from spyops.validation.file import ValidateFile
+from spyops.validation.geom import ValidatePoint
 from spyops.validation.range import ValidateRange
 from spyops.validation.result import ValidateResult
 from spyops.validation.setting import ValidateTolerance, ValidateXYTolerance
@@ -51,6 +52,7 @@ validate_linear_unit = ValidateLinearUnit
 validate_output_type = ValidateOutputType
 validate_overwrite_input = ValidateOverwriteInput
 validate_placement = ValidatePlacement
+validate_point = ValidatePoint
 validate_range = ValidateRange
 validate_result = ValidateResult
 validate_schema = ValidateSchema
