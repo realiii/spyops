@@ -98,6 +98,21 @@ class ValidateCoordinateSystem(AbstractValidateType):
     """
     _types: ClassVar[tuple[type, ...]] = CRS, SpatialReferenceSystem
 
+    def __init__(self, name: str, *, is_angular: bool = True,
+                 is_planar: bool = True) -> None:
+        """
+        Initialize the ValidateCoordinateSystem class
+
+        :param name: Name of the argument to validate
+        :param is_angular: True if the coordinate system can be geographic
+        :param is_planar: True if the coordinate system can be projected,
+            geocentric, engineering, compound, etc.
+        """
+        super().__init__(name)
+        self._is_angular: bool = is_angular
+        self._is_planar: bool = is_planar
+    # End init built-in
+
     def __call__(self, func: Callable) -> Callable:
         """
         Make the class callable
@@ -108,18 +123,46 @@ class ValidateCoordinateSystem(AbstractValidateType):
             Handler for the arguments and keyword arguments.
             """
             kwargs = self._get_arguments(func=func, args=args, kwargs=kwargs)
-            crs = self._get_object(kwargs)
-            if not isinstance(crs, self._types):
-                raise TypeError(
-                    f'{self._name} must be a CRS or SpatialReferenceSystem')
-            if _check_supported_crs(crs, name=self._name) is None:
-                raise CoordinateSystemNotSupportedError(
-                    'Specified coordinate system is an unsupported, '
-                    'check warnings for details')
+            obj = self._get_object(kwargs)
+            self._validate_type(obj)
+            crs = self._validate_supported(obj)
+            self._validate_allowable(crs)
+            self._set_object(crs, kwargs)
             return func(**kwargs)
         # End wrapper function
         return wrapper
     # End call built-in
+
+    def _validate_supported(self, obj: Any) -> CRS:
+        """
+        Validate the coordinate system is supported
+        """
+        crs = _check_supported_crs(obj, name=self._name)
+        if crs is not None:
+            return crs
+        raise CoordinateSystemNotSupportedError(
+            'Specified coordinate system is an unsupported, '
+            'check warnings for details')
+    # End _validate_supported method
+
+    def _validate_allowable(self, crs: CRS) -> None:
+        """
+        Validate Allowable Coordinate System types
+        """
+        if crs.is_vertical and not crs.is_compound:
+            raise CoordinateSystemNotSupportedError(
+                'Vertical Coordinate System is unsupported')
+        if (self._is_angular and self._is_planar) or (
+                not self._is_angular and not self._is_planar):
+            return
+        if self._is_angular and not crs.is_geographic:
+            raise CoordinateSystemNotSupportedError(
+                'Geographic Coordinate System is unsupported')
+        prj_types = crs.is_projected, crs.is_engineering, crs.is_geocentric
+        if self._is_planar and not any(prj_types):
+            raise CoordinateSystemNotSupportedError(
+                'Projected Coordinate System is unsupported')
+    # End _validate_allowable method
 # End ValidateCoordinateSystem class
 
 
