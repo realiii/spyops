@@ -29,6 +29,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 type NUMBER = float | int
 type ANY_UNIT = LinearUnit | DecimalDegrees | ArealUnit
+type LINEAR_UNIT_INPUT = LinearUnit | str | NUMBER
 type UNIT = LinearUnit | DecimalDegrees
 type PLACEMENT = UNIT | Field | NUMBER
 type DISTANCE = PLACEMENT | str
