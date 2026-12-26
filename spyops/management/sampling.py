@@ -3,18 +3,21 @@
 Data Management for Sampling
 """
 
-
 from typing import Optional
 
-from fudgeo import FeatureClass, MemoryGeoPackage
+from fudgeo import FeatureClass, MemoryGeoPackage, SpatialReferenceSystem
+from fudgeo.context import ExecuteMany
+from pyproj import CRS
+from shapely import Point
 
+from spyops.crs.util import get_crs_from_source
 from spyops.environment import OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management.util import generate_along_lines
 from spyops.query.management.general import QuerySortFeatureClass
 from spyops.query.management.sampling import (
-    QueryGeneratePointsAlongLinesDistance, QueryGeneratePointsAlongLinesField,
-    QueryGeneratePointsAlongLinesPercentage,
+    QueryCreateFishnet, QueryGeneratePointsAlongLinesDistance,
+    QueryGeneratePointsAlongLinesField, QueryGeneratePointsAlongLinesPercentage,
     QueryGenerateRectanglesAlongLinesDistance,
     QueryGenerateRectanglesAlongLinesField,
     QueryGenerateRectanglesAlongLinesPercentage,
@@ -23,27 +26,85 @@ from spyops.query.management.sampling import (
     QueryGenerateTransectsAlongLinesPercentage, QuerySubsetFeatures)
 from spyops.shared.element import copy_element
 from spyops.shared.enumeration import (
-    DistanceTypeOption, PlacementOption, SpatialSortOption, SubsetSizeOption)
+    DistanceTypeOption, FishnetGeometryType, PlacementOption, SpatialSortOption,
+    SubsetSizeOption)
+from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.shared.field import GEOM_TYPE_LINES, GEOM_TYPE_POLYGONS
 from spyops.shared.hint import (
-    DISTANCE, RECT_LENGTH, RECT_WIDTH, TRANSECT_LENGTH)
+    DISTANCE, POINT, RECT_LENGTH, RECT_WIDTH, TRANSECT_LENGTH)
 from spyops.shared.keywords import (
-    DISTANCE_TYPE, LENGTH, PLACEMENT, PLACEMENT_OPTION, SIZE, SIZE_OPTION,
-    SOURCE, SPATIAL_SORT_OPTION, TARGET_TESTING, TARGET_TRAINING, WIDTH)
-from spyops.shared.records import etl_source
+    CELL_HEIGHT, CELL_WIDTH, COLUMNS, COORDINATE_SYSTEM, CORNER, DISTANCE_TYPE,
+    GEOMETRY_TYPE, LENGTH, ORIGIN, PLACEMENT, PLACEMENT_OPTION, ROWS, SIZE,
+    SIZE_OPTION, SOURCE, SPATIAL_SORT_OPTION, TARGET_TESTING, TARGET_TRAINING,
+    WIDTH, Y_AXIS)
+from spyops.shared.records import etl_source, extend_records
 from spyops.validation import (
     validate_feature_class, validate_linear_unit, validate_overwrite_input,
     validate_overwrite_source, validate_placement, validate_range,
-    validate_result, validate_source_feature_class, validate_str_enumeration,
-    validate_target_feature_class)
+    validate_coordinate_system, validate_result, validate_source_feature_class,
+    validate_point, validate_str_enumeration, validate_target_feature_class)
 
 
 __all__ = [
+    'create_fishnet',
     'generate_points_along_lines',
     'generate_rectangles_along_lines',
     'generate_transects_along_lines',
     'subset_features',
 ]
+
+
+@validate_result()
+@validate_target_feature_class()
+@validate_coordinate_system(COORDINATE_SYSTEM)
+@validate_point(ORIGIN)
+@validate_point(Y_AXIS)
+@validate_range(CELL_WIDTH, default=0, clamp=False)
+@validate_range(CELL_HEIGHT, default=0, clamp=False)
+@validate_range(ROWS, default=0, type_=int, clamp=False)
+@validate_range(COLUMNS, default=0, type_=int, clamp=False)
+@validate_point(CORNER, is_optional=True)
+@validate_str_enumeration(GEOMETRY_TYPE, FishnetGeometryType)
+def create_fishnet(target: 'FeatureClass', *,
+                   coordinate_system: CRS | SpatialReferenceSystem,
+                   origin: Point | POINT, y_axis: Point | POINT,
+                   cell_width: float = 0, cell_height: float = 0,
+                   rows: int = 0, columns: int = 0,
+                   corner: Point | POINT | None = None,
+                   geometry_type: FishnetGeometryType = (
+                       FishnetGeometryType.POLYGON)) -> 'FeatureClass':
+    """
+    Create Fishnet
+
+    Create a fishnet grid in a projected coordinate system. The fishnet is
+    defined by its origin and Y-axis direction. Cell dimensions and row/column
+    counts may be derived from the opposite corner when omitted. Polygon output
+    contains one feature per cell whereas polyline output contains the grid
+    lines. The environment extent filters generated features without changing
+    the grid dimensions. Output coordinate-system transformation is applied
+    after this filtering.
+    """
+    crs = get_crs_from_source(coordinate_system)
+    if not crs.is_projected:
+        raise CoordinateSystemNotSupportedError(
+            'coordinate system must be projected')
+    query = QueryCreateFishnet(
+        target=target, coordinate_system=crs, origin=origin, y_axis=y_axis,
+        cell_width=cell_width, cell_height=cell_height, rows=rows,
+        columns=columns, corner=corner, geometry_type=geometry_type)
+    records = []
+    target = query.target
+    insert_sql = query.insert
+    config = query.geometry_config
+    # noinspection bad-context-manager
+    with (target.geopackage.connection as cout,
+          ExecuteMany(connection=cout, table=target) as executor):
+        results = query.build_features()
+        extend_records(results, records=records, config=config)
+        executor(sql=insert_sql, data=records)
+        records.clear()
+    return target
+# End create_fishnet function
 
 
 @validate_result()

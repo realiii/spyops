@@ -4,31 +4,217 @@ Tests for Sampling
 """
 
 
-from fudgeo import FeatureClass
-from fudgeo.enumeration import ShapeType
+from fudgeo import FeatureClass, Field
+from fudgeo.enumeration import GeometryOption, SQLFieldType, ShapeType
+from fudgeo.geometry import (
+    Point as FudgeoPoint, PointM as FudgeoPointM, PointZ as FudgeoPointZ,
+    PointZM as FudgeoPointZM)
+from pyproj import CRS, Transformer
 from pytest import mark, raises
+from shapely import Point
+from shapely.coordinates import get_coordinates
+from shapely.io import from_wkb
 
 from spyops.crs.constant import WGS84
+from spyops.shared.exception import CoordinateSystemNotSupportedError
 from spyops.unit.linear import Feet, Meters
-from spyops.environment import Extent, OutputZOption, Setting
+from spyops.environment import Extent, OutputMOption, OutputZOption, Setting
 from spyops.environment.context import Swap
 from spyops.management import (
-    generate_points_along_lines, generate_rectangles_along_lines,
+    create_fishnet, generate_points_along_lines, generate_rectangles_along_lines,
     generate_transects_along_lines, subset_features)
 from spyops.shared.enumeration import (
-    DistanceTypeOption, PlacementOption, SubsetSizeOption)
+    DistanceTypeOption, PlacementOption, SpatialSortOption, SubsetSizeOption)
 
 
 pytestmark = [mark.management, mark.sampling]
 
 
-def _feature_ids(feature_class):
-    """Get stable feature identifiers from a feature class."""
-    field = next(field for field in feature_class.fields
-                 if field.name == 'FEATURE_ID')
-    return {row[0] for row in feature_class.select(
-        fields=field, include_geometry=False)}
-# End _feature_ids function
+class TestCreateFishnet:
+    """
+    Test fishnet creation and environment settings
+    """
+    def _get_fishnet_coordinates(self, feature_class):
+        """
+        Get the first fishnet geometry coordinates, including Z and M.
+        """
+        wkb, = feature_class.select(
+            geometry_option=GeometryOption.wkb, limit=1).fetchone()
+        return get_coordinates(
+            from_wkb(wkb), include_z=True, include_m=True)
+    # End _get_fishnet_coordinates method
+
+    def _make_fishnet(self, mem_gpkg, name='fishnet', **kwargs):
+        """
+        Create a two-by-two projected fishnet for environment tests.
+        """
+        target = FeatureClass(mem_gpkg, name=name)
+        return create_fishnet(
+            target=target, origin=Point(500000, 5500000),
+            y_axis=Point(500000, 5500100),
+            coordinate_system=CRS.from_epsg(26911), cell_width=100,
+            cell_height=100, rows=2, columns=2, **kwargs)
+    # End _make_fishnet method
+
+    def test_polygons(self, mem_gpkg):
+        """
+        Test polygon output from fishnet creation
+        """
+        result = self._make_fishnet(mem_gpkg, name='cells')
+        assert len(result) == 4
+        assert result.shape_type == ShapeType.polygon
+    # End test_polygons method
+
+    def test_lines(self, mem_gpkg):
+        """
+        Test polyline output from fishnet creation
+        """
+        lines = self._make_fishnet(
+            mem_gpkg, name='lines', geometry_type='POLYLINE')
+        assert len(lines) == 6
+        assert lines.shape_type == ShapeType.linestring
+    # End test_lines method
+
+    def test_dimensions_from_corner(self, mem_gpkg):
+        """
+        Test fishnet dimensions derived from a corner coordinate.
+        """
+        result = create_fishnet(
+            target=FeatureClass(mem_gpkg, name='corner_fishnet'),
+            origin=Point(500000, 5500000),
+            y_axis=Point(500000, 5500100),
+            coordinate_system=CRS.from_epsg(26911), cell_width=100,
+            cell_height=100, corner=Point(500300, 5500200))
+        assert len(result) == 6
+    # End test_dimensions_from_corner method
+
+    def test_cell_dimensions_from_corner_and_counts(self, mem_gpkg):
+        """
+        Test fishnet cell dimensions derived from a corner and row/column counts.
+        """
+        result = create_fishnet(
+            target=FeatureClass(mem_gpkg, name='count_fishnet'),
+            origin=Point(500000, 5500000),
+            y_axis=Point(500000, 5500100),
+            coordinate_system=CRS.from_epsg(26911), rows=2, columns=3,
+            corner=Point(500300, 5500200))
+        assert len(result) == 6
+    # End test_cell_dimensions_from_corner_and_counts method
+
+    @mark.parametrize(('point_type', 'dimensions'), (
+        (FudgeoPoint, {}),
+        (FudgeoPointZ, {'z': 10}),
+        (FudgeoPointM, {'m': 20}),
+        (FudgeoPointZM, {'z': 10, 'm': 20})))
+    def test_fudgeo_point_arguments(self, mem_gpkg, point_type, dimensions):
+        """
+        Test Fudgeo Point variants as fishnet coordinate inputs.
+        """
+        def point(x, y):
+            return point_type(x=x, y=y, srs_id=0, **dimensions)
+
+        result = create_fishnet(
+            target=FeatureClass(
+                mem_gpkg, name=f'fudgeo_{point_type.__name__.lower()}'),
+            origin=point(500000, 5500000),
+            y_axis=point(500000, 5500100),
+            coordinate_system=CRS.from_epsg(26911), cell_width=100,
+            cell_height=100, corner=point(500300, 5500200))
+        assert len(result) == 6
+    # End test_fudgeo_point_arguments method
+
+    def test_output_z(self, mem_gpkg):
+        """
+        Test enabling Z coordinates through the output environment setting.
+        """
+        with Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED):
+            result = self._make_fishnet(mem_gpkg, name='output_z')
+        assert result.has_z
+    # End test_output_z method
+
+    def test_output_m(self, mem_gpkg):
+        """
+        Test enabling M coordinates through the output environment setting.
+        """
+        with Swap(Setting.OUTPUT_M_OPTION, OutputMOption.ENABLED):
+            result = self._make_fishnet(mem_gpkg, name='output_m')
+        assert result.has_m
+    # End test_output_m method
+
+    def test_default_z_value(self, mem_gpkg):
+        """
+        Test applying the configured default Z value to fishnet coordinates.
+        """
+        with (Swap(Setting.OUTPUT_Z_OPTION, OutputZOption.ENABLED),
+              Swap(Setting.Z_VALUE, 1234)):
+            result = self._make_fishnet(mem_gpkg, name='default_z')
+        assert result.has_z
+        coordinates = self._get_fishnet_coordinates(result)
+        assert set(coordinates[:, 2]) == {1234}
+    # End test_default_z_value method
+
+    def test_output_coordinate_system(self, mem_gpkg):
+        """
+        Test transforming fishnet output to the configured coordinate system.
+        """
+        with Swap(Setting.OUTPUT_COORDINATE_SYSTEM, WGS84):
+            result = self._make_fishnet(mem_gpkg, name='output_crs')
+        assert result.spatial_reference_system.srs_id == 4326
+        coordinates = self._get_fishnet_coordinates(result)
+        assert -125 < coordinates[:, 0].min() < -110
+        assert 45 < coordinates[:, 1].min() < 55
+    # End test_output_coordinate_system method
+
+    def test_extent_filters_cells_without_resizing_grid(self, mem_gpkg):
+        """
+        Test extent filtering without changing the fishnet grid dimensions.
+        """
+        extent = Extent.from_bounds(
+            500010, 5500010, 500090, 5500090, crs=CRS.from_epsg(26911))
+        with Swap(Setting.EXTENT, extent):
+            result = self._make_fishnet(mem_gpkg, name='extent_fishnet')
+        assert len(result) == 1
+        coordinates = self._get_fishnet_coordinates(result)
+        assert coordinates[:, 0].min() == 500000
+        assert coordinates[:, 0].max() == 500100
+        assert coordinates[:, 1].min() == 5500000
+        assert coordinates[:, 1].max() == 5500100
+    # End test_extent_filters_cells_without_resizing_grid
+
+    def test_extent_and_output_coordinate_system(self, mem_gpkg):
+        """
+        Test fishnet extent and output coordinate systems independently.
+        """
+        input_crs = CRS.from_epsg(26911)
+        extent_crs = CRS.from_epsg(4326)
+        transformer = Transformer.from_crs(
+            input_crs, extent_crs, always_xy=True)
+        xmin, ymin = transformer.transform(500010, 5500010)
+        xmax, ymax = transformer.transform(500090, 5500090)
+        extent = Extent.from_bounds(
+            xmin, ymin, xmax, ymax, crs=extent_crs)
+        with (Swap(Setting.OUTPUT_COORDINATE_SYSTEM, CRS.from_epsg(3857)),
+              Swap(Setting.EXTENT, extent)):
+            result = self._make_fishnet(mem_gpkg, name='extent_output_crs')
+        assert len(result) == 1
+        assert result.spatial_reference_system.srs_id == 3857
+    # End test_extent_and_output_coordinate_system method
+
+    def test_coordinate_system_must_be_projected(self, mem_gpkg):
+        """
+        Test that fishnet creation rejects a geographic coordinate system.
+        """
+        target = FeatureClass(mem_gpkg, name='geographic_fishnet')
+        with raises(CoordinateSystemNotSupportedError, match='projected'):
+            create_fishnet(
+                target=target, origin=Point(0, 0),
+                y_axis=Point(0, 1),
+                coordinate_system=WGS84, cell_width=1, cell_height=1,
+                rows=1, columns=1)
+    # End test_coordinate_system_must_be_projected method
+
+
+# End TestCreateFishnet class
 
 
 class TestGeneratePointsAlongLines:

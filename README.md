@@ -59,6 +59,7 @@ MIT
 - added `eliminate` (Management - Generalization)
 - added `feature_to_3d_by_attribute` (3D - Conversion)
 - added `subset_features` (Management - Sampling)
+- added `create_fishnet` (Management - Sampling)
 - fix geometry looking issue in `summarize_within`
 - fix `LeastCommon` and `MostCommon` when working on non-numeric fields
 
